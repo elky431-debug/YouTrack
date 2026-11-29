@@ -12,7 +12,7 @@ import { getCatalog } from '@/lib/catalog';
 import { parisDay } from '@/lib/dates';
 import { getRepo } from '@/lib/db';
 import { hrefWith, readRankingFilters, type SearchParams } from '@/lib/filters';
-import { formatAgo, formatCompact, formatDay, formatNumber, formatPrice } from '@/lib/format';
+import { formatAgo, formatCompact, formatDay, formatNumber, formatPrice, priceOrNull } from '@/lib/format';
 import { completeOn, getFreshness } from '@/lib/freshness';
 import { facets, rankProducts } from '@/lib/ranking';
 
@@ -134,7 +134,7 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
                       {r.product.title}
                     </Link>
                     <p className="mt-0.5 text-xs text-muted">
-                      {[r.product.merchant, r.product.category, formatPrice(r.product.price, r.product.currency)].filter(Boolean).join(' · ')}
+                      {[r.product.merchant, r.product.category, priceOrNull(r.product.price, r.product.currency)].filter(Boolean).join(' · ')}
                     </p>
                   </div>
                   <SaveButton productId={r.product.id} saved={savedIds.has(r.product.id)} compact />

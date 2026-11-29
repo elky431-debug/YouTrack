@@ -13,7 +13,8 @@ des gains. Le nom vit dans **une seule constante** : `lib/brand.ts`.
 1. Données : seulement les données publiques des vidéos, lues par un **service tiers (Apify)** derrière
    `ShoppingDataProvider` (`lib/data/types.ts`) ; jamais de connexion au compte YouTube d'un utilisateur. Champ inconnu = `null`.
 2. **Aucune promesse de gains**, pas de faux témoignages, pas de faux chiffres. Données d'exemple toujours signalées
-   (bandeau `isSampleData()`).
+   (bandeau `hasSampleData()`, reconnues à leurs adresses de produits) et jamais mélangées aux vraies : l'import les
+   retire, et sans Apify ni le relevé ni l'espion n'ajoutent de vidéos d'exemple à une vraie chaîne.
 3. Tout en français, au tutoiement.
 4. Accès vérifié **côté serveur** (`requireSubscriber`, `subscribedApiViewer`) ; catalogue lu seulement côté serveur.
 
@@ -25,6 +26,8 @@ des gains. Le nom vit dans **une seule constante** : `lib/brand.ts`.
 - Données : `lib/data/apify.ts` (actor réglable : `APIFY_ACTOR_ID`, `APIFY_INPUT_JSON`), lecture tolérante
   `lib/data/normalize.ts`, `lib/data/youtube.ts` (API YouTube Data), `lib/data/sample.ts` (données d'exemple).
 - Relevé : `lib/jobs/refresh.ts` (`tick`, toutes les 15 min), `lib/jobs/ingest.ts`, `lib/jobs/spy.ts` (espion).
+- Import d'un export Apify : `npm run import:apify -- export.json` (`lib/jobs/import.ts`, retrait des exemples dans
+  `lib/jobs/purge-sample.ts`). Format de l'actor `s-r/youtube-shopping-scraper` : `tests/fixtures/`.
 - Calculs purs et testés : `lib/gains.ts` (vues gagnées 7/30 j), `lib/ranking.ts` (classement, fiche, espion),
   `lib/csv.ts` (import des gains), `lib/earnings.ts`, `lib/merchants.ts`, `lib/categories.ts`.
 - Paiement : Whop (`lib/billing/whop.ts`, webhook `/api/whop/webhook`), offres dans `lib/plans.ts` ; simulé en local.

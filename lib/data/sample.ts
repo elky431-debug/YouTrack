@@ -177,3 +177,11 @@ export class SampleProvider implements ShoppingDataProvider {
     return { status: 'termine', tags, skipped: 0, costUsd: 0 };
   }
 }
+
+/** Adresses des produits d'exemple : c'est à elles qu'on reconnaît les données d'exemple dans une base. */
+export const SAMPLE_PRODUCT_URLS = new Set(SAMPLE_PRODUCTS.map((p) => p.url));
+
+/** La base contient-elle des données d'exemple (seed ou espion sans Apify) ? */
+export function hasSampleData(catalog: { products: Array<{ url: string | null }> }): boolean {
+  return catalog.products.some((p) => p.url !== null && SAMPLE_PRODUCT_URLS.has(p.url));
+}

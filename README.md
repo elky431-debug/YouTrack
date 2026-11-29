@@ -20,7 +20,8 @@ npm run dev
 
 Ouvre http://localhost:3000, clique « Connexion » et entre `demo@tagtout.local` (abonné fondateur) ou
 `admin@tagtout.local` (admin). En local, le lien de connexion s'affiche à l'écran, la base est un fichier JSON
-(`.data/local-db.json`), les données sont des **données d'exemple** (signalées par un bandeau) et le paiement est simulé.
+(`.data/local-db.json`), les données sont des **données d'exemple** (signalées par un bandeau tant qu'il en reste dans
+la base) et le paiement est simulé. Pour travailler sur de vraies données sans clé Apify, importe un export (ci-dessous).
 
 ## Les écrans (version 1)
 
@@ -49,6 +50,23 @@ Ouvre http://localhost:3000, clique « Connexion » et entre `demo@tagtout.local
 `/api/cron/refresh` fait la même chose pour un autre planificateur (cron Vercel, GitHub Actions), avec
 `Authorization: Bearer $CRON_SECRET` (`?force=1` relance le relevé du jour).
 
+## Importer un export Apify
+
+Un export du jeu de données d'un passage Apify (bouton « Export » › JSON dans la console Apify) s'importe comme un relevé :
+
+```bash
+npm run import:apify -- export.json
+```
+
+- chaînes, vidéos, produits, tags et vues (datées du `fetched_at` de l'export) sont enregistrés, sans doublon si on
+  réimporte le même fichier ;
+- les chaînes du fichier rejoignent la liste surveillée (`--ne-pas-surveiller` pour l'éviter) ;
+- les données d'exemple du seed sont retirées pour ne jamais mélanger fictif et réel (`--garder-exemple` pour les garder) ;
+- la base est Supabase si ses clés sont dans `.env.local`, sinon la base locale. Plusieurs fichiers à la suite : `npm run import:apify -- a.json b.json`.
+
+Format reconnu : celui de l'actor `s-r/youtube-shopping-scraper` (testé le 29 novembre 2026) et les formats courants
+(une ligne par produit, une ligne par vidéo avec ses produits, JSON Lines).
+
 ## Mettre en production
 
 1. **Apify d'abord** (le cahier des charges le demande avant tout) : mets `APIFY_TOKEN` dans `.env.local`, puis
@@ -58,8 +76,9 @@ Ouvre http://localhost:3000, clique « Connexion » et entre `demo@tagtout.local
    npm run apify:test -- https://www.youtube.com/@chaine1 https://www.youtube.com/@chaine2
    ```
 
-   Le script affiche l'entrée envoyée, les champs renvoyés par l'actor, ce que Tagtout en comprend et le coût. Si
-   l'actor attend d'autres noms de champs, règle `APIFY_INPUT_JSON` (et `APIFY_ACTOR_ID` pour changer d'actor).
+   Le script affiche l'entrée envoyée, les champs renvoyés par l'actor, ce que Tagtout en comprend et le coût. L'actor
+   par défaut est `s-r/youtube-shopping-scraper` ; ses champs de sortie sont reconnus, mais son entrée (adresses de
+   chaînes) reste à confirmer : si l'actor attend d'autres noms de champs, règle `APIFY_INPUT_JSON`.
 2. **Supabase** : crée le projet, applique `supabase/migrations/0001_init.sql` (éditeur SQL ou `supabase db push`),
    active la connexion par lien magique (Auth › Providers › Email) et ajoute `<site>/auth/callback` aux adresses de
    retour. Pour l'admin : ajoute ton adresse à `ADMIN_EMAILS` et pose `{"role": "admin"}` dans `app_metadata` de ton
@@ -87,6 +106,7 @@ npm run lint           # ESLint + TypeScript
 npm test               # tests unitaires (Vitest)
 npm run refresh        # un passage de la tâche planifiée (-- --force pour relancer le relevé du jour)
 npm run apify:test     # test de l'actor Apify sur quelques chaînes
+npm run import:apify -- export.json     # importe un export Apify et surveille ses chaînes
 npm run channels:import -- chaines.txt  # ajoute des chaînes à surveiller
 npm run whop:setup     # produit, offres et webhook Whop
 ```

@@ -32,7 +32,7 @@ export const env = {
    * scraper sur 10 chaînes avant de choisir (`npm run apify:test`).
    */
   get apifyActorId() {
-    return (read('APIFY_ACTOR_ID') || 'sentry/youtube-shopping-product-discovery').replace('/', '~');
+    return (read('APIFY_ACTOR_ID') || 's-r/youtube-shopping-scraper').replace('/', '~');
   },
   /**
    * Entrée de l'actor, en JSON, si celle par défaut ne lui convient pas. Marqueurs remplacés : "{{urls}}" (tableau

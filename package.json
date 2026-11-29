@@ -12,6 +12,7 @@
     "seed": "tsx scripts/seed.ts",
     "refresh": "tsx scripts/refresh.ts",
     "apify:test": "tsx scripts/apify-test.ts",
+    "import:apify": "tsx scripts/import-apify.ts",
     "channels:import": "tsx scripts/import-channels.ts",
     "whop:setup": "tsx scripts/whop-setup.ts",
     "screenshots": "node scripts/screenshots.mjs"

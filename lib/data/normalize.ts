@@ -98,7 +98,7 @@ const VIDEO_KEYS = {
   id: ['videoId', 'video_id', 'videoID', 'id'],
   url: ['videoUrl', 'video_url', 'videoLink', 'url', 'link'],
   title: ['videoTitle', 'video_title', 'title', 'name'],
-  publishedAt: ['publishedAt', 'published_at', 'uploadDate', 'upload_date', 'publishDate', 'date', 'datePublished', 'publishedTime'],
+  publishedAt: ['publishedAt', 'published_at', 'published_date', 'publishedDate', 'uploadDate', 'upload_date', 'publishDate', 'date', 'datePublished', 'publishedTime'],
   views: ['viewCount', 'views', 'view_count', 'videoViews', 'viewsCount', 'numberOfViews'],
   isShort: ['isShort', 'is_short', 'isShorts', 'short'],
   type: ['type', 'videoType', 'format', 'contentType'],
@@ -108,23 +108,26 @@ const VIDEO_KEYS = {
 
 const CHANNEL_KEYS = {
   id: ['channelId', 'channel_id', 'channelID', 'authorId', 'id'],
-  handle: ['channelHandle', 'handle', 'channelUsername', 'customUrl'],
-  title: ['channelName', 'channelTitle', 'channel_name', 'author', 'authorName', 'name', 'title'],
+  handle: ['channelHandle', 'channel_handle', 'handle', 'channelUsername', 'customUrl'],
+  title: ['channelName', 'channelTitle', 'channel_name', 'channel_title', 'author', 'authorName', 'name', 'title'],
   url: ['channelUrl', 'channel_url', 'authorUrl', 'url'],
   subscribers: ['subscriberCount', 'subscribers', 'channelSubscribers', 'numberOfSubscribers', 'subscriber_count'],
-  thumbnail: ['channelThumbnail', 'channelAvatar', 'avatar', 'thumbnail'],
+  thumbnail: ['channelThumbnail', 'channelAvatar', 'channel_avatar', 'channel_thumbnail', 'avatar', 'thumbnail'],
 };
 
 const PRODUCT_KEYS = {
-  id: ['productId', 'product_id', 'asin', 'offerId', 'sku', 'id'],
+  id: ['asin', 'merchant_item_id', 'merchantItemId', 'productId', 'product_id', 'offerId', 'sku', 'id'],
   title: ['productTitle', 'productName', 'product_title', 'title', 'name'],
-  price: ['price', 'productPrice', 'currentPrice', 'priceText', 'formattedPrice', 'salePrice'],
+  price: ['price', 'productPrice', 'currentPrice', 'priceText', 'price_text', 'formattedPrice', 'salePrice'],
   currency: ['currency', 'currencyCode', 'priceCurrency'],
-  merchant: ['merchant', 'merchantName', 'retailer', 'retailerName', 'store', 'storeName', 'vendor', 'seller', 'sellerName', 'domain', 'brand'],
-  url: ['productUrl', 'product_url', 'productLink', 'merchantUrl', 'url', 'link', 'affiliateUrl'],
+  merchant: ['merchant', 'merchantName', 'merchant_name', 'retailer', 'retailerName', 'store', 'storeName', 'vendor', 'seller', 'sellerName', 'product_domain', 'domain', 'brand'],
+  url: ['final_product_url', 'finalProductUrl', 'productUrl', 'product_url', 'productLink', 'merchantUrl', 'url', 'link', 'affiliateUrl'],
   image: ['productImage', 'imageUrl', 'image', 'image_url', 'thumbnail', 'thumbnailUrl', 'picture'],
   category: ['category', 'productCategory', 'categoryName'],
 };
+
+/** Champs d'une ligne « à plat » qui décrivent la vidéo ou la chaîne, jamais le produit. */
+const VIDEO_OR_CHANNEL_KEY = /^(video|channel|author|subscriber|view|published|upload|is_?short|duration|length)/i;
 
 const PRODUCT_ARRAYS = ['products', 'taggedProducts', 'shoppingProducts', 'shopping', 'productTags', 'items', 'merchandise'];
 
@@ -209,13 +212,21 @@ export function normalizeItem(item: unknown): ScrapedTag[] {
     if (p) products.push(p);
   }
   if (!products.length) {
-    const flat = readProduct({
-      ...Object.fromEntries(Object.entries(item).filter(([k]) => /^product|price|merchant|retailer|store|vendor|seller|asin|currency|brand|sku|offer/i.test(k))),
-      // À plat, « title » et « url » sont ceux du produit seulement si la vidéo a ses propres champs.
-      ...(str(item.videoTitle) && item.title ? { title: item.title } : {}),
-      ...(rawUrl && item.url && !parseVideoId(str(item.url)) ? { url: item.url } : {}),
-      ...(item.image ? { image: item.image } : {}),
-    });
+    // Une ligne par produit : tout ce qui n'est pas un champ de la vidéo ou de la chaîne. « title », « name », « url »
+    // et « id » sont ceux du produit seulement si la vidéo a ses propres champs (videoTitle, video_url, video_id…).
+    const videoHasTitle = Boolean(str(item.videoTitle) ?? str(item.video_title));
+    const flat = readProduct(
+      Object.fromEntries(
+        Object.entries(item).filter(([k]) => {
+          if (VIDEO_OR_CHANNEL_KEY.test(k)) return false;
+          if (k === 'title' || k === 'name') return videoHasTitle;
+          if (k === 'url' || k === 'link') return Boolean(rawUrl) && !parseVideoId(str(item[k]));
+          if (k === 'id') return Boolean(rawId);
+          if (k === 'thumbnail' || k === 'thumbnailUrl' || k === 'views' || k === 'date' || k === 'type') return false;
+          return true;
+        }),
+      ),
+    );
     if (flat && (flat.price !== null || flat.merchant || flat.url)) products.push(flat);
   }
   return products.map((product) => ({ video, product }));

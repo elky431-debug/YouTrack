@@ -8,7 +8,7 @@ import { ProductThumb } from '@/components/ui/thumb';
 import { requireSubscriber } from '@/lib/auth/session';
 import { getCatalog } from '@/lib/catalog';
 import { getRepo } from '@/lib/db';
-import { formatAgo, formatCompact, formatPrice } from '@/lib/format';
+import { formatAgo, formatCompact, priceOrNull } from '@/lib/format';
 import { productVideos } from '@/lib/ranking';
 
 export const metadata: Metadata = { title: 'Produits enregistrés' };
@@ -43,7 +43,7 @@ export default async function SavedPage() {
                 <Link href={`/app/produits/${product.id}`} className="line-clamp-2 font-medium hover:underline">
                   {product.title}
                 </Link>
-                <p className="mt-0.5 text-xs text-muted">{[product.merchant, formatPrice(product.price, product.currency)].filter(Boolean).join(' · ')}</p>
+                <p className="mt-0.5 text-xs text-muted">{[product.merchant, priceOrNull(product.price, product.currency)].filter(Boolean).join(' · ')}</p>
                 <p className="mt-2 text-xs">
                   <span className="font-semibold">{formatCompact(gain7)}</span> <span className="text-muted">vues en 7 j · {videos} vidéo{videos > 1 ? 's' : ''} · enregistré {formatAgo(savedAt)}</span>
                 </p>

@@ -33,3 +33,14 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
     webhooks `membership.*` (signature Standard Webhooks, 5 minutes, idempotence). Places fondateur comptées côté serveur.
 13. **Connexion par lien magique uniquement** (pas de mot de passe ni de Google en V1). Admin = adresse dans
     `ADMIN_EMAILS` + rôle `admin` dans `app_metadata` en production.
+14. **Actor `s-r/youtube-shopping-scraper`** (export de test du 29 novembre 2026) : une ligne par produit tagué, avec
+    les champs de la vidéo (`video_id`, `view_count`, `published_date`, `is_short`) et de la chaîne (`channel_id`,
+    `channel_handle`, `subscriber_count`). Clé du produit : `asin`, sinon `merchant_item_id`, sinon `product_id`
+    (absent sur certaines lignes). Lien : `final_product_url` (sans redirection Awin), nettoyé.
+15. **Liens produits nettoyés** : les liens Amazon tagués portent le code d'affiliation de YouTube
+    (`tag=ytadminfrance-21`) ; Tagtout garde `amazon.fr/dp/ASIN` et retire les paramètres de suivi ailleurs.
+16. **Import = relevé daté** : `npm run import:apify` enregistre les vues au jour du `fetched_at` de l'export, puis
+    recalcule les gains ; il apparaît dans l'historique de l'admin et compte comme « dernier relevé ».
+17. **Données d'exemple jamais mélangées aux vraies** : reconnues à leurs adresses de produits fictives, retirées à
+    l'import ; sans Apify, le relevé ne touche que les chaînes d'exemple et l'espion ne réanalyse pas une chaîne connue.
+    Le bandeau « Données d'exemple » dépend du contenu de la base, plus de la présence du jeton Apify.

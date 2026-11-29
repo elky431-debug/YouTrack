@@ -11,6 +11,7 @@ import { getProvider } from '@/lib/data/provider';
 import { isYoutubeConfigured } from '@/lib/data/youtube';
 import { env, isWhopConfigured, isSupabaseConfigured } from '@/lib/env';
 import { formatAgo, formatCompact, formatNumber } from '@/lib/format';
+import { IMPORT_JOB, type ImportResult } from '@/lib/jobs/import';
 import { DAILY_JOB, type DailyDetails } from '@/lib/jobs/refresh';
 import { pollRefresh, runRefresh, setWatched } from './actions';
 
@@ -71,6 +72,7 @@ export default async function AdminPage() {
   const repo = getRepo();
   const [catalog, runs] = await Promise.all([repo.loadCatalog(), repo.listCronRuns(15)]);
   const daily = runs.filter((r) => r.job === DAILY_JOB);
+  const history = runs.filter((r) => r.job === DAILY_JOB || r.job === IMPORT_JOB);
   const counts = new Map<string, { videos: number; products: Set<string> }>();
   const channelOf = new Map(catalog.videos.map((v) => [v.id, v.channel_id]));
   for (const v of catalog.videos) {
@@ -137,9 +139,9 @@ export default async function AdminPage() {
         <ChannelTable channels={spied.slice(0, 100)} counts={flat} watched={false} />
       </section>
       <section className="card overflow-hidden">
-        <h2 className="border-b border-line px-5 py-4 text-base font-semibold">Derniers relevés</h2>
-        {daily.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-muted">Aucun relevé pour l’instant.</p>
+        <h2 className="border-b border-line px-5 py-4 text-base font-semibold">Derniers relevés et imports</h2>
+        {history.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-muted">Aucun relevé ni import pour l’instant.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px]">
@@ -155,7 +157,23 @@ export default async function AdminPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {daily.map((r) => {
+                {history.map((r) => {
+                  if (r.job === IMPORT_JOB) {
+                    const d = r.details as Partial<ImportResult> & { source?: string | null };
+                    return (
+                      <tr key={r.id}>
+                        <td className="table-cell whitespace-nowrap">{new Date(r.started_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })}</td>
+                        <td className="table-cell">{RUN_STATUS[r.status]}</td>
+                        <td className="table-cell text-muted">import</td>
+                        <td className="table-cell text-right">—</td>
+                        <td className="table-cell text-right">{formatNumber(d.tags ?? 0)}</td>
+                        <td className="table-cell text-right">—</td>
+                        <td className="table-cell max-w-[280px] truncate text-xs text-muted" title={d.source ?? ''}>
+                          {d.source ?? 'fichier'} · {d.products ?? 0} produits, {d.channels?.total ?? 0} chaînes
+                        </td>
+                      </tr>
+                    );
+                  }
                   const d = r.details as Partial<DailyDetails>;
                   const entries = d.runs ?? [];
                   const tags = entries.reduce((s, e) => s + (e.stats?.tags ?? 0), 0);

@@ -61,3 +61,26 @@ export function productKey(input: { merchant: string | null; url: string | null;
   }
   return `${merchant}:titre:${input.title.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').slice(0, 80)}`;
 }
+
+/** Paramètres de suivi retirés des liens produits (affiliation de YouTube, campagnes). */
+const TRACKING_PARAMS = /^(utm_|tag$|ascsubtag$|linkcode$|linkid$|ref_?$|psc$|th$|clickref|awc$|gclid$|fbclid$|srsltid$)/i;
+
+/**
+ * Lien propre vers la fiche du marchand : Amazon ramené à amazon.fr/dp/ASIN, paramètres de suivi retirés ailleurs.
+ * Les liens tagués portent le code d'affiliation de YouTube : on ne le renvoie pas tel quel aux abonnés.
+ */
+export function cleanProductUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  const host = u.hostname.replace(/^www\./, '').toLowerCase();
+  const asin = url.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})(?:[/?#]|$)/i);
+  if (asin && host.startsWith('amazon.')) return `https://www.${host}/dp/${asin[1].toUpperCase()}`;
+  for (const key of [...u.searchParams.keys()]) if (TRACKING_PARAMS.test(key)) u.searchParams.delete(key);
+  u.hash = '';
+  return u.toString();
+}

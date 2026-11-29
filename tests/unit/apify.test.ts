@@ -26,7 +26,7 @@ describe('Apify', () => {
     const done = await p.getScan('r1');
     expect(done).toMatchObject({ status: 'termine', skipped: 1, costUsd: 0.4 });
     expect(done.tags[0].product.title).toBe('Friteuse');
-    expect(calls[0]).toMatch(/^POST \/acts\/sentry~youtube-shopping-product-discovery\/runs\?maxTotalChargeUsd=50$/);
+    expect(calls[0]).toMatch(/^POST \/acts\/s-r~youtube-shopping-scraper\/runs\?maxTotalChargeUsd=50$/);
     status = 'FAILED';
     expect((await p.getScan('r1')).status).toBe('echec');
   });

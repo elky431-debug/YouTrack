@@ -307,6 +307,26 @@ export class SupabaseRepo implements Repo {
     return data ? toProduct(data) : null;
   }
 
+  /** Clés étrangères en « on delete cascade » (vidéos, tags, vues, enregistrements) ou « set null » (gains). */
+  private async deleteIn(table: string, ids: string[]) {
+    for (const part of chunks([...new Set(ids)], 150)) {
+      const { error } = await this.client.from(table).delete().in('id', part);
+      fail(`suppression (${table})`, error);
+    }
+  }
+
+  async deleteChannels(ids: string[]) {
+    await this.deleteIn('channels', ids);
+  }
+
+  async deleteVideos(ids: string[]) {
+    await this.deleteIn('videos', ids);
+  }
+
+  async deleteProducts(ids: string[]) {
+    await this.deleteIn('products', ids);
+  }
+
   async loadCatalog(options: { channelIds?: string[] } = {}): Promise<Catalog> {
     const channels = options.channelIds
       ? (await this.byIds<Record<string, unknown>>('channels', 'id', options.channelIds)).map(toChannel)

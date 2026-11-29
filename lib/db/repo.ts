@@ -59,6 +59,10 @@ export interface Repo {
   /** Premier jour de relevé des vues (null : aucun relevé). */
   getTrackingStart(): Promise<string | null>;
   getProduct(id: string): Promise<Product | null>;
+  /** Suppressions (données d'exemple) : tags, vues et enregistrements suivent ; les gains saisis gardent leur libellé. */
+  deleteChannels(ids: string[]): Promise<void>;
+  deleteVideos(ids: string[]): Promise<void>;
+  deleteProducts(ids: string[]): Promise<void>;
   /** Catalogue : produits, tags, vidéos et chaînes. `channelIds` limite aux chaînes données. */
   loadCatalog(options?: { channelIds?: string[] }): Promise<Catalog>;
 

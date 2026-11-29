@@ -11,7 +11,7 @@ import { Stat } from '@/components/ui/stat';
 import { ProductThumb, VideoThumb } from '@/components/ui/thumb';
 import { requireSubscriber } from '@/lib/auth/session';
 import { getRepo } from '@/lib/db';
-import { formatAgo, formatCompact, formatDay, formatNumber, formatPrice } from '@/lib/format';
+import { formatAgo, formatCompact, formatDay, formatNumber, priceOrNull } from '@/lib/format';
 import { channelSummary } from '@/lib/ranking';
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
@@ -110,7 +110,7 @@ export default async function ChannelSpyPage({ params }: { params: { id: string 
                       {p.product.title}
                     </Link>
                     <p className="mt-0.5 text-xs text-muted">
-                      {[p.product.merchant, formatPrice(p.product.price, p.product.currency), `${p.videos.length} vidéo${p.videos.length > 1 ? 's' : ''}`, `dernière ${formatAgo(p.lastPublishedAt)}`]
+                      {[p.product.merchant, priceOrNull(p.product.price, p.product.currency), `${p.videos.length} vidéo${p.videos.length > 1 ? 's' : ''}`, `dernière ${formatAgo(p.lastPublishedAt)}`]
                         .filter(Boolean)
                         .join(' · ')}
                     </p>

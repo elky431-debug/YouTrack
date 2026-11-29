@@ -4,7 +4,7 @@ import type { ChannelUpsert, ProductUpsert, VideoUpsert } from '@/lib/db/repo';
 import type { DailyView } from '@/lib/db/types';
 import { fetchChannels, fetchVideos, isYoutubeConfigured, shortFromDuration } from '@/lib/data/youtube';
 import type { ScrapedTag } from '@/lib/data/types';
-import { merchantName, productKey } from '@/lib/merchants';
+import { cleanProductUrl, merchantName, productKey } from '@/lib/merchants';
 import { videoThumbnail } from '@/lib/youtube-urls';
 
 export interface IngestStats {
@@ -95,7 +95,7 @@ export async function ingestTags(repo: Repo, tags: ScrapedTag[], options: Ingest
         category: categorize(t.product.title, { given: t.product.category, merchant }),
         price: t.product.price ?? undefined,
         currency: t.product.currency ?? undefined,
-        url: t.product.url ?? undefined,
+        url: cleanProductUrl(t.product.url) ?? undefined,
         image_url: t.product.image ?? undefined,
       });
     }

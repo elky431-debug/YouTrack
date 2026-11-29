@@ -392,6 +392,39 @@ export class LocalRepo implements Repo {
     return this.read((d) => d.products.find((p) => p.id === id) ?? null);
   }
 
+  async deleteChannels(ids: string[]) {
+    const gone = new Set(ids);
+    if (!gone.size) return;
+    const videoIds = this.read((d) => d.videos.filter((v) => gone.has(v.channel_id)).map((v) => v.id));
+    await this.deleteVideos(videoIds);
+    this.write((d) => {
+      d.channels = d.channels.filter((c) => !gone.has(c.id));
+      d.channel_scans = d.channel_scans.filter((s) => !gone.has(s.channel_id));
+    });
+  }
+
+  async deleteVideos(ids: string[]) {
+    const gone = new Set(ids);
+    if (!gone.size) return;
+    this.write((d) => {
+      d.videos = d.videos.filter((v) => !gone.has(v.id));
+      d.product_tags = d.product_tags.filter((t) => !gone.has(t.video_id));
+      d.daily_views = d.daily_views.filter((r) => !gone.has(r.video_id));
+      for (const e of d.user_earnings) if (e.video_id && gone.has(e.video_id)) e.video_id = null;
+    });
+  }
+
+  async deleteProducts(ids: string[]) {
+    const gone = new Set(ids);
+    if (!gone.size) return;
+    this.write((d) => {
+      d.products = d.products.filter((p) => !gone.has(p.id));
+      d.product_tags = d.product_tags.filter((t) => !gone.has(t.product_id));
+      d.user_saved_products = d.user_saved_products.filter((s) => !gone.has(s.product_id));
+      for (const e of d.user_earnings) if (e.product_id && gone.has(e.product_id)) e.product_id = null;
+    });
+  }
+
   async loadCatalog(options: { channelIds?: string[] } = {}): Promise<Catalog> {
     return this.read((d) => {
       const channelIds = options.channelIds ? new Set(options.channelIds) : null;

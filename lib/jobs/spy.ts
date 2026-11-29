@@ -43,6 +43,8 @@ export async function requestChannelScan(repo: Repo, userId: string, input: stri
   if (!channel && ref.kind === 'legacy') channel = await repo.getChannel(channelKey(ref));
 
   if (channel && (channel.last_run_status === 'en_cours' || isFresh(channel, now))) return channel.id;
+  // Sans Apify, l'analyse ne produit que des données d'exemple : jamais sur une chaîne déjà en base (vraie ou non).
+  if (channel && getProvider().name === 'exemple') return channel.id;
 
   const since = new Date(now.getTime() - 24 * 3_600_000).toISOString();
   const used = await repo.listChannelScans(userId, since);

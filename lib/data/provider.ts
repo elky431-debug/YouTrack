@@ -16,7 +16,3 @@ export function getProvider(): ShoppingDataProvider {
   if (override) return override;
   return isApifyConfigured() ? new ApifyProvider() : new SampleProvider(() => parisDay());
 }
-
-export function isSampleData(): boolean {
-  return getProvider().name === 'exemple';
-}

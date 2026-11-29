@@ -43,12 +43,18 @@ export default async function ProductPage({ params, searchParams }: { params: { 
         Produits gagnants
       </Link>
       <header className="card mb-5 flex flex-col gap-5 p-5 sm:flex-row sm:items-center">
-        <ProductThumb src={product.image_url} alt={product.title} size="lg" />
+        <ProductThumb src={product.image_url} alt="" size="lg" />
         <div className="min-w-0 flex-1">
           <p className="eyebrow mb-1">{[product.merchant, product.category].filter(Boolean).join(' · ') || 'Produit'}</p>
           <h1 className="text-xl font-bold sm:text-2xl">{product.title}</h1>
-          <p className="mt-1 text-lg font-semibold">{formatPrice(product.price, product.currency)}</p>
-          <p className="mt-1 text-xs text-muted">Prix relevé sur la fiche taguée, le {formatDay(product.updated_at)}. Commission fixée par le marchand.</p>
+          {product.price !== null ? (
+            <>
+              <p className="mt-1 text-lg font-semibold">{formatPrice(product.price, product.currency)}</p>
+              <p className="mt-1 text-xs text-muted">Prix relevé sur la fiche taguée, le {formatDay(product.updated_at)}. Commission fixée par le marchand.</p>
+            </>
+          ) : (
+            <p className="mt-1 text-xs text-muted">Prix non fourni par le relevé : vois-le chez le marchand. Commission fixée par le marchand.</p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2 sm:flex-col">
           <SaveButton productId={product.id} saved={saved.some((s) => s.product_id === product.id)} />
@@ -72,7 +78,11 @@ export default async function ProductPage({ params, searchParams }: { params: { 
       <section className="card mb-5 p-5">
         <h2 className="text-base font-semibold">Courbe d’apparition</h2>
         <p className="mb-4 text-sm text-muted">Nombre de vidéos qui taguent le produit et leurs vues cumulées, jour par jour (90 derniers jours au plus).</p>
-        {curve.length > 1 ? <AppearanceChart points={curve} /> : <p className="text-sm text-muted">Pas encore assez de relevés pour tracer la courbe.</p>}
+        {curve.filter((p) => p.views !== null).length > 1 ? (
+          <AppearanceChart points={curve} />
+        ) : (
+          <p className="text-sm text-muted">La courbe se remplit à chaque relevé quotidien des vues : il en faut au moins deux pour la tracer.</p>
+        )}
       </section>
 
       <section className="card overflow-hidden">

@@ -3,6 +3,7 @@ import { addDays, parisDay } from '@/lib/dates';
 import { getRepo, type Repo } from '@/lib/db';
 import type { CronRun } from '@/lib/db/types';
 import { getProvider } from '@/lib/data/provider';
+import { SAMPLE_CHANNELS, sampleChannelId } from '@/lib/data/sample';
 import { fetchVideos, isYoutubeConfigured } from '@/lib/data/youtube';
 import { computeGains } from '@/lib/gains';
 import { ingestTags, type IngestStats } from './ingest';
@@ -42,10 +43,17 @@ function parisHour(now: Date): number {
 async function startDaily(repo: Repo, today: string): Promise<CronRun> {
   const run = await repo.startCronRun(DAILY_JOB);
   const provider = getProvider();
-  const channels = await repo.listChannels({ watched: true });
+  let channels = await repo.listChannels({ watched: true });
   const details: DailyDetails = { day: today, provider: provider.name, runs: [] };
+  if (provider.name === 'exemple') {
+    // Sans Apify : seules les chaînes d'exemple sont « relevées » ; les vraies chaînes ne reçoivent jamais de fausses vidéos.
+    const sample = new Set(SAMPLE_CHANNELS.map((c) => sampleChannelId(c.handle)));
+    const real = channels.filter((c) => !sample.has(c.id)).length;
+    channels = channels.filter((c) => sample.has(c.id));
+    if (real) details.message = `${real} chaîne${real > 1 ? 's' : ''} réelle${real > 1 ? 's' : ''} non relevée${real > 1 ? 's' : ''} : APIFY_TOKEN absent.`;
+  }
   if (!channels.length) {
-    details.message = 'Aucune chaîne surveillée : ajoute des chaînes dans l’admin.';
+    details.message ??= 'Aucune chaîne surveillée : ajoute des chaînes dans l’admin.';
     await repo.finishCronRun(run.id, 'ok', details as unknown as Record<string, unknown>);
     return { ...run, status: 'ok', details: details as unknown as Record<string, unknown> };
   }

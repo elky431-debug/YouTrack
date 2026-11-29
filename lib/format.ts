@@ -51,3 +51,8 @@ export function formatAgo(value: string | null | undefined, now = Date.now()): s
   if (months < 12) return `il y a ${months} mois`;
   return `il y a ${Math.floor(months / 12)} an${months >= 24 ? 's' : ''}`;
 }
+
+/** Prix à afficher dans une ligne de détail : null (rien) si le prix est inconnu, au lieu de « — ». */
+export function priceOrNull(n: number | null | undefined, currency: string | null = 'EUR'): string | null {
+  return typeof n === 'number' && Number.isFinite(n) ? formatPrice(n, currency) : null;
+}
