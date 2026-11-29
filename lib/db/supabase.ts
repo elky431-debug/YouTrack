@@ -1,0 +1,420 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { env } from '@/lib/env';
+import { newChannel } from './local';
+import type { ChannelUpsert, ProductUpsert, Repo, VideoUpsert } from './repo';
+import type {
+  Catalog,
+  Channel,
+  ChannelScan,
+  CronRun,
+  DailyView,
+  Earning,
+  EarningInput,
+  PaidPlanId,
+  PlanId,
+  Product,
+  ProductTag,
+  Profile,
+  SavedProduct,
+  Subscription,
+  Video,
+} from './types';
+
+/**
+ * Données dans Supabase, lues et écrites côté serveur avec la clé service_role (jamais envoyée au navigateur).
+ * Chaque lecture d'un utilisateur filtre explicitement sur son identifiant.
+ */
+
+const PAGE = 1000;
+const CHUNK = 500;
+const LIVE = ['active', 'trialing', 'past_due'];
+
+function fail(context: string, error: { message: string } | null): void {
+  if (error) throw new Error(`[supabase] ${context} : ${error.message}`);
+}
+
+function chunks<T>(rows: T[], size = CHUNK): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < rows.length; i += size) out.push(rows.slice(i, i + size));
+  return out;
+}
+
+/** Valeur exacte pour `ilike` (insensible à la casse) : `_` et `%` y sont des jokers. */
+const likeExact = (value: string) => value.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+
+const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
+
+function toChannel(row: Record<string, unknown>): Channel {
+  return { ...(row as unknown as Channel), subscribers: num(row.subscribers) };
+}
+
+function toVideo(row: Record<string, unknown>): Video {
+  return {
+    ...(row as unknown as Video),
+    views: num(row.views),
+    views_gain_7d: num(row.views_gain_7d),
+    views_gain_30d: num(row.views_gain_30d),
+  };
+}
+
+function toProduct(row: Record<string, unknown>): Product {
+  return { ...(row as unknown as Product), price: num(row.price) };
+}
+
+function toEarning(row: Record<string, unknown>): Earning {
+  return {
+    ...(row as unknown as Earning),
+    commission: Number(row.commission),
+    sales_amount: num(row.sales_amount),
+    quantity: num(row.quantity),
+  };
+}
+
+export class SupabaseRepo implements Repo {
+  private client: SupabaseClient;
+
+  constructor() {
+    this.client = createClient(env.supabaseUrl, env.supabaseServiceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) },
+    });
+  }
+
+  /** Lit toutes les pages d'une requête (Supabase renvoie 1 000 lignes au plus par appel). */
+  private async all<T>(build: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>, context: string): Promise<T[]> {
+    const out: T[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await build(from, from + PAGE - 1);
+      fail(context, error);
+      const rows = (data ?? []) as T[];
+      out.push(...rows);
+      if (rows.length < PAGE) break;
+    }
+    return out;
+  }
+
+  /** Lit des lignes par paquets d'identifiants (filtre `in` limité par la longueur de l'adresse). */
+  private async byIds<T>(table: string, column: string, ids: string[], select = '*', extra?: (q: any) => any): Promise<T[]> {
+    const out: T[] = [];
+    for (const part of chunks([...new Set(ids)], 150)) {
+      const rows = await this.all<T>((from, to) => {
+        let q = this.client.from(table).select(select).in(column, part);
+        if (extra) q = extra(q);
+        return q.range(from, to);
+      }, `${table} par ${column}`);
+      out.push(...rows);
+    }
+    return out;
+  }
+
+  // Comptes ------------------------------------------------------------------------------------------------------
+
+  async ensureProfile(user: { id: string; email: string }): Promise<Profile> {
+    const existing = await this.getProfile(user.id);
+    if (existing) return existing;
+    const { data, error } = await this.client
+      .from('profiles')
+      .upsert({ id: user.id, email: user.email.toLowerCase() }, { onConflict: 'id', ignoreDuplicates: true })
+      .select()
+      .maybeSingle();
+    fail('création du profil', error);
+    return (data as Profile | null) ?? (await this.getProfile(user.id))!;
+  }
+
+  async getProfile(id: string) {
+    const { data, error } = await this.client.from('profiles').select('*').eq('id', id).maybeSingle();
+    fail('lecture du profil', error);
+    return (data as Profile | null) ?? null;
+  }
+
+  async findProfileByEmail(email: string) {
+    const { data, error } = await this.client.from('profiles').select('*').ilike('email', likeExact(email)).limit(1).maybeSingle();
+    fail('profil par e-mail', error);
+    return (data as Profile | null) ?? null;
+  }
+
+  async setProfilePlan(id: string, plan: PlanId) {
+    const { error } = await this.client.from('profiles').update({ plan }).eq('id', id);
+    fail('plan du profil', error);
+  }
+
+  async upsertSubscription(sub: Subscription) {
+    const { created_at: _created, ...rest } = sub;
+    const { error } = await this.client.from('subscriptions').upsert(rest, { onConflict: 'id' });
+    fail('abonnement', error);
+  }
+
+  async listSubscriptions(userId: string) {
+    const { data, error } = await this.client.from('subscriptions').select('*').eq('user_id', userId);
+    fail('abonnements', error);
+    return (data ?? []) as Subscription[];
+  }
+
+  async countLiveSubscriptions(plan: PaidPlanId) {
+    const { count, error } = await this.client
+      .from('subscriptions')
+      .select('id', { count: 'exact', head: true })
+      .eq('plan', plan)
+      .in('status', LIVE)
+      .neq('provider', 'admin');
+    fail('places de l’offre', error);
+    return count ?? 0;
+  }
+
+  async recordBillingEvent(id: string, type: string) {
+    const { data, error } = await this.client.from('billing_events').upsert({ id, type }, { onConflict: 'id', ignoreDuplicates: true }).select('id');
+    fail('événement de paiement', error);
+    return (data ?? []).length > 0;
+  }
+
+  // Chaînes ------------------------------------------------------------------------------------------------------
+
+  async listChannels(options: { watched?: boolean } = {}) {
+    const rows = await this.all<Record<string, unknown>>((from, to) => {
+      let q = this.client.from('channels').select('*');
+      if (options.watched !== undefined) q = q.eq('watched', options.watched);
+      return q.order('created_at').range(from, to);
+    }, 'chaînes');
+    return rows.map(toChannel);
+  }
+
+  async getChannel(id: string) {
+    const { data, error } = await this.client.from('channels').select('*').eq('id', id).maybeSingle();
+    fail('chaîne', error);
+    return data ? toChannel(data) : null;
+  }
+
+  async findChannelByHandle(handle: string) {
+    const { data, error } = await this.client.from('channels').select('*').ilike('handle', likeExact(handle)).limit(1).maybeSingle();
+    fail('chaîne par pseudo', error);
+    return data ? toChannel(data) : null;
+  }
+
+  async upsertChannels(rows: ChannelUpsert[]) {
+    if (!rows.length) return;
+    const existing = new Set((await this.byIds<{ id: string }>('channels', 'id', rows.map((r) => r.id), 'id')).map((r) => r.id));
+    const fresh = rows.filter((r) => !existing.has(r.id)).map((r) => {
+      const { created_at: _c, ...c } = newChannel(r);
+      return c;
+    });
+    for (const part of chunks(fresh)) {
+      const { error } = await this.client.from('channels').upsert(part, { onConflict: 'id' });
+      fail('nouvelles chaînes', error);
+    }
+    for (const row of rows.filter((r) => existing.has(r.id))) await this.updateChannel(row.id, row);
+  }
+
+  async updateChannel(id: string, patch: Partial<Omit<Channel, 'id' | 'created_at'>>) {
+    const clean = Object.fromEntries(Object.entries(patch).filter(([k, v]) => v !== undefined && k !== 'id' && k !== 'created_at'));
+    if (!Object.keys(clean).length) return;
+    const { error } = await this.client.from('channels').update(clean).eq('id', id);
+    fail('mise à jour de la chaîne', error);
+  }
+
+  async renameChannel(oldId: string, newId: string) {
+    if (oldId === newId) return;
+    const target = await this.getChannel(newId);
+    if (!target) {
+      // Clés étrangères en « on update cascade » : vidéos et analyses suivent.
+      const { error } = await this.client.from('channels').update({ id: newId }).eq('id', oldId);
+      fail('identifiant de la chaîne', error);
+      return;
+    }
+    const old = await this.getChannel(oldId);
+    for (const table of ['videos', 'channel_scans']) {
+      const { error } = await this.client.from(table).update({ channel_id: newId }).eq('channel_id', oldId);
+      fail(`fusion des chaînes (${table})`, error);
+    }
+    if (old?.watched && !target.watched) await this.updateChannel(newId, { watched: true });
+    const { error } = await this.client.from('channels').delete().eq('id', oldId);
+    fail('fusion des chaînes', error);
+  }
+
+  // Vidéos, produits, tags, vues -----------------------------------------------------------------------------------
+
+  async upsertVideos(rows: VideoUpsert[], seenAt: string) {
+    const unique = [...new Map(rows.map((r) => [r.id, r])).values()];
+    for (const part of chunks(unique)) {
+      const payload = part.map((r) => ({ ...Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)), last_seen_at: seenAt }));
+      // Champs absents d'une ligne : PostgREST met null aux colonnes manquantes d'un upsert groupé ; on regroupe donc par forme.
+      for (const group of groupByShape(payload)) {
+        const { error } = await this.client.from('videos').upsert(group, { onConflict: 'id', defaultToNull: false });
+        fail('vidéos', error);
+      }
+    }
+  }
+
+  async upsertProducts(rows: ProductUpsert[], seenAt: string) {
+    const unique = [...new Map(rows.map((r) => [r.key, r])).values()];
+    const out = new Map<string, string>();
+    for (const part of chunks(unique)) {
+      const payload = part.map((r) => ({ ...Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)), updated_at: seenAt }));
+      for (const group of groupByShape(payload)) {
+        const { data, error } = await this.client.from('products').upsert(group, { onConflict: 'key', defaultToNull: false }).select('id, key');
+        fail('produits', error);
+        for (const row of (data ?? []) as Array<{ id: string; key: string }>) out.set(row.key, row.id);
+      }
+    }
+    return out;
+  }
+
+  async upsertTags(rows: Array<Pick<ProductTag, 'product_id' | 'video_id'>>, seenAt: string) {
+    const unique = [...new Map(rows.map((r) => [`${r.product_id}|${r.video_id}`, r])).values()];
+    for (const part of chunks(unique)) {
+      const { error } = await this.client
+        .from('product_tags')
+        .upsert(part.map((r) => ({ ...r, first_seen_at: seenAt })), { onConflict: 'product_id,video_id', ignoreDuplicates: true });
+      fail('tags', error);
+    }
+  }
+
+  async upsertDailyViews(rows: DailyView[]) {
+    const unique = [...new Map(rows.map((r) => [`${r.video_id}|${r.day}`, r])).values()];
+    for (const part of chunks(unique)) {
+      const { error } = await this.client.from('daily_views').upsert(part, { onConflict: 'video_id,day' });
+      fail('vues du jour', error);
+    }
+  }
+
+  async listDailyViews(options: { videoIds?: string[]; sinceDay?: string }) {
+    const extra = (q: any) => (options.sinceDay ? q.gte('day', options.sinceDay) : q);
+    const rows = options.videoIds
+      ? await this.byIds<Record<string, unknown>>('daily_views', 'video_id', options.videoIds, '*', extra)
+      : await this.all<Record<string, unknown>>((from, to) => extra(this.client.from('daily_views').select('*')).order('day').range(from, to), 'vues du jour');
+    return rows.map((r) => ({ video_id: String(r.video_id), day: String(r.day), views: Number(r.views) }));
+  }
+
+  async updateVideoGains(rows: Array<Pick<Video, 'id' | 'views_gain_7d' | 'views_gain_30d'>>) {
+    // Mise à jour ligne par ligne, en parallèle limité (pas d'upsert : il exigerait toutes les colonnes obligatoires).
+    for (const part of chunks(rows, 25)) {
+      const results = await Promise.all(
+        part.map((r) => this.client.from('videos').update({ views_gain_7d: r.views_gain_7d, views_gain_30d: r.views_gain_30d }).eq('id', r.id)),
+      );
+      for (const { error } of results) fail('gains de vues', error);
+    }
+  }
+
+  async getTrackingStart() {
+    const { data, error } = await this.client.from('daily_views').select('day').order('day').limit(1).maybeSingle();
+    fail('début du suivi', error);
+    return (data as { day: string } | null)?.day ?? null;
+  }
+
+  async getProduct(id: string) {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+    const { data, error } = await this.client.from('products').select('*').eq('id', id).maybeSingle();
+    fail('produit', error);
+    return data ? toProduct(data) : null;
+  }
+
+  async loadCatalog(options: { channelIds?: string[] } = {}): Promise<Catalog> {
+    const channels = options.channelIds
+      ? (await this.byIds<Record<string, unknown>>('channels', 'id', options.channelIds)).map(toChannel)
+      : await this.listChannels();
+    const videos = options.channelIds
+      ? (await this.byIds<Record<string, unknown>>('videos', 'channel_id', options.channelIds)).map(toVideo)
+      : (await this.all<Record<string, unknown>>((from, to) => this.client.from('videos').select('*').order('id').range(from, to), 'vidéos')).map(toVideo);
+    const tags = options.channelIds
+      ? await this.byIds<ProductTag>('product_tags', 'video_id', videos.map((v) => v.id))
+      : await this.all<ProductTag>((from, to) => this.client.from('product_tags').select('*').order('video_id').range(from, to), 'tags');
+    const productIds = [...new Set(tags.map((t) => t.product_id))];
+    const products = options.channelIds
+      ? (await this.byIds<Record<string, unknown>>('products', 'id', productIds)).map(toProduct)
+      : (await this.all<Record<string, unknown>>((from, to) => this.client.from('products').select('*').order('id').range(from, to), 'produits')).map(toProduct);
+    return { channels, videos, products, tags };
+  }
+
+  // Données de l'utilisateur ---------------------------------------------------------------------------------------
+
+  async listSavedProducts(userId: string) {
+    const { data, error } = await this.client.from('user_saved_products').select('*').eq('user_id', userId).order('created_at', { ascending: false });
+    fail('produits enregistrés', error);
+    return (data ?? []) as SavedProduct[];
+  }
+
+  async setSavedProduct(userId: string, productId: string, saved: boolean) {
+    if (saved) {
+      const { error } = await this.client
+        .from('user_saved_products')
+        .upsert({ user_id: userId, product_id: productId }, { onConflict: 'user_id,product_id', ignoreDuplicates: true });
+      fail('enregistrement', error);
+    } else {
+      const { error } = await this.client.from('user_saved_products').delete().eq('user_id', userId).eq('product_id', productId);
+      fail('retrait', error);
+    }
+  }
+
+  async listEarnings(userId: string) {
+    const rows = await this.all<Record<string, unknown>>(
+      (from, to) => this.client.from('user_earnings').select('*').eq('user_id', userId).order('day', { ascending: false }).range(from, to),
+      'gains',
+    );
+    return rows.map(toEarning);
+  }
+
+  async addEarnings(rows: EarningInput[]) {
+    for (const part of chunks(rows)) {
+      const { error } = await this.client.from('user_earnings').insert(part);
+      fail('ajout de gains', error);
+    }
+    return rows.length;
+  }
+
+  async deleteEarning(userId: string, id: string) {
+    const { error } = await this.client.from('user_earnings').delete().eq('user_id', userId).eq('id', id);
+    fail('suppression d’un gain', error);
+  }
+
+  async deleteAllEarnings(userId: string) {
+    const { data, error } = await this.client.from('user_earnings').delete().eq('user_id', userId).select('id');
+    fail('suppression des gains', error);
+    return (data ?? []).length;
+  }
+
+  async addChannelScan(userId: string, channelId: string) {
+    const { error } = await this.client.from('channel_scans').insert({ user_id: userId, channel_id: channelId });
+    fail('analyse de chaîne', error);
+  }
+
+  async listChannelScans(userId: string, sinceIso: string) {
+    const { data, error } = await this.client.from('channel_scans').select('*').eq('user_id', userId).gte('created_at', sinceIso);
+    fail('analyses de chaînes', error);
+    return (data ?? []) as ChannelScan[];
+  }
+
+  // Tâches planifiées ----------------------------------------------------------------------------------------------
+
+  async startCronRun(job: string) {
+    const { data, error } = await this.client.from('cron_runs').insert({ job, status: 'en_cours' }).select().single();
+    fail('début de tâche', error);
+    return data as CronRun;
+  }
+
+  async updateCronRun(id: string, details: Record<string, unknown>) {
+    const { error } = await this.client.from('cron_runs').update({ details }).eq('id', id);
+    fail('suivi de tâche', error);
+  }
+
+  async finishCronRun(id: string, status: CronRun['status'], details: Record<string, unknown>) {
+    const { error } = await this.client.from('cron_runs').update({ status, details, finished_at: new Date().toISOString() }).eq('id', id);
+    fail('fin de tâche', error);
+  }
+
+  async listCronRuns(limit: number) {
+    const { data, error } = await this.client.from('cron_runs').select('*').order('started_at', { ascending: false }).limit(limit);
+    fail('tâches', error);
+    return (data ?? []) as CronRun[];
+  }
+}
+
+/** Regroupe des lignes par ensemble de colonnes (un upsert groupé exige les mêmes colonnes partout). */
+function groupByShape<T extends object>(rows: T[]): T[][] {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const shape = Object.keys(row).sort().join(',');
+    const list = groups.get(shape) ?? [];
+    list.push(row);
+    groups.set(shape, list);
+  }
+  return [...groups.values()];
+}

@@ -1,0 +1,37 @@
+# CLAUDE.md — Tagtout
+
+Référence de travail. Produit frère de Tracktout (dépôt `elky431-debug/TikTok-shop`) : même stack, mêmes habitudes.
+
+## Le produit
+
+Outil **en français** pour les affiliés **YouTube Shopping** (programme ouvert en France le 13 octobre 2026, dès 500
+abonnés) : produits gagnants (les plus tagués par les créateurs français, classés par vues), espion de chaînes, suivi
+des gains. Le nom vit dans **une seule constante** : `lib/brand.ts`.
+
+## Règles
+
+1. Données : seulement les données publiques des vidéos, lues par un **service tiers (Apify)** derrière
+   `ShoppingDataProvider` (`lib/data/types.ts`) ; jamais de connexion au compte YouTube d'un utilisateur. Champ inconnu = `null`.
+2. **Aucune promesse de gains**, pas de faux témoignages, pas de faux chiffres. Données d'exemple toujours signalées
+   (bandeau `isSampleData()`).
+3. Tout en français, au tutoiement.
+4. Accès vérifié **côté serveur** (`requireSubscriber`, `subscribedApiViewer`) ; catalogue lu seulement côté serveur.
+
+## Stack
+
+- Next.js 14 App Router, TypeScript strict, Server Actions. Déploiement Netlify (`netlify.toml`, `netlify/functions/`).
+- Supabase (Postgres + Auth lien magique), migrations dans `supabase/migrations/`. Accès aux données uniquement via
+  `getRepo()` (`lib/db`) : `SupabaseRepo` (clé service_role) ou `LocalRepo` (fichier JSON, mode local sans clés).
+- Données : `lib/data/apify.ts` (actor réglable : `APIFY_ACTOR_ID`, `APIFY_INPUT_JSON`), lecture tolérante
+  `lib/data/normalize.ts`, `lib/data/youtube.ts` (API YouTube Data), `lib/data/sample.ts` (données d'exemple).
+- Relevé : `lib/jobs/refresh.ts` (`tick`, toutes les 15 min), `lib/jobs/ingest.ts`, `lib/jobs/spy.ts` (espion).
+- Calculs purs et testés : `lib/gains.ts` (vues gagnées 7/30 j), `lib/ranking.ts` (classement, fiche, espion),
+  `lib/csv.ts` (import des gains), `lib/earnings.ts`, `lib/merchants.ts`, `lib/categories.ts`.
+- Paiement : Whop (`lib/billing/whop.ts`, webhook `/api/whop/webhook`), offres dans `lib/plans.ts` ; simulé en local.
+- UI : Tailwind (tokens dans `app/globals.css`), police Sora, Recharts pour la courbe, icônes lucide-react.
+
+## Façon de travailler
+
+- `npm run lint`, `npm test` et `npm run build` passent avant chaque commit.
+- Décisions techniques ⇒ `DECISIONS.md`. Choix business supposés ⇒ `RAPPORT.md`.
+- Clé manquante ⇒ on continue avec le mode local / les données d'exemple.

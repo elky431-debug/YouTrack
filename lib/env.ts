@@ -1,0 +1,130 @@
+/**
+ * Lecture centralisée des variables d'environnement.
+ * Toute fonctionnalité dont la clé manque bascule sur un mode simulé, jamais sur un plantage.
+ */
+
+function read(name: string): string {
+  const value = process.env[name];
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function positiveInt(value: string, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+
+export const env = {
+  get supabaseUrl() {
+    return read('NEXT_PUBLIC_SUPABASE_URL');
+  },
+  get supabaseAnonKey() {
+    return read('NEXT_PUBLIC_SUPABASE_ANON_KEY');
+  },
+  get supabaseServiceKey() {
+    return read('SUPABASE_SERVICE_ROLE_KEY');
+  },
+  /** Jeton Apify (serveur seulement). Absent : données d'exemple. */
+  get apifyToken() {
+    return read('APIFY_TOKEN');
+  },
+  /**
+   * Actor Apify qui lit les produits tagués des vidéos publiques. Réglable : le cahier des charges demande de tester le
+   * scraper sur 10 chaînes avant de choisir (`npm run apify:test`).
+   */
+  get apifyActorId() {
+    return (read('APIFY_ACTOR_ID') || 'sentry/youtube-shopping-product-discovery').replace('/', '~');
+  },
+  /**
+   * Entrée de l'actor, en JSON, si celle par défaut ne lui convient pas. Marqueurs remplacés : "{{urls}}" (tableau
+   * d'adresses de chaînes), "{{startUrls}}" (tableau [{url}]), "{{max}}" (nombre de vidéos par chaîne).
+   */
+  get apifyInputTemplate() {
+    return read('APIFY_INPUT_JSON');
+  },
+  /** Pays des données (le programme YouTube Shopping est ouvert en France depuis le 13 octobre 2026). */
+  get apifyCountry() {
+    return read('APIFY_COUNTRY') || 'FR';
+  },
+  /** Vidéos lues par chaîne à chaque passage (les plus récentes). */
+  get apifyMaxVideosPerChannel() {
+    return positiveInt(read('APIFY_MAX_VIDEOS_PER_CHANNEL'), 30);
+  },
+  /** Plafond de dépense d'un passage Apify, en dollars (paramètre officiel `maxTotalChargeUsd` des actors payants). */
+  get apifyMaxChargeUsd() {
+    return positiveInt(read('APIFY_MAX_CHARGE_USD'), 50);
+  },
+  /** Clé API YouTube Data v3 (abonnés, titres, dates, vues). Absente : seules les données du scraper servent. */
+  get youtubeApiKey() {
+    return read('YOUTUBE_API_KEY');
+  },
+  /** Clé API de compte Whop (serveur seulement). */
+  get whopApiKey() {
+    return read('WHOP_API_KEY');
+  },
+  /** Secret `ws_…` du webhook Whop. */
+  get whopWebhookSecret() {
+    return read('WHOP_WEBHOOK_SECRET');
+  },
+  get whopApiBase() {
+    return (read('WHOP_API_BASE') || 'https://api.whop.com/api/v1').replace(/\/+$/, '');
+  },
+  get cronSecret() {
+    return read('CRON_SECRET');
+  },
+  /** Adresse publique : NEXT_PUBLIC_SITE_URL, sinon l'adresse principale fournie par Netlify (URL), sinon le local. */
+  get siteUrl() {
+    return (read('NEXT_PUBLIC_SITE_URL') || read('URL') || 'http://localhost:3000').replace(/\/$/, '');
+  },
+  get adminEmails(): string[] {
+    return read('ADMIN_EMAILS')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+  },
+  get localAuthSecret() {
+    return read('LOCAL_AUTH_SECRET') || 'tagtout-mode-local-uniquement-ne-pas-utiliser-en-production';
+  },
+  get localDbPath() {
+    return read('LOCAL_DB_PATH') || '.data/local-db.json';
+  },
+};
+
+/** Supabase est utilisé seulement si les trois clés sont présentes. */
+export function isSupabaseConfigured(): boolean {
+  return Boolean(env.supabaseUrl && env.supabaseAnonKey && env.supabaseServiceKey);
+}
+
+/** Mode local : aucune clé Supabase, base JSON + lien de connexion affiché à l'écran. */
+export function isLocalMode(): boolean {
+  return !isSupabaseConfigured();
+}
+
+/** Site déployé publiquement : sur Netlify (SITE_ID fourni à l'exécution) ou adresse https hors machine locale. */
+export function isPublicDeployment(): boolean {
+  if (process.env.SITE_ID) return true;
+  return /^https:\/\//.test(env.siteUrl) && !/^https:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(env.siteUrl);
+}
+
+/** Le lien de connexion affiché à l'écran n'est permis que sur une machine de développement. */
+export function isLocalLoginAllowed(): boolean {
+  return isLocalMode() && !isPublicDeployment();
+}
+
+export function isWhopConfigured(): boolean {
+  return Boolean(env.whopApiKey);
+}
+
+export function isApifyConfigured(): boolean {
+  return Boolean(env.apifyToken);
+}
+
+/** Adresse admin par défaut en mode local, pour que tout le parcours soit testable sans clé. */
+export const LOCAL_ADMIN_EMAIL = 'admin@tagtout.local';
+
+export function isAdminEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  const admins = env.adminEmails;
+  if (admins.length === 0 && isLocalMode()) return normalized === LOCAL_ADMIN_EMAIL;
+  return admins.includes(normalized);
+}

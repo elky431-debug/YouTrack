@@ -1,0 +1,139 @@
+import { env } from '@/lib/env';
+import type { ChannelRef } from '@/lib/youtube-urls';
+import { parseDuration } from './normalize';
+
+/**
+ * API YouTube Data v3 (developers.google.com/youtube/v3) : complète chaînes et vidéos (abonnés, titre, date, vues,
+ * durée). Clé dans l'en-tête `X-goog-api-key`, jamais dans l'adresse. Quota : 1 unité par appel `list` (50 éléments).
+ */
+
+const API = 'https://www.googleapis.com/youtube/v3';
+
+type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+let fetchImpl: FetchLike | null = null;
+export function setYoutubeFetchForTests(f: FetchLike | null) {
+  fetchImpl = f;
+}
+
+export function isYoutubeConfigured(): boolean {
+  return Boolean(env.youtubeApiKey) || fetchImpl !== null;
+}
+
+async function yt<T>(path: string, params: Record<string, string>): Promise<T> {
+  const url = `${API}/${path}?${new URLSearchParams(params)}`;
+  const response = await (fetchImpl ?? fetch)(url, { headers: { 'X-goog-api-key': env.youtubeApiKey, Accept: 'application/json' }, cache: 'no-store' });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`YouTube Data ${path} : ${response.status} ${text.slice(0, 200)}`);
+  }
+  return (await response.json()) as T;
+}
+
+export interface YoutubeChannel {
+  id: string;
+  title: string;
+  handle: string | null;
+  subscribers: number | null;
+  thumbnail: string | null;
+  country: string | null;
+}
+
+export interface YoutubeVideo {
+  id: string;
+  channelId: string;
+  title: string;
+  publishedAt: string | null;
+  views: number | null;
+  durationSeconds: number | null;
+  thumbnail: string | null;
+}
+
+interface ChannelItem {
+  id: string;
+  snippet?: { title?: string; customUrl?: string; country?: string; thumbnails?: Record<string, { url?: string }> };
+  statistics?: { subscriberCount?: string; hiddenSubscriberCount?: boolean };
+}
+
+function toChannel(item: ChannelItem): YoutubeChannel {
+  const custom = item.snippet?.customUrl ?? null;
+  return {
+    id: item.id,
+    title: item.snippet?.title ?? item.id,
+    handle: custom ? (custom.startsWith('@') ? custom : `@${custom}`) : null,
+    subscribers: item.statistics?.hiddenSubscriberCount ? null : item.statistics?.subscriberCount ? Number(item.statistics.subscriberCount) : null,
+    thumbnail: item.snippet?.thumbnails?.default?.url ?? item.snippet?.thumbnails?.medium?.url ?? null,
+    country: item.snippet?.country ?? null,
+  };
+}
+
+/** Retrouve une chaîne à partir de son adresse (identifiant, @pseudo, ancien /user/ ou /c/). */
+export async function resolveChannel(ref: ChannelRef): Promise<YoutubeChannel | null> {
+  if (!isYoutubeConfigured()) return null;
+  const part = 'snippet,statistics';
+  let data: { items?: ChannelItem[] };
+  if (ref.kind === 'id') data = await yt('channels', { part, id: ref.id });
+  else if (ref.kind === 'handle') data = await yt('channels', { part, forHandle: ref.handle });
+  else {
+    data = await yt('channels', { part, forUsername: ref.name });
+    if (!data.items?.length) {
+      // Ancienne adresse /c/nom : pas de recherche directe, on passe par la recherche (100 unités de quota).
+      const search = await yt<{ items?: Array<{ id?: { channelId?: string } }> }>('search', { part: 'snippet', type: 'channel', q: ref.name, maxResults: '1' });
+      const id = search.items?.[0]?.id?.channelId;
+      data = id ? await yt('channels', { part, id }) : { items: [] };
+    }
+  }
+  const item = data.items?.[0];
+  return item ? toChannel(item) : null;
+}
+
+/** Détails de chaînes par identifiant (paquets de 50). */
+export async function fetchChannels(ids: string[]): Promise<YoutubeChannel[]> {
+  if (!isYoutubeConfigured()) return [];
+  const out: YoutubeChannel[] = [];
+  const unique = [...new Set(ids.filter((id) => /^UC[A-Za-z0-9_-]{22}$/.test(id)))];
+  for (let i = 0; i < unique.length; i += 50) {
+    const data = await yt<{ items?: ChannelItem[] }>('channels', { part: 'snippet,statistics', id: unique.slice(i, i + 50).join(','), maxResults: '50' });
+    out.push(...(data.items ?? []).map(toChannel));
+  }
+  return out;
+}
+
+/** Détails de vidéos par identifiant (paquets de 50) : titre, date, vues, durée. */
+export async function fetchVideos(ids: string[]): Promise<YoutubeVideo[]> {
+  if (!isYoutubeConfigured()) return [];
+  const out: YoutubeVideo[] = [];
+  const unique = [...new Set(ids)];
+  for (let i = 0; i < unique.length; i += 50) {
+    const data = await yt<{
+      items?: Array<{
+        id: string;
+        snippet?: { channelId?: string; title?: string; publishedAt?: string; thumbnails?: Record<string, { url?: string }> };
+        statistics?: { viewCount?: string };
+        contentDetails?: { duration?: string };
+      }>;
+    }>('videos', { part: 'snippet,statistics,contentDetails', id: unique.slice(i, i + 50).join(','), maxResults: '50' });
+    for (const item of data.items ?? []) {
+      out.push({
+        id: item.id,
+        channelId: item.snippet?.channelId ?? '',
+        title: item.snippet?.title ?? '',
+        publishedAt: item.snippet?.publishedAt ?? null,
+        views: item.statistics?.viewCount ? Number(item.statistics.viewCount) : null,
+        durationSeconds: parseDuration(item.contentDetails?.duration),
+        thumbnail: item.snippet?.thumbnails?.high?.url ?? item.snippet?.thumbnails?.medium?.url ?? null,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Short ou vidéo longue d'après la durée, quand le scraper ne le dit pas : ≤ 60 s = Short, > 3 min = vidéo longue
+ * (les Shorts durent jusqu'à 3 minutes depuis octobre 2024) ; entre les deux, inconnu.
+ */
+export function shortFromDuration(seconds: number | null): boolean | null {
+  if (seconds === null) return null;
+  if (seconds <= 60) return true;
+  if (seconds > 180) return false;
+  return null;
+}

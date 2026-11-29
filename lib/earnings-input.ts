@@ -1,0 +1,25 @@
+import type { Catalog, EarningInput } from '@/lib/db/types';
+import { parseVideoId } from '@/lib/youtube-urls';
+
+function key(text: string): string {
+  return text.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ');
+}
+
+/** Relie le produit et la vidéo saisis aux fiches Tagtout quand c'est possible (titre exact, lien de vidéo connu). */
+export function linkEarning(catalog: Catalog, input: { product: string; video: string | null }): Pick<EarningInput, 'product_id' | 'product_label' | 'video_id' | 'video_label'> {
+  const product = catalog.products.find((p) => key(p.title) === key(input.product)) ?? null;
+  const videoId = parseVideoId(input.video);
+  const video = videoId ? (catalog.videos.find((v) => v.id === videoId) ?? null) : null;
+  return {
+    product_id: product?.id ?? null,
+    product_label: product?.title ?? input.product.trim(),
+    video_id: video?.id ?? null,
+    video_label: video?.title ?? (input.video?.trim() || null),
+  };
+}
+
+export const CSV_TEMPLATE = [
+  'date;produit;vidéo;marchand;commission;ventes;quantité',
+  '12/11/2026;Friteuse sans huile 8 L;https://www.youtube.com/shorts/xxxxxxxxxxx;Amazon;4,20;139,98;2',
+  '13/11/2026;Perceuse visseuse 18 V;Test perceuse à 80 €;Leroy Merlin;2,40;79,90;1',
+].join('\n');

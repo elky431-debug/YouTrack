@@ -1,0 +1,510 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { ChannelUpsert, ProductUpsert, Repo, VideoUpsert } from './repo';
+import type {
+  Catalog,
+  Channel,
+  ChannelScan,
+  CronRun,
+  DailyView,
+  Earning,
+  EarningInput,
+  PaidPlanId,
+  PlanId,
+  Product,
+  ProductTag,
+  Profile,
+  SavedProduct,
+  Subscription,
+  Video,
+} from './types';
+import { randomId, randomToken } from '@/lib/utils';
+
+/**
+ * Base de données locale (fichier JSON) utilisée quand Supabase n'est pas configuré.
+ * Pensée pour le développement et les tests : un seul processus, écritures atomiques.
+ */
+
+interface LocalUser {
+  id: string;
+  email: string;
+  created_at: string;
+}
+
+interface MagicToken {
+  token: string;
+  email: string;
+  expires_at: string;
+  used: boolean;
+}
+
+export interface LocalData {
+  version: 1;
+  users: LocalUser[];
+  magic_tokens: MagicToken[];
+  profiles: Profile[];
+  subscriptions: Subscription[];
+  billing_events: Array<{ id: string; type: string; created_at: string }>;
+  channels: Channel[];
+  videos: Video[];
+  products: Product[];
+  product_tags: ProductTag[];
+  daily_views: DailyView[];
+  user_saved_products: SavedProduct[];
+  user_earnings: Earning[];
+  channel_scans: ChannelScan[];
+  cron_runs: CronRun[];
+}
+
+export function emptyLocalData(): LocalData {
+  return {
+    version: 1,
+    users: [],
+    magic_tokens: [],
+    profiles: [],
+    subscriptions: [],
+    billing_events: [],
+    channels: [],
+    videos: [],
+    products: [],
+    product_tags: [],
+    daily_views: [],
+    user_saved_products: [],
+    user_earnings: [],
+    channel_scans: [],
+    cron_runs: [],
+  };
+}
+
+const LIVE = ['active', 'trialing', 'past_due'];
+const clone = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
+
+type Store = { data: LocalData; mtimeMs: number };
+const stores = new Map<string, Store>();
+
+export class LocalRepo implements Repo {
+  private readonly file: string | null;
+  private memory: LocalData | null = null;
+
+  /** `file` null : base en mémoire (tests). */
+  constructor(file: string | null) {
+    this.file = file ? path.resolve(file) : null;
+  }
+
+  private load(): LocalData {
+    if (!this.file) {
+      this.memory ??= emptyLocalData();
+      return this.memory;
+    }
+    let mtimeMs = -1;
+    try {
+      mtimeMs = fs.statSync(this.file).mtimeMs;
+    } catch {
+      mtimeMs = -1;
+    }
+    const cached = stores.get(this.file);
+    if (cached && cached.mtimeMs === mtimeMs) return cached.data;
+    let data = emptyLocalData();
+    if (mtimeMs >= 0) {
+      try {
+        data = { ...emptyLocalData(), ...(JSON.parse(fs.readFileSync(this.file, 'utf8')) as Partial<LocalData>) };
+      } catch {
+        data = emptyLocalData();
+      }
+    }
+    stores.set(this.file, { data, mtimeMs });
+    return data;
+  }
+
+  private save(data: LocalData): void {
+    if (!this.file) {
+      this.memory = data;
+      return;
+    }
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    const tmp = `${this.file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(data));
+    fs.renameSync(tmp, this.file);
+    stores.set(this.file, { data, mtimeMs: fs.statSync(this.file).mtimeMs });
+  }
+
+  private read<T>(fn: (data: LocalData) => T): T {
+    return clone(fn(this.load()));
+  }
+
+  private write<T>(fn: (data: LocalData) => T): T {
+    const data = this.load();
+    const result = fn(data);
+    this.save(data);
+    return clone(result);
+  }
+
+  /** Remplace toute la base (seed, tests). */
+  replaceAll(data: LocalData): void {
+    this.save(clone(data));
+  }
+
+  dump(): LocalData {
+    return this.read((d) => d);
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Connexion du mode local (lien affiché à l'écran)
+  // ---------------------------------------------------------------------------------------------------------------
+
+  async createMagicToken(email: string): Promise<string> {
+    const token = randomToken();
+    this.write((d) => {
+      d.magic_tokens = d.magic_tokens.filter((t) => !t.used && Date.parse(t.expires_at) > Date.now());
+      d.magic_tokens.push({ token, email: email.toLowerCase(), expires_at: new Date(Date.now() + 15 * 60_000).toISOString(), used: false });
+    });
+    return token;
+  }
+
+  async consumeMagicToken(token: string): Promise<LocalUser | null> {
+    return this.write((d) => {
+      const entry = d.magic_tokens.find((t) => t.token === token);
+      if (!entry || entry.used || Date.parse(entry.expires_at) < Date.now()) return null;
+      entry.used = true;
+      let user = d.users.find((u) => u.email === entry.email);
+      if (!user) {
+        user = { id: randomId(), email: entry.email, created_at: new Date().toISOString() };
+        d.users.push(user);
+      }
+      return user;
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Comptes
+  // ---------------------------------------------------------------------------------------------------------------
+
+  async ensureProfile(user: { id: string; email: string }): Promise<Profile> {
+    return this.write((d) => {
+      let profile = d.profiles.find((p) => p.id === user.id);
+      if (!profile) {
+        profile = { id: user.id, email: user.email.toLowerCase(), plan: 'aucun', created_at: new Date().toISOString() };
+        d.profiles.push(profile);
+      }
+      return profile;
+    });
+  }
+
+  async getProfile(id: string) {
+    return this.read((d) => d.profiles.find((p) => p.id === id) ?? null);
+  }
+
+  async findProfileByEmail(email: string) {
+    const e = email.trim().toLowerCase();
+    return this.read((d) => d.profiles.find((p) => p.email === e) ?? null);
+  }
+
+  async setProfilePlan(id: string, plan: PlanId) {
+    this.write((d) => {
+      const p = d.profiles.find((x) => x.id === id);
+      if (p) p.plan = plan;
+    });
+  }
+
+  async upsertSubscription(sub: Subscription) {
+    this.write((d) => {
+      const i = d.subscriptions.findIndex((s) => s.id === sub.id);
+      if (i >= 0) d.subscriptions[i] = { ...d.subscriptions[i], ...sub, created_at: d.subscriptions[i].created_at };
+      else d.subscriptions.push(sub);
+    });
+  }
+
+  async listSubscriptions(userId: string) {
+    return this.read((d) => d.subscriptions.filter((s) => s.user_id === userId));
+  }
+
+  async countLiveSubscriptions(plan: PaidPlanId) {
+    return this.read((d) => d.subscriptions.filter((s) => s.plan === plan && LIVE.includes(s.status) && s.provider !== 'admin').length);
+  }
+
+  async recordBillingEvent(id: string, type: string) {
+    return this.write((d) => {
+      if (d.billing_events.some((e) => e.id === id)) return false;
+      d.billing_events.push({ id, type, created_at: new Date().toISOString() });
+      return true;
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Chaînes
+  // ---------------------------------------------------------------------------------------------------------------
+
+  async listChannels(options: { watched?: boolean } = {}) {
+    return this.read((d) => d.channels.filter((c) => options.watched === undefined || c.watched === options.watched));
+  }
+
+  async getChannel(id: string) {
+    return this.read((d) => d.channels.find((c) => c.id === id) ?? null);
+  }
+
+  async findChannelByHandle(handle: string) {
+    const h = handle.toLowerCase();
+    return this.read((d) => d.channels.find((c) => c.handle?.toLowerCase() === h) ?? null);
+  }
+
+  async upsertChannels(rows: ChannelUpsert[]) {
+    this.write((d) => {
+      for (const row of rows) {
+        const existing = d.channels.find((c) => c.id === row.id);
+        if (existing) Object.assign(existing, stripUndefined(row));
+        else d.channels.push(newChannel(row));
+      }
+    });
+  }
+
+  async updateChannel(id: string, patch: Partial<Omit<Channel, 'id' | 'created_at'>>) {
+    this.write((d) => {
+      const c = d.channels.find((x) => x.id === id);
+      if (c) Object.assign(c, stripUndefined(patch));
+    });
+  }
+
+  async renameChannel(oldId: string, newId: string) {
+    if (oldId === newId) return;
+    this.write((d) => {
+      const old = d.channels.find((c) => c.id === oldId);
+      const target = d.channels.find((c) => c.id === newId);
+      if (old && target) {
+        // La chaîne existait déjà sous son vrai identifiant : on garde la plus surveillée.
+        target.watched = target.watched || old.watched;
+        d.channels = d.channels.filter((c) => c.id !== oldId);
+      } else if (old) {
+        old.id = newId;
+      }
+      for (const v of d.videos) if (v.channel_id === oldId) v.channel_id = newId;
+      for (const s of d.channel_scans) if (s.channel_id === oldId) s.channel_id = newId;
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Vidéos, produits, tags, vues
+  // ---------------------------------------------------------------------------------------------------------------
+
+  async upsertVideos(rows: VideoUpsert[], seenAt: string) {
+    this.write((d) => {
+      const byId = new Map(d.videos.map((v) => [v.id, v]));
+      for (const row of rows) {
+        const existing = byId.get(row.id);
+        if (existing) Object.assign(existing, stripUndefined(row), { last_seen_at: seenAt });
+        else {
+          const video: Video = {
+            published_at: null,
+            is_short: null,
+            thumbnail_url: null,
+            views: null,
+            ...(stripUndefined(row) as VideoUpsert),
+            views_gain_7d: null,
+            views_gain_30d: null,
+            last_seen_at: seenAt,
+            created_at: seenAt,
+          };
+          d.videos.push(video);
+          byId.set(video.id, video);
+        }
+      }
+    });
+  }
+
+  async upsertProducts(rows: ProductUpsert[], seenAt: string) {
+    return new Map(
+      this.write((d) => {
+        const byKey = new Map(d.products.map((p) => [p.key, p]));
+        const out: Array<[string, string]> = [];
+        for (const row of rows) {
+          let product = byKey.get(row.key);
+          if (product) Object.assign(product, stripUndefined(row), { updated_at: seenAt });
+          else {
+            product = {
+              id: randomId(),
+              merchant: null,
+              category: null,
+              price: null,
+              currency: null,
+              url: null,
+              image_url: null,
+              ...stripUndefined(row),
+              first_seen_at: seenAt,
+              updated_at: seenAt,
+            } as Product;
+            d.products.push(product);
+            byKey.set(row.key, product);
+          }
+          out.push([row.key, product.id]);
+        }
+        return out;
+      }),
+    );
+  }
+
+  async upsertTags(rows: Array<Pick<ProductTag, 'product_id' | 'video_id'>>, seenAt: string) {
+    this.write((d) => {
+      const seen = new Set(d.product_tags.map((t) => `${t.product_id}|${t.video_id}`));
+      for (const row of rows) {
+        const k = `${row.product_id}|${row.video_id}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        d.product_tags.push({ ...row, first_seen_at: seenAt });
+      }
+    });
+  }
+
+  async upsertDailyViews(rows: DailyView[]) {
+    this.write((d) => {
+      const index = new Map(d.daily_views.map((r, i) => [`${r.video_id}|${r.day}`, i]));
+      for (const row of rows) {
+        const i = index.get(`${row.video_id}|${row.day}`);
+        if (i === undefined) {
+          index.set(`${row.video_id}|${row.day}`, d.daily_views.length);
+          d.daily_views.push(row);
+        } else d.daily_views[i] = row;
+      }
+    });
+  }
+
+  async listDailyViews(options: { videoIds?: string[]; sinceDay?: string }) {
+    const ids = options.videoIds ? new Set(options.videoIds) : null;
+    return this.read((d) => d.daily_views.filter((r) => (!ids || ids.has(r.video_id)) && (!options.sinceDay || r.day >= options.sinceDay)));
+  }
+
+  async updateVideoGains(rows: Array<Pick<Video, 'id' | 'views_gain_7d' | 'views_gain_30d'>>) {
+    this.write((d) => {
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      for (const v of d.videos) {
+        const r = byId.get(v.id);
+        if (r) {
+          v.views_gain_7d = r.views_gain_7d;
+          v.views_gain_30d = r.views_gain_30d;
+        }
+      }
+    });
+  }
+
+  async getTrackingStart() {
+    return this.read((d) => d.daily_views.reduce<string | null>((min, r) => (min === null || r.day < min ? r.day : min), null));
+  }
+
+  async getProduct(id: string) {
+    return this.read((d) => d.products.find((p) => p.id === id) ?? null);
+  }
+
+  async loadCatalog(options: { channelIds?: string[] } = {}): Promise<Catalog> {
+    return this.read((d) => {
+      const channelIds = options.channelIds ? new Set(options.channelIds) : null;
+      const channels = channelIds ? d.channels.filter((c) => channelIds.has(c.id)) : d.channels;
+      const videos = channelIds ? d.videos.filter((v) => channelIds.has(v.channel_id)) : d.videos;
+      const videoIds = new Set(videos.map((v) => v.id));
+      const tags = d.product_tags.filter((t) => videoIds.has(t.video_id));
+      const productIds = new Set(tags.map((t) => t.product_id));
+      const products = d.products.filter((p) => productIds.has(p.id));
+      return { channels, videos, products, tags };
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Données de l'utilisateur
+  // ---------------------------------------------------------------------------------------------------------------
+
+  async listSavedProducts(userId: string) {
+    return this.read((d) => d.user_saved_products.filter((s) => s.user_id === userId));
+  }
+
+  async setSavedProduct(userId: string, productId: string, saved: boolean) {
+    this.write((d) => {
+      d.user_saved_products = d.user_saved_products.filter((s) => !(s.user_id === userId && s.product_id === productId));
+      if (saved) d.user_saved_products.push({ user_id: userId, product_id: productId, created_at: new Date().toISOString() });
+    });
+  }
+
+  async listEarnings(userId: string) {
+    return this.read((d) => d.user_earnings.filter((e) => e.user_id === userId));
+  }
+
+  async addEarnings(rows: EarningInput[]) {
+    const now = new Date().toISOString();
+    return this.write((d) => {
+      for (const row of rows) d.user_earnings.push({ ...row, id: randomId(), created_at: now });
+      return rows.length;
+    });
+  }
+
+  async deleteEarning(userId: string, id: string) {
+    this.write((d) => {
+      d.user_earnings = d.user_earnings.filter((e) => !(e.user_id === userId && e.id === id));
+    });
+  }
+
+  async deleteAllEarnings(userId: string) {
+    return this.write((d) => {
+      const before = d.user_earnings.length;
+      d.user_earnings = d.user_earnings.filter((e) => e.user_id !== userId);
+      return before - d.user_earnings.length;
+    });
+  }
+
+  async addChannelScan(userId: string, channelId: string) {
+    this.write((d) => {
+      d.channel_scans.push({ id: randomId(), user_id: userId, channel_id: channelId, created_at: new Date().toISOString() });
+    });
+  }
+
+  async listChannelScans(userId: string, sinceIso: string) {
+    return this.read((d) => d.channel_scans.filter((s) => s.user_id === userId && s.created_at >= sinceIso));
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Tâches planifiées
+  // ---------------------------------------------------------------------------------------------------------------
+
+  async startCronRun(job: string) {
+    return this.write((d) => {
+      const run: CronRun = { id: randomId(), job, started_at: new Date().toISOString(), finished_at: null, status: 'en_cours', details: {} };
+      d.cron_runs.push(run);
+      d.cron_runs = d.cron_runs.slice(-200);
+      return run;
+    });
+  }
+
+  async updateCronRun(id: string, details: Record<string, unknown>) {
+    this.write((d) => {
+      const run = d.cron_runs.find((r) => r.id === id);
+      if (run) run.details = details;
+    });
+  }
+
+  async finishCronRun(id: string, status: CronRun['status'], details: Record<string, unknown>) {
+    this.write((d) => {
+      const run = d.cron_runs.find((r) => r.id === id);
+      if (run) Object.assign(run, { status, details, finished_at: new Date().toISOString() });
+    });
+  }
+
+  async listCronRuns(limit: number) {
+    return this.read((d) => [...d.cron_runs].sort((a, b) => b.started_at.localeCompare(a.started_at)).slice(0, limit));
+  }
+}
+
+function stripUndefined<T extends object>(row: T): Partial<T> {
+  return Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined)) as Partial<T>;
+}
+
+export function newChannel(row: ChannelUpsert): Channel {
+  return {
+    handle: null,
+    subscribers: null,
+    thumbnail_url: null,
+    country: null,
+    watched: false,
+    source: 'admin',
+    last_scraped_at: null,
+    last_run_id: null,
+    last_run_status: null,
+    last_run_started_at: null,
+    ...(stripUndefined(row) as ChannelUpsert),
+    created_at: new Date().toISOString(),
+  } as Channel;
+}

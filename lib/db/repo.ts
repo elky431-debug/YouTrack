@@ -1,0 +1,80 @@
+import type {
+  Catalog,
+  Channel,
+  ChannelScan,
+  CronRun,
+  DailyView,
+  Earning,
+  EarningInput,
+  PaidPlanId,
+  PlanId,
+  Product,
+  ProductTag,
+  Profile,
+  SavedProduct,
+  Subscription,
+  Video,
+} from './types';
+
+export type ChannelUpsert = Pick<Channel, 'id' | 'title' | 'url'> & Partial<Omit<Channel, 'id' | 'title' | 'url' | 'created_at'>>;
+export type VideoUpsert = Pick<Video, 'id' | 'channel_id' | 'title' | 'url'> &
+  Partial<Pick<Video, 'published_at' | 'is_short' | 'thumbnail_url' | 'views'>>;
+export type ProductUpsert = Pick<Product, 'key' | 'title'> &
+  Partial<Pick<Product, 'merchant' | 'category' | 'price' | 'currency' | 'url' | 'image_url'>>;
+
+/**
+ * Point d'accès unique aux données : Supabase (production) ou fichier JSON (mode local). Toutes les lectures
+ * d'un utilisateur prennent son identifiant : le code serveur ne renvoie jamais les données d'un autre.
+ */
+export interface Repo {
+  // Comptes
+  ensureProfile(user: { id: string; email: string }): Promise<Profile>;
+  getProfile(id: string): Promise<Profile | null>;
+  findProfileByEmail(email: string): Promise<Profile | null>;
+  setProfilePlan(id: string, plan: PlanId): Promise<void>;
+  upsertSubscription(sub: Subscription): Promise<void>;
+  listSubscriptions(userId: string): Promise<Subscription[]>;
+  /** Abonnements en cours (active, trialing, past_due) d'une offre, tous comptes confondus (places fondateur). */
+  countLiveSubscriptions(plan: PaidPlanId): Promise<number>;
+  /** Enregistre un événement de paiement ; false s'il a déjà été traité (idempotence des webhooks). */
+  recordBillingEvent(id: string, type: string): Promise<boolean>;
+
+  // Chaînes
+  listChannels(options?: { watched?: boolean }): Promise<Channel[]>;
+  getChannel(id: string): Promise<Channel | null>;
+  findChannelByHandle(handle: string): Promise<Channel | null>;
+  upsertChannels(rows: ChannelUpsert[]): Promise<void>;
+  updateChannel(id: string, patch: Partial<Omit<Channel, 'id' | 'created_at'>>): Promise<void>;
+  /** Remplace l'identifiant provisoire `@pseudo` par le vrai `UC…` (vidéos comprises). */
+  renameChannel(oldId: string, newId: string): Promise<void>;
+
+  // Vidéos, produits, tags, vues
+  upsertVideos(rows: VideoUpsert[], seenAt: string): Promise<void>;
+  /** Crée ou met à jour les produits, renvoie clé → identifiant. */
+  upsertProducts(rows: ProductUpsert[], seenAt: string): Promise<Map<string, string>>;
+  upsertTags(rows: Array<Pick<ProductTag, 'product_id' | 'video_id'>>, seenAt: string): Promise<void>;
+  upsertDailyViews(rows: DailyView[]): Promise<void>;
+  listDailyViews(options: { videoIds?: string[]; sinceDay?: string }): Promise<DailyView[]>;
+  updateVideoGains(rows: Array<Pick<Video, 'id' | 'views_gain_7d' | 'views_gain_30d'>>): Promise<void>;
+  /** Premier jour de relevé des vues (null : aucun relevé). */
+  getTrackingStart(): Promise<string | null>;
+  getProduct(id: string): Promise<Product | null>;
+  /** Catalogue : produits, tags, vidéos et chaînes. `channelIds` limite aux chaînes données. */
+  loadCatalog(options?: { channelIds?: string[] }): Promise<Catalog>;
+
+  // Données de l'utilisateur
+  listSavedProducts(userId: string): Promise<SavedProduct[]>;
+  setSavedProduct(userId: string, productId: string, saved: boolean): Promise<void>;
+  listEarnings(userId: string): Promise<Earning[]>;
+  addEarnings(rows: EarningInput[]): Promise<number>;
+  deleteEarning(userId: string, id: string): Promise<void>;
+  deleteAllEarnings(userId: string): Promise<number>;
+  addChannelScan(userId: string, channelId: string): Promise<void>;
+  listChannelScans(userId: string, sinceIso: string): Promise<ChannelScan[]>;
+
+  // Tâches planifiées
+  startCronRun(job: string): Promise<CronRun>;
+  updateCronRun(id: string, details: Record<string, unknown>): Promise<void>;
+  finishCronRun(id: string, status: CronRun['status'], details: Record<string, unknown>): Promise<void>;
+  listCronRuns(limit: number): Promise<CronRun[]>;
+}

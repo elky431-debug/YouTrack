@@ -1,0 +1,142 @@
+/** Types des tables (voir supabase/migrations/0001_init.sql). Champ inconnu = null, jamais inventé. */
+
+export type PlanId = 'aucun' | 'tagtout' | 'fondateur';
+export type PaidPlanId = Exclude<PlanId, 'aucun'>;
+
+export interface Profile {
+  id: string;
+  email: string;
+  plan: PlanId;
+  created_at: string;
+}
+
+export interface Subscription {
+  /** Identifiant Whop (`mem_…`), `simule_…` en local, `admin_…` pour un accès offert. */
+  id: string;
+  user_id: string;
+  plan: PaidPlanId;
+  status: string;
+  provider: 'whop' | 'simule' | 'admin';
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ChannelSource = 'admin' | 'utilisateur';
+export type RunStatus = 'en_cours' | 'termine' | 'echec';
+
+export interface Channel {
+  /** Identifiant YouTube (`UC…`), ou `@pseudo` tant que l'identifiant n'est pas connu. */
+  id: string;
+  handle: string | null;
+  title: string;
+  url: string;
+  subscribers: number | null;
+  thumbnail_url: string | null;
+  country: string | null;
+  /** Chaîne de la liste surveillée chaque jour (elle compte dans les produits gagnants). */
+  watched: boolean;
+  source: ChannelSource;
+  last_scraped_at: string | null;
+  last_run_id: string | null;
+  last_run_status: RunStatus | null;
+  last_run_started_at: string | null;
+  created_at: string;
+}
+
+export interface Video {
+  /** Identifiant YouTube de la vidéo (11 caractères). */
+  id: string;
+  channel_id: string;
+  title: string;
+  url: string;
+  published_at: string | null;
+  /** Short (true), vidéo longue (false), inconnu (null). */
+  is_short: boolean | null;
+  thumbnail_url: string | null;
+  views: number | null;
+  /** Vues gagnées sur 7 et 30 jours, recalculées après chaque relevé (lib/gains.ts). */
+  views_gain_7d: number | null;
+  views_gain_30d: number | null;
+  last_seen_at: string;
+  created_at: string;
+}
+
+export interface Product {
+  id: string;
+  /** Clé stable : marchand + identifiant du produit chez lui (ASIN…), sinon adresse nettoyée. */
+  key: string;
+  title: string;
+  merchant: string | null;
+  category: string | null;
+  price: number | null;
+  currency: string | null;
+  url: string | null;
+  image_url: string | null;
+  first_seen_at: string;
+  updated_at: string;
+}
+
+export interface ProductTag {
+  product_id: string;
+  video_id: string;
+  first_seen_at: string;
+}
+
+export interface DailyView {
+  video_id: string;
+  /** Jour de Paris, AAAA-MM-JJ. */
+  day: string;
+  views: number;
+}
+
+export interface SavedProduct {
+  user_id: string;
+  product_id: string;
+  created_at: string;
+}
+
+export type EarningSource = 'manuel' | 'csv';
+
+export interface Earning {
+  id: string;
+  user_id: string;
+  day: string;
+  product_id: string | null;
+  product_label: string;
+  video_id: string | null;
+  video_label: string | null;
+  merchant: string | null;
+  commission: number;
+  sales_amount: number | null;
+  quantity: number | null;
+  source: EarningSource;
+  created_at: string;
+}
+
+export type EarningInput = Omit<Earning, 'id' | 'created_at'>;
+
+export interface ChannelScan {
+  id: string;
+  user_id: string;
+  channel_id: string;
+  created_at: string;
+}
+
+export interface CronRun {
+  id: string;
+  job: string;
+  started_at: string;
+  finished_at: string | null;
+  status: 'en_cours' | 'ok' | 'echec';
+  details: Record<string, unknown>;
+}
+
+/** Catalogue complet servi aux calculs (classement, fiches, espion). */
+export interface Catalog {
+  channels: Channel[];
+  videos: Video[];
+  products: Product[];
+  tags: ProductTag[];
+}
