@@ -28,7 +28,7 @@ export function AppearanceChart({ points }: { points: CurvePoint[] }) {
           <YAxis yAxisId="videos" orientation="right" allowDecimals={false} tick={{ fontSize: 11, fill: 'rgb(95 95 102)' }} tickLine={false} axisLine={false} width={28} />
           <Tooltip
             labelFormatter={(label) => dayLabel(String(label))}
-            formatter={(value, name) => [typeof value === 'number' ? full.format(value) : '—', name === 'views' ? 'Vues cumulées' : 'Vidéos']}
+            formatter={(value, name) => [typeof value === 'number' ? full.format(value) : 'pas encore relevé', name === 'views' ? 'Vues cumulées' : 'Vidéos']}
             contentStyle={{ borderRadius: 12, border: '1px solid var(--border)', fontSize: 12 }}
           />
           <Legend formatter={(name) => (name === 'views' ? 'Vues cumulées' : 'Vidéos qui le taguent')} wrapperStyle={{ fontSize: 12 }} />

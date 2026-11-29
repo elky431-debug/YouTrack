@@ -81,7 +81,8 @@ export async function ingestTags(repo: Repo, tags: ScrapedTag[], options: Ingest
         url: t.video.url,
         published_at: yt?.publishedAt ?? t.video.publishedAt ?? undefined,
         is_short: t.video.isShort ?? shortFromDuration(yt?.durationSeconds ?? null) ?? undefined,
-        thumbnail_url: yt?.thumbnail ?? t.video.thumbnail ?? (ytVideos.size ? videoThumbnail(t.video.id) : undefined),
+        // Toujours la miniature officielle de la vidéo, tirée de son identifiant.
+        thumbnail_url: videoThumbnail(t.video.id),
         views: yt?.views ?? t.video.views ?? undefined,
       });
     }

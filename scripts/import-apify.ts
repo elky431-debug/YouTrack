@@ -28,6 +28,7 @@ async function main() {
     }
     console.log(`  ${r.products} produits, ${r.videos} vidéos, ${r.tags} tags`);
     console.log(`  ${r.channels.total} chaînes (${r.channels.added} nouvelles), ${r.channels.watched} ajoutées à la liste surveillée`);
+    if (r.enrich) console.log(r.enrich.message && !r.enrich.checked ? `  ${r.enrich.message}` : `  Amazon (Nexscope) : ${r.enrich.enriched} produits enrichis, ${r.enrich.notFound} inconnus${r.enrich.message ? ` — ${r.enrich.message}` : ''}`);
   }
 }
 

@@ -74,9 +74,22 @@ export interface Product {
   currency: string | null;
   url: string | null;
   image_url: string | null;
+  /** Note sur 5 et nombre d'avis chez le marchand (Amazon, par Nexscope). */
+  rating: number | null;
+  reviews_count: number | null;
+  /** Catégorie chez le marchand (« Cuisine et Maison »…), distincte de la catégorie Tagtout des filtres. */
+  marketplace_category: string | null;
+  /** Rang des ventes dans la catégorie principale (Amazon). */
+  sales_rank: number | null;
+  /** Dernier enrichissement (Nexscope) ; null : jamais. */
+  enriched_at: string | null;
   first_seen_at: string;
   updated_at: string;
 }
+
+/** Ce que l'enrichissement écrit sur un produit (champ absent : inchangé). */
+export type ProductEnrichment = Pick<Product, 'id' | 'enriched_at'> &
+  Partial<Pick<Product, 'price' | 'currency' | 'rating' | 'reviews_count' | 'marketplace_category' | 'sales_rank' | 'image_url' | 'category'>>;
 
 export interface ProductTag {
   product_id: string;

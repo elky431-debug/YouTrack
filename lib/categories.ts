@@ -57,3 +57,28 @@ export function categorize(title: string, options: { given?: string | null; merc
   if (options.merchant && MERCHANT_DEFAULT[options.merchant]) return MERCHANT_DEFAULT[options.merchant];
   return 'Autre';
 }
+
+/** Rayons d'Amazon.fr → catégories Tagtout (premier mot du rayon, sans accents). */
+const MARKETPLACE_CATEGORIES: Array<[RegExp, Category]> = [
+  [/^(cuisine|gros electromenager|luminaires|eclairage)/, 'Maison'],
+  [/^(high-tech|informatique|jeux video|photo|telephone)/, 'High-tech'],
+  [/^(beaute|luxe beaute)/, 'Beauté'],
+  [/^(hygiene|sante)/, 'Santé'],
+  [/^(bricolage|outils)/, 'Bricolage'],
+  [/^jardin/, 'Jardin'],
+  [/^sports?/, 'Sport'],
+  [/^(jeux et jouets|jouets|bebe|puericulture)/, 'Enfants'],
+  [/^(animalerie|animaux)/, 'Animaux'],
+  [/^(auto|moto)/, 'Auto'],
+  [/^(vetements|mode|chaussures|bagages|bijoux|montres)/, 'Mode'],
+  [/^(epicerie|livres|fournitures|instruments|musique)/, 'Autre'],
+];
+
+/** Catégorie Tagtout d'un rayon de marchand (« Cuisine et Maison » → Maison), ou null si on ne sait pas. */
+export function categoryFromMarketplace(name: string | null | undefined): Category | null {
+  if (!name) return null;
+  const text = plain(name);
+  for (const [rule, category] of MARKETPLACE_CATEGORIES) if (rule.test(text)) return category;
+  const guess = categorize(name);
+  return guess === 'Autre' ? null : guess;
+}

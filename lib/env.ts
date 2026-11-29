@@ -57,6 +57,14 @@ export const env = {
   get youtubeApiKey() {
     return read('YOUTUBE_API_KEY');
   },
+  /** Clé Nexscope (enrichissement des produits Amazon : prix, note, avis, catégorie). Absente : pas d'enrichissement. */
+  get nexscopeApiKey() {
+    return read('NEXSCOPE_API_KEY');
+  },
+  /** Produits Amazon enrichis au plus par passage de la tâche planifiée (10 par appel Nexscope). */
+  get nexscopeMaxProductsPerRun() {
+    return positiveInt(read('NEXSCOPE_MAX_PRODUCTS_PER_RUN'), 100);
+  },
   /** Clé API de compte Whop (serveur seulement). */
   get whopApiKey() {
     return read('WHOP_API_KEY');

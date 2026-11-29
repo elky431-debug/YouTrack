@@ -45,7 +45,10 @@ la base) et le paiement est simulé. Pour travailler sur de vraies données sans
    - enregistre les passages terminés : chaînes, vidéos, produits, tags et vues du jour ;
    - met à jour les vues des vidéos connues avec l'API YouTube Data, puis recalcule les vues gagnées sur 7 et 30 jours ;
    - termine les analyses de l'espion restées en cours.
-3. L'API YouTube Data complète chaînes et vidéos (abonnés, titre, date, durée).
+3. L'API YouTube Data complète chaînes et vidéos (abonnés, titre, date de publication, durée) et rattrape les dates
+   manquantes à chaque passage.
+4. Nexscope enrichit les produits Amazon (prix, note, nombre d'avis, rayon Amazon, rang des ventes, photo) : une fois
+   par produit, puis une mise à jour par semaine (`NEXSCOPE_API_KEY`, route `amazon-market-product-detail`, marché `fr`).
 
 `/api/cron/refresh` fait la même chose pour un autre planificateur (cron Vercel, GitHub Actions), avec
 `Authorization: Bearer $CRON_SECRET` (`?force=1` relance le relevé du jour).
@@ -79,7 +82,7 @@ Format reconnu : celui de l'actor `s-r/youtube-shopping-scraper` (testé le 29 n
    Le script affiche l'entrée envoyée, les champs renvoyés par l'actor, ce que Tagtout en comprend et le coût. L'actor
    par défaut est `s-r/youtube-shopping-scraper` ; ses champs de sortie sont reconnus, mais son entrée (adresses de
    chaînes) reste à confirmer : si l'actor attend d'autres noms de champs, règle `APIFY_INPUT_JSON`.
-2. **Supabase** : crée le projet, applique `supabase/migrations/0001_init.sql` (éditeur SQL ou `supabase db push`),
+2. **Supabase** : crée le projet, applique `supabase/migrations/0001_init.sql` puis `0002_amazon_enrichment.sql` (éditeur SQL ou `supabase db push`),
    active la connexion par lien magique (Auth › Providers › Email) et ajoute `<site>/auth/callback` aux adresses de
    retour. Pour l'admin : ajoute ton adresse à `ADMIN_EMAILS` et pose `{"role": "admin"}` dans `app_metadata` de ton
    compte (Auth › Users).
@@ -107,6 +110,7 @@ npm test               # tests unitaires (Vitest)
 npm run refresh        # un passage de la tâche planifiée (-- --force pour relancer le relevé du jour)
 npm run apify:test     # test de l'actor Apify sur quelques chaînes
 npm run import:apify -- export.json     # importe un export Apify et surveille ses chaînes
+npm run enrich:amazon  # enrichit les produits Amazon par Nexscope (-- --tout pour tout refaire)
 npm run channels:import -- chaines.txt  # ajoute des chaînes à surveiller
 npm run whop:setup     # produit, offres et webhook Whop
 ```

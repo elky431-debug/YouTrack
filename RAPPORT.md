@@ -25,6 +25,18 @@ Actor `s-r/youtube-shopping-scraper`, pays FR, recherche « test produit amazon 
   compte les vues gagnées depuis le début du suivi, il apparaîtra au prochain relevé si la vidéo continue de monter.
   Il reste visible dans l'espion et sur sa fiche.
 
+## Enrichissement Amazon (Nexscope)
+
+Codé d'après la documentation officielle de Nexscope, **sans appel réel** : la clé n'est pas disponible dans
+l'environnement de développement. À faire :
+
+1. mettre `NEXSCOPE_API_KEY` dans les variables Netlify (et dans `.env.local` pour les scripts) ;
+2. appliquer `supabase/migrations/0002_amazon_enrichment.sql` ;
+3. lancer `npm run enrich:amazon` une première fois et vérifier une fiche (prix en euros, note, rayon en français).
+   Si un champ ne remonte pas comme prévu, le format réel de la réponse est à confronter à `lib/data/nexscope.ts`.
+
+Coût : non publié par Nexscope pour cette route ; le champ `costToken` de la réponse le donne à chaque appel.
+
 ## À faire avant le lancement (dans l'ordre du plan)
 
 1. **Tester l'actor Apify sur 10 chaînes** (`npm run apify:test`) : le format de sortie de `s-r/youtube-shopping-scraper`

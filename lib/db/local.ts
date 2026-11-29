@@ -12,6 +12,7 @@ import type {
   PaidPlanId,
   PlanId,
   Product,
+  ProductEnrichment,
   ProductTag,
   Profile,
   SavedProduct,
@@ -108,6 +109,8 @@ export class LocalRepo implements Repo {
     if (mtimeMs >= 0) {
       try {
         data = { ...emptyLocalData(), ...(JSON.parse(fs.readFileSync(this.file, 'utf8')) as Partial<LocalData>) };
+        const blank = { rating: null, reviews_count: null, marketplace_category: null, sales_rank: null, enriched_at: null };
+        data.products = data.products.map((p) => ({ ...blank, ...p }) as Product);
       } catch {
         data = emptyLocalData();
       }
@@ -327,6 +330,11 @@ export class LocalRepo implements Repo {
               currency: null,
               url: null,
               image_url: null,
+              rating: null,
+              reviews_count: null,
+              marketplace_category: null,
+              sales_rank: null,
+              enriched_at: null,
               ...stripUndefined(row),
               first_seen_at: seenAt,
               updated_at: seenAt,
@@ -390,6 +398,25 @@ export class LocalRepo implements Repo {
 
   async getProduct(id: string) {
     return this.read((d) => d.products.find((p) => p.id === id) ?? null);
+  }
+
+  async listProductsToEnrich(options: { merchant: string; olderThanIso: string; limit: number }) {
+    return this.read((d) =>
+      d.products
+        .filter((p) => p.merchant === options.merchant && (!p.enriched_at || p.enriched_at < options.olderThanIso))
+        .sort((a, b) => (a.enriched_at ?? '').localeCompare(b.enriched_at ?? ''))
+        .slice(0, options.limit),
+    );
+  }
+
+  async updateProductEnrichment(rows: ProductEnrichment[]) {
+    this.write((d) => {
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      for (const p of d.products) {
+        const r = byId.get(p.id);
+        if (r) Object.assign(p, stripUndefined(r));
+      }
+    });
   }
 
   async deleteChannels(ids: string[]) {

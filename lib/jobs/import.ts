@@ -3,6 +3,7 @@ import { parisDay } from '@/lib/dates';
 import type { Repo } from '@/lib/db';
 import { normalizeItems } from '@/lib/data/normalize';
 import { ingestTags } from './ingest';
+import { enrichAmazonProducts, type EnrichResult } from './enrich-amazon';
 import { purgeSampleData, type PurgeResult } from './purge-sample';
 import { recomputeGains } from './refresh';
 
@@ -13,6 +14,8 @@ export interface ImportOptions {
   watch?: boolean;
   /** Garde les données d'exemple (retirées par défaut : on ne mélange pas fictif et réel). */
   keepSample?: boolean;
+  /** Enrichit les produits Amazon par Nexscope juste après l'import (oui par défaut, si la clé est là). */
+  enrich?: boolean;
   /** Nom du fichier, gardé dans l'historique des relevés. */
   source?: string;
   now?: Date;
@@ -27,6 +30,8 @@ export interface ImportResult {
   channels: { total: number; added: number; watched: number };
   days: string[];
   purged: PurgeResult | null;
+  /** Enrichissement Amazon (Nexscope) des produits importés. */
+  enrich: EnrichResult | null;
 }
 
 /**
@@ -112,6 +117,7 @@ export async function importApifyItems(repo: Repo, items: unknown[], options: Im
   const productIds = new Set(catalog.tags.filter((t) => videoIds.has(t.video_id)).map((t) => t.product_id));
 
   await recomputeGains(repo, parisDay(now));
+  const enrich = options.enrich === false ? null : await enrichAmazonProducts(repo, { now }).catch((error: unknown) => ({ checked: 0, enriched: 0, notFound: 0, message: String(error) }));
   clearCatalogCache();
   const result: ImportResult = {
     items: items.length,
@@ -122,6 +128,7 @@ export async function importApifyItems(repo: Repo, items: unknown[], options: Im
     channels: { total: channelIds.length, added: channelIds.filter((id) => !before.has(id)).length, watched },
     days,
     purged,
+    enrich,
   };
   await repo.finishCronRun(run.id, 'ok', { provider: 'import', source: options.source ?? null, ...result });
   return result;

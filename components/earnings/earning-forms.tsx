@@ -45,7 +45,7 @@ export function AddEarningForm({ today, products }: { today: string; products: s
             Marchand
           </label>
           <select id="merchant" name="merchant" className="field" defaultValue="">
-            <option value="">—</option>
+            <option value="">Non précisé</option>
             {MERCHANTS.map((m) => (
               <option key={m}>{m}</option>
             ))}

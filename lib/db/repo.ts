@@ -9,6 +9,7 @@ import type {
   PaidPlanId,
   PlanId,
   Product,
+  ProductEnrichment,
   ProductTag,
   Profile,
   SavedProduct,
@@ -59,6 +60,9 @@ export interface Repo {
   /** Premier jour de relevé des vues (null : aucun relevé). */
   getTrackingStart(): Promise<string | null>;
   getProduct(id: string): Promise<Product | null>;
+  /** Produits à enrichir : jamais enrichis, ou enrichis avant `olderThanIso` (les jamais enrichis d'abord). */
+  listProductsToEnrich(options: { merchant: string; olderThanIso: string; limit: number }): Promise<Product[]>;
+  updateProductEnrichment(rows: ProductEnrichment[]): Promise<void>;
   /** Suppressions (données d'exemple) : tags, vues et enregistrements suivent ; les gains saisis gardent leur libellé. */
   deleteChannels(ids: string[]): Promise<void>;
   deleteVideos(ids: string[]): Promise<void>;

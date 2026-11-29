@@ -8,7 +8,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { FormatBadge } from '@/components/ui/format-badge';
 import { Notice } from '@/components/ui/notice';
 import { Stat } from '@/components/ui/stat';
-import { ProductThumb, VideoThumb } from '@/components/ui/thumb';
+import { ChannelAvatar, ProductThumb, VideoThumb } from '@/components/ui/thumb';
+import { Rating } from '@/components/ui/rating';
 import { requireSubscriber } from '@/lib/auth/session';
 import { getRepo } from '@/lib/db';
 import { formatAgo, formatCompact, formatDay, formatNumber, priceOrNull } from '@/lib/format';
@@ -42,14 +43,7 @@ export default async function ChannelSpyPage({ params }: { params: { id: string 
         Espion de chaînes
       </Link>
       <header className="card mb-5 flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-        <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full bg-surface text-2xl font-bold text-muted">
-          {channel.thumbnail_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={channel.thumbnail_url} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
-          ) : (
-            channel.title.charAt(0).toUpperCase()
-          )}
-        </span>
+        <ChannelAvatar src={channel.thumbnail_url} title={channel.title} size="lg" />
         <div className="min-w-0 flex-1">
           <p className="eyebrow mb-1">{channel.watched ? 'Chaîne surveillée chaque jour' : 'Chaîne espionnée'}</p>
           <h1 className="truncate text-2xl font-bold">{channel.title}</h1>
@@ -104,16 +98,22 @@ export default async function ChannelSpyPage({ params }: { params: { id: string 
             <ul className="divide-y divide-line">
               {summary.products.map((p) => (
                 <li key={p.product.id} className="flex items-center gap-3 px-5 py-3">
-                  <ProductThumb src={p.product.image_url} alt="" size="sm" />
+                  <ProductThumb src={p.product.image_url} merchant={p.product.merchant} size="sm" />
                   <div className="min-w-0 flex-1">
                     <Link href={`/app/produits/${p.product.id}`} className="line-clamp-2 text-sm font-medium hover:underline">
                       {p.product.title}
                     </Link>
                     <p className="mt-0.5 text-xs text-muted">
-                      {[p.product.merchant, priceOrNull(p.product.price, p.product.currency), `${p.videos.length} vidéo${p.videos.length > 1 ? 's' : ''}`, `dernière ${formatAgo(p.lastPublishedAt)}`]
+                      {[
+                        p.product.merchant,
+                        priceOrNull(p.product.price, p.product.currency),
+                        `${p.videos.length} vidéo${p.videos.length > 1 ? 's' : ''}`,
+                        p.lastPublishedAt ? `dernière ${formatAgo(p.lastPublishedAt)}` : null,
+                      ]
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
+                    <Rating value={p.product.rating} count={p.product.reviews_count} />
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="text-sm font-semibold">{formatCompact(p.totalViews)}</p>
@@ -129,14 +129,14 @@ export default async function ChannelSpyPage({ params }: { params: { id: string 
               {summary.videos.map(({ video, products }) => (
                 <li key={video.id} className="px-5 py-3">
                   <div className="flex items-start gap-3">
-                    <VideoThumb src={video.thumbnail_url} alt="" isShort={video.is_short} />
+                    <VideoThumb videoId={video.id} isShort={video.is_short} />
                     <div className="min-w-0 flex-1">
                       <a href={video.url} target="_blank" rel="noopener noreferrer" className="line-clamp-2 text-sm font-medium hover:underline">
                         {video.title}
                       </a>
                       <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-                        <span>{formatDay(video.published_at)}</span>
-                        <span>{formatCompact(video.views)} vues</span>
+                        {video.published_at && <span>{formatDay(video.published_at)}</span>}
+                        {video.views !== null && <span>{formatCompact(video.views)} vues</span>}
                         <FormatBadge isShort={video.is_short} />
                       </p>
                       <p className="mt-1.5 flex flex-wrap gap-1.5">

@@ -3,11 +3,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AddChannelsForm } from '@/components/admin-forms';
 import { PageHeader } from '@/components/ui/page-header';
+import { Missing } from '@/components/ui/missing';
 import { Stat } from '@/components/ui/stat';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { getRepo } from '@/lib/db';
 import type { Channel } from '@/lib/db/types';
 import { getProvider } from '@/lib/data/provider';
+import { isNexscopeConfigured } from '@/lib/data/nexscope';
 import { isYoutubeConfigured } from '@/lib/data/youtube';
 import { env, isWhopConfigured, isSupabaseConfigured } from '@/lib/env';
 import { formatAgo, formatCompact, formatNumber } from '@/lib/format';
@@ -45,11 +47,11 @@ function ChannelTable({ channels, counts, watched }: { channels: Channel[]; coun
                   </Link>
                   <span className="block text-xs text-muted">{c.handle ?? c.id}</span>
                 </td>
-                <td className="table-cell text-right">{formatCompact(c.subscribers)}</td>
+                <td className="table-cell text-right">{c.subscribers !== null ? formatCompact(c.subscribers) : <Missing label="Abonnés masqués ou inconnus" />}</td>
                 <td className="table-cell text-right">{n.videos}</td>
                 <td className="table-cell text-right">{n.products}</td>
                 <td className="table-cell text-muted">
-                  {formatAgo(c.last_scraped_at)}
+                  {c.last_scraped_at ? formatAgo(c.last_scraped_at) : 'Pas encore'}
                   {c.last_run_status === 'echec' && <span className="ml-1 text-accent-ink">(échec)</span>}
                 </td>
                 <td className="table-cell text-right">
@@ -86,6 +88,8 @@ export default async function AdminPage() {
   const spied = catalog.channels.filter((c) => !c.watched).sort((a, b) => (b.last_scraped_at ?? '').localeCompare(a.last_scraped_at ?? ''));
   const running = daily.find((r) => r.status === 'en_cours');
   const provider = getProvider().name;
+  const amazonProducts = catalog.products.filter((p) => p.merchant === 'Amazon');
+  const amazon = { total: amazonProducts.length, enriched: amazonProducts.filter((p) => p.enriched_at).length };
 
   return (
     <>
@@ -115,7 +119,7 @@ export default async function AdminPage() {
         <Stat label="Chaînes surveillées" value={formatNumber(watched.length)} hint={`${spied.length} espionnées par les abonnés`} />
         <Stat label="Vidéos avec produits" value={formatNumber(catalog.videos.length)} />
         <Stat label="Produits" value={formatNumber(catalog.products.length)} />
-        <Stat label="Dernier relevé" value={daily[0] ? RUN_STATUS[daily[0].status] : '—'} hint={daily[0] ? formatAgo(daily[0].started_at) : 'jamais'} />
+        <Stat label="Dernier relevé" value={daily[0] ? RUN_STATUS[daily[0].status] : 'Jamais'} hint={daily[0] ? formatAgo(daily[0].started_at) : undefined} />
       </section>
       <section className="card mb-5 p-5 text-sm">
         <h2 className="mb-3 text-base font-semibold">Branchements</h2>
@@ -124,6 +128,9 @@ export default async function AdminPage() {
           <li>API YouTube Data : {isYoutubeConfigured() ? 'branchée' : 'absente (YOUTUBE_API_KEY)'}</li>
           <li>Base : {isSupabaseConfigured() ? 'Supabase' : 'fichier local'}</li>
           <li>Paiement : {isWhopConfigured() ? 'Whop' : 'simulé (WHOP_API_KEY absent)'}</li>
+          <li>
+            Amazon (Nexscope) : {isNexscopeConfigured() ? 'branché' : 'absent (NEXSCOPE_API_KEY)'} · {amazon.enriched} produits enrichis sur {amazon.total}
+          </li>
         </ul>
       </section>
       <section className="card mb-5 p-5">
@@ -165,9 +172,9 @@ export default async function AdminPage() {
                         <td className="table-cell whitespace-nowrap">{new Date(r.started_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })}</td>
                         <td className="table-cell">{RUN_STATUS[r.status]}</td>
                         <td className="table-cell text-muted">import</td>
-                        <td className="table-cell text-right">—</td>
+                        <td className="table-cell text-right">1 fichier</td>
                         <td className="table-cell text-right">{formatNumber(d.tags ?? 0)}</td>
-                        <td className="table-cell text-right">—</td>
+                        <td className="table-cell text-right text-muted">payé chez Apify</td>
                         <td className="table-cell max-w-[280px] truncate text-xs text-muted" title={d.source ?? ''}>
                           {d.source ?? 'fichier'} · {d.products ?? 0} produits, {d.channels?.total ?? 0} chaînes
                         </td>
@@ -183,14 +190,14 @@ export default async function AdminPage() {
                     <tr key={r.id}>
                       <td className="table-cell whitespace-nowrap">{new Date(r.started_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })}</td>
                       <td className="table-cell">{RUN_STATUS[r.status]}</td>
-                      <td className="table-cell text-muted">{d.provider ?? '—'}</td>
+                      <td className="table-cell text-muted">{d.provider ?? <Missing />}</td>
                       <td className="table-cell text-right">
                         {entries.filter((e) => e.status === 'termine').length}/{entries.length}
                       </td>
                       <td className="table-cell text-right">{formatNumber(tags)}</td>
-                      <td className="table-cell text-right">{cost ? `${cost.toFixed(2)} $` : '—'}</td>
+                      <td className="table-cell text-right">{cost ? `${cost.toFixed(2)} $` : d.provider === 'exemple' ? 'gratuit' : <Missing label="Coût non renvoyé par Apify" />}</td>
                       <td className="table-cell max-w-[280px] truncate text-xs text-muted" title={message}>
-                        {message || '—'}
+                        {message || (r.status === 'ok' ? 'RAS' : r.status === 'en_cours' ? 'En cours…' : 'Échec sans message')}
                       </td>
                     </tr>
                   );

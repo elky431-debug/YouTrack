@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AddEarningForm, ImportEarningsForm } from '@/components/earnings/earning-forms';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Missing } from '@/components/ui/missing';
 import { PageHeader } from '@/components/ui/page-header';
 import { Stat } from '@/components/ui/stat';
 import { requireSubscriber } from '@/lib/auth/session';
@@ -54,8 +55,8 @@ function GroupTable({ title, groups, empty, link }: { title: string; groups: Ear
                       </span>
                     </td>
                     <td className="table-cell text-right font-semibold">{formatEuros(g.commission)}</td>
-                    <td className="table-cell text-right text-muted">{formatEuros(g.sales)}</td>
-                    <td className="table-cell text-right">{formatPercent(g.rate)}</td>
+                    <td className="table-cell text-right text-muted">{g.sales !== null ? formatEuros(g.sales) : <Missing label="Ventes non saisies" />}</td>
+                    <td className="table-cell text-right">{g.rate !== null ? formatPercent(g.rate) : <Missing label="Saisis les ventes pour le calculer" />}</td>
                   </tr>
                 );
               })}
@@ -94,7 +95,7 @@ export default async function EarningsPage() {
       <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Total des commissions" value={formatEuros(summary.total)} />
         <Stat label="30 derniers jours" value={formatEuros(summary.last30)} />
-        <Stat label="Taux de commission constaté" value={formatPercent(overallRate)} hint="commissions ÷ ventes, quand tu les saisis" />
+        <Stat label="Taux de commission constaté" value={overallRate !== null ? formatPercent(overallRate) : null} hint="commissions ÷ ventes saisies" />
         <Stat label="Lignes saisies" value={formatNumber(summary.count)} />
       </section>
 
@@ -174,10 +175,10 @@ export default async function EarningsPage() {
                           {e.merchant && <span className="text-xs text-muted">{e.merchant}</span>}
                         </td>
                         <td className="table-cell max-w-[220px] text-muted">
-                          <span className="line-clamp-1">{e.video_label ?? '—'}</span>
+                          {e.video_label ? <span className="line-clamp-1">{e.video_label}</span> : <Missing label="Vidéo non indiquée" />}
                         </td>
                         <td className="table-cell text-right font-semibold">{formatEuros(e.commission)}</td>
-                        <td className="table-cell text-right text-muted">{formatEuros(e.sales_amount)}</td>
+                        <td className="table-cell text-right text-muted">{e.sales_amount !== null ? formatEuros(e.sales_amount) : <Missing label="Ventes non saisies" />}</td>
                         <td className="table-cell">
                           <form action={deleteEarning}>
                             <input type="hidden" name="id" value={e.id} />

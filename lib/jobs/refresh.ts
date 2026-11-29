@@ -6,6 +6,7 @@ import { getProvider } from '@/lib/data/provider';
 import { SAMPLE_CHANNELS, sampleChannelId } from '@/lib/data/sample';
 import { fetchVideos, isYoutubeConfigured } from '@/lib/data/youtube';
 import { computeGains } from '@/lib/gains';
+import { enrichAmazonProducts, type EnrichResult } from './enrich-amazon';
 import { ingestTags, type IngestStats } from './ingest';
 import { pollPendingScans } from './spy';
 
@@ -141,28 +142,59 @@ async function continueDaily(repo: Repo, run: CronRun, now: Date): Promise<CronR
 export interface TickResult {
   daily: 'lance' | 'en_cours' | 'ok' | 'echec' | 'rien';
   scans: number;
+  /** Produits Amazon enrichis par Nexscope pendant ce passage. */
+  enrich?: EnrichResult;
+  /** Dates de publication rattrapées par l'API YouTube Data. */
+  dates?: number;
+}
+
+async function dailyStep(repo: Repo, now: Date, force: boolean): Promise<TickResult['daily']> {
+  const today = parisDay(now);
+  const runs = (await repo.listCronRuns(20)).filter((r) => r.job === DAILY_JOB);
+  const current = runs.find((r) => r.status === 'en_cours');
+  if (current) return continueDaily(repo, current, now);
+  const doneToday = runs.some((r) => (r.details as Partial<DailyDetails>).day === today);
+  if (!force && (doneToday || parisHour(now) < START_HOUR_PARIS)) return 'rien';
+  const started = await startDaily(repo, today);
+  if (started.status !== 'en_cours') return 'ok';
+  const status = await continueDaily(repo, started, now);
+  return status === 'en_cours' ? 'lance' : status;
 }
 
 /**
  * Un passage de la tâche planifiée (toutes les 15 minutes) : suit les analyses de chaînes en cours, lance le relevé du
- * jour à partir de 5 h (Paris) s'il n'a pas encore eu lieu, et enregistre les passages Apify terminés.
+ * jour à partir de 5 h (Paris) s'il n'a pas encore eu lieu, enregistre les passages Apify terminés, rattrape les dates
+ * de publication manquantes et enrichit les produits Amazon (Nexscope, une fois par semaine et par produit).
  * `force` relance un relevé même si celui du jour a déjà eu lieu (bouton de l'admin).
  */
 export async function tick(options: { now?: Date; force?: boolean } = {}): Promise<TickResult> {
   const repo = getRepo();
   const now = options.now ?? new Date();
-  const today = parisDay(now);
   const scans = await pollPendingScans(repo, now);
+  const daily = await dailyStep(repo, now, Boolean(options.force));
+  const dates = await backfillPublishedDates(repo, now).catch(() => 0);
+  const enrich = await enrichAmazonProducts(repo, { now }).catch((error: unknown) => ({ checked: 0, enriched: 0, notFound: 0, message: String(error) }));
+  return { daily, scans, enrich, dates };
+}
 
-  const runs = (await repo.listCronRuns(20)).filter((r) => r.job === DAILY_JOB);
-  const current = runs.find((r) => r.status === 'en_cours');
-  if (current) return { daily: await continueDaily(repo, current, now), scans };
-
-  const doneToday = runs.some((r) => (r.details as Partial<DailyDetails>).day === today);
-  if (!options.force && (doneToday || parisHour(now) < START_HOUR_PARIS)) return { daily: 'rien', scans };
-
-  const started = await startDaily(repo, today);
-  if (started.status !== 'en_cours') return { daily: 'ok', scans };
-  const status = await continueDaily(repo, started, now);
-  return { daily: status === 'en_cours' ? 'lance' : status, scans };
+/**
+ * Vidéos sans date de publication (le scraper ne la donne pas toujours) : date lue par l'API YouTube Data, pour les
+ * « vues par jour ». 500 vidéos au plus par passage (10 unités de quota).
+ */
+export async function backfillPublishedDates(repo: Repo, now = new Date()): Promise<number> {
+  if (!isYoutubeConfigured()) return 0;
+  const catalog = await repo.loadCatalog();
+  const missing = catalog.videos.filter((v) => !v.published_at).slice(0, 500);
+  if (!missing.length) return 0;
+  const found = (await fetchVideos(missing.map((v) => v.id))).filter((f) => f.publishedAt);
+  const byId = new Map(missing.map((v) => [v.id, v]));
+  await repo.upsertVideos(
+    found.map((f) => {
+      const v = byId.get(f.id)!;
+      return { id: v.id, channel_id: v.channel_id, title: v.title, url: v.url, published_at: f.publishedAt, ...(f.views !== null ? { views: f.views } : {}) };
+    }),
+    now.toISOString(),
+  );
+  if (found.length) clearCatalogCache();
+  return found.length;
 }

@@ -44,3 +44,18 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
 17. **Données d'exemple jamais mélangées aux vraies** : reconnues à leurs adresses de produits fictives, retirées à
     l'import ; sans Apify, le relevé ne touche que les chaînes d'exemple et l'espion ne réanalyse pas une chaîne connue.
     Le bandeau « Données d'exemple » dépend du contenu de la base, plus de la présence du jeton Apify.
+18. **Images** : `next/image` avec les domaines précis de `config/image-hosts.mjs` (Amazon, YouTube, Google Shopping,
+    marchands) : images redimensionnées et servies par le site, plus de lien direct depuis le navigateur. Un domaine
+    inconnu s'affiche sans optimisation (pas d'erreur). Échec de chargement, même avant l'hydratation : repli propre
+    (initiale du marchand, icône de lecture, initiale de la chaîne). Miniature d'une vidéo toujours tirée de son identifiant.
+19. **Enrichissement Amazon par Nexscope** : route `amazon-market-product-detail` (prix, note, avis, rayon [nom, NodeId],
+    rang des ventes, photo), plutôt que `amazon-product-detail` qui n'a pas de catégorie. Marché `fr`, sans historique
+    (`includeTrend` 2 : l'historique au-delà de 15 jours double le coût), 10 ASIN par appel, 100 produits au plus par
+    passage. Un produit est enrichi une fois puis chaque semaine ; un ASIN inconnu de Nexscope est marqué pour réessayer
+    la semaine suivante. Une erreur arrête le passage (au plus un appel raté toutes les 15 minutes). Le rayon Amazon
+    s'affiche tel quel ; il ne remplace la catégorie Tagtout des filtres que si elle était « Autre ».
+20. **Courbe ou vues par jour** : la courbe d'apparition n'apparaît qu'à partir de 2 jours de relevé réels (les points
+    reportés ne comptent pas). Avant, « Vues par jour » = vues de chaque vidéo ÷ jours depuis sa publication (date
+    YouTube Data, rattrapée à chaque passage pour les vidéos qui n'en ont pas).
+21. **Jamais de champ vide** : carte de chiffre cachée si la valeur est inconnue, « n.c. » discret dans les tableaux,
+    colonne Prix cachée si aucun produit affiché n'a de prix.

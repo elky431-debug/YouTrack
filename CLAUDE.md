@@ -26,6 +26,12 @@ des gains. Le nom vit dans **une seule constante** : `lib/brand.ts`.
 - Données : `lib/data/apify.ts` (actor réglable : `APIFY_ACTOR_ID`, `APIFY_INPUT_JSON`), lecture tolérante
   `lib/data/normalize.ts`, `lib/data/youtube.ts` (API YouTube Data), `lib/data/sample.ts` (données d'exemple).
 - Relevé : `lib/jobs/refresh.ts` (`tick`, toutes les 15 min), `lib/jobs/ingest.ts`, `lib/jobs/spy.ts` (espion).
+- Enrichissement Amazon : `lib/data/nexscope.ts` (route `amazon-market-product-detail`, marché `fr`, 10 ASIN par appel),
+  `lib/jobs/enrich-amazon.ts` (une fois par produit puis chaque semaine, dans `tick` et après un import).
+- Images : `next/image` sur les domaines de `config/image-hosts.mjs` (+ `IMAGE_HOSTS`), composants `ProductThumb`,
+  `VideoThumb` (toujours `i.ytimg.com/vi/<id>/hqdefault.jpg`), `ChannelAvatar` : jamais d'image cassée, repli sur l'initiale.
+- États vides : jamais « null », « undefined » ni « — » à l'écran. Valeur inconnue : champ caché (`Stat` à `null`,
+  `Rating`, `FormatBadge`) ou `Missing` (« n.c. ») dans un tableau.
 - Import d'un export Apify : `npm run import:apify -- export.json` (`lib/jobs/import.ts`, retrait des exemples dans
   `lib/jobs/purge-sample.ts`). Format de l'actor `s-r/youtube-shopping-scraper` : `tests/fixtures/`.
 - Calculs purs et testés : `lib/gains.ts` (vues gagnées 7/30 j), `lib/ranking.ts` (classement, fiche, espion),

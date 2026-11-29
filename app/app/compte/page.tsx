@@ -54,10 +54,12 @@ export default async function AccountPage({ searchParams }: { searchParams: { ge
                   {current?.cancel_at_period_end ? ' · se termine à l’échéance' : ''}
                 </dd>
               </div>
-              <div>
-                <dt className="text-xs text-muted">{current?.cancel_at_period_end ? 'Fin' : 'Prochaine échéance'}</dt>
-                <dd className="font-medium">{formatDay(current?.current_period_end)}</dd>
-              </div>
+              {current?.current_period_end && (
+                <div>
+                  <dt className="text-xs text-muted">{current.cancel_at_period_end ? 'Fin' : 'Prochaine échéance'}</dt>
+                  <dd className="font-medium">{formatDay(current.current_period_end)}</dd>
+                </div>
+              )}
             </dl>
           ) : (
             <p className="mt-2 text-sm text-muted">{viewer.isAdmin ? 'Compte admin : accès complet sans abonnement.' : 'Aucun abonnement.'}</p>

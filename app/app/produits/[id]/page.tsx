@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { AppearanceChart } from '@/components/charts/appearance-chart';
 import { SaveButton } from '@/components/products/save-button';
 import { FormatBadge } from '@/components/ui/format-badge';
+import { Rating } from '@/components/ui/rating';
 import { Stat } from '@/components/ui/stat';
 import { ProductThumb, VideoThumb } from '@/components/ui/thumb';
 import { requireSubscriber } from '@/lib/auth/session';
@@ -12,7 +13,7 @@ import { getCatalog } from '@/lib/catalog';
 import { addDays, dayOf, parisDay } from '@/lib/dates';
 import { getRepo } from '@/lib/db';
 import { formatCompact, formatDay, formatNumber, formatPrice } from '@/lib/format';
-import { appearanceCurve, productVideos } from '@/lib/ranking';
+import { appearanceCurve, productVideos, productViewsPerDay, snapshotDays, viewsPerDay } from '@/lib/ranking';
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const product = await getRepo().getProduct(params.id);
@@ -35,6 +36,10 @@ export default async function ProductPage({ params, searchParams }: { params: { 
   const channels = new Set(items.map((i) => i.video.channel_id));
   const firstSeen = items.map((i) => dayOf(i.video.published_at) ?? dayOf(i.taggedSince)).filter((d): d is string => Boolean(d)).sort()[0] ?? null;
   const back = searchParams.periode === '30' ? '/app/produits?periode=30' : '/app/produits';
+  const now = Date.now();
+  const perDay = productViewsPerDay(items.map((i) => i.video), now);
+  const showCurve = snapshotDays(history) >= 2;
+  const category = product.marketplace_category ?? product.category;
 
   return (
     <>
@@ -43,18 +48,27 @@ export default async function ProductPage({ params, searchParams }: { params: { 
         Produits gagnants
       </Link>
       <header className="card mb-5 flex flex-col gap-5 p-5 sm:flex-row sm:items-center">
-        <ProductThumb src={product.image_url} alt="" size="lg" />
+        <ProductThumb src={product.image_url} merchant={product.merchant} size="lg" />
         <div className="min-w-0 flex-1">
-          <p className="eyebrow mb-1">{[product.merchant, product.category].filter(Boolean).join(' · ') || 'Produit'}</p>
+          <p className="eyebrow mb-1">{[product.merchant, category].filter(Boolean).join(' · ') || 'Produit'}</p>
           <h1 className="text-xl font-bold sm:text-2xl">{product.title}</h1>
-          {product.price !== null ? (
-            <>
-              <p className="mt-1 text-lg font-semibold">{formatPrice(product.price, product.currency)}</p>
-              <p className="mt-1 text-xs text-muted">Prix relevé sur la fiche taguée, le {formatDay(product.updated_at)}. Commission fixée par le marchand.</p>
-            </>
-          ) : (
-            <p className="mt-1 text-xs text-muted">Prix non fourni par le relevé : vois-le chez le marchand. Commission fixée par le marchand.</p>
-          )}
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+            {product.price !== null && <span className="text-lg font-semibold">{formatPrice(product.price, product.currency)}</span>}
+            <Rating value={product.rating} count={product.reviews_count} size="md" />
+            {product.sales_rank !== null && product.marketplace_category && (
+              <span className="text-sm text-muted">
+                N° {formatNumber(product.sales_rank)} des ventes en {product.marketplace_category}
+              </span>
+            )}
+          </div>
+          <p className="mt-1.5 text-xs text-muted">
+            {product.enriched_at
+              ? `Données ${product.merchant ?? 'du marchand'} du ${formatDay(product.enriched_at)}, mises à jour chaque semaine. `
+              : product.price === null
+                ? 'Prix à voir chez le marchand. '
+                : ''}
+            Commission fixée par le marchand.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2 sm:flex-col">
           <SaveButton productId={product.id} saved={saved.some((s) => s.product_id === product.id)} />
@@ -72,25 +86,36 @@ export default async function ProductPage({ params, searchParams }: { params: { 
         <Stat label="Vues sur 30 jours" value={formatCompact(gain30)} />
         <Stat label="Vues totales" value={formatCompact(totalViews)} />
         <Stat label="Vidéos qui le taguent" value={formatNumber(items.length)} hint={`${channels.size} chaîne${channels.size > 1 ? 's' : ''}`} />
-        <Stat label="Première apparition" value={formatDay(firstSeen)} />
+        <Stat label="Première apparition" value={firstSeen ? formatDay(firstSeen) : null} />
       </section>
 
-      <section className="card mb-5 p-5">
-        <h2 className="text-base font-semibold">Courbe d’apparition</h2>
-        <p className="mb-4 text-sm text-muted">Nombre de vidéos qui taguent le produit et leurs vues cumulées, jour par jour (90 derniers jours au plus).</p>
-        {curve.filter((p) => p.views !== null).length > 1 ? (
+      {showCurve ? (
+        <section className="card mb-5 p-5">
+          <h2 className="text-base font-semibold">Courbe d’apparition</h2>
+          <p className="mb-4 text-sm text-muted">Nombre de vidéos qui taguent le produit et leurs vues cumulées, jour par jour (90 derniers jours au plus).</p>
           <AppearanceChart points={curve} />
-        ) : (
-          <p className="text-sm text-muted">La courbe se remplit à chaque relevé quotidien des vues : il en faut au moins deux pour la tracer.</p>
-        )}
-      </section>
+        </section>
+      ) : (
+        perDay !== null && (
+          <section className="card mb-5 flex flex-col gap-1 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold">Vues par jour</h2>
+              <p className="text-sm text-muted">Vues de chaque vidéo divisées par les jours écoulés depuis sa publication, additionnées.</p>
+            </div>
+            <p className="text-3xl font-bold tracking-tight">
+              ≈ {formatCompact(Math.round(perDay))}
+              <span className="ml-1 text-base font-medium text-muted">vues / jour</span>
+            </p>
+          </section>
+        )
+      )}
 
       <section className="card overflow-hidden">
         <h2 className="border-b border-line px-5 py-4 text-base font-semibold">Les vidéos qui le taguent</h2>
         <ul className="divide-y divide-line">
           {items.map(({ video, channel }) => (
             <li key={video.id} className="flex items-center gap-3 px-5 py-3">
-              <VideoThumb src={video.thumbnail_url} alt="" isShort={video.is_short} />
+              <VideoThumb videoId={video.id} isShort={video.is_short} />
               <div className="min-w-0 flex-1">
                 <a href={video.url} target="_blank" rel="noopener noreferrer" className="line-clamp-2 text-sm font-medium hover:underline">
                   {video.title}
@@ -101,14 +126,22 @@ export default async function ProductPage({ params, searchParams }: { params: { 
                       {channel.title}
                     </Link>
                   )}
-                  <span>{formatDay(video.published_at)}</span>
+                  {video.published_at && <span>{formatDay(video.published_at)}</span>}
                   <FormatBadge isShort={video.is_short} />
                 </p>
               </div>
-              <div className="shrink-0 text-right">
-                <p className="text-sm font-semibold">{formatCompact(video.views)}</p>
-                <p className="text-xs text-muted">{video.views_gain_7d ? `+${formatCompact(video.views_gain_7d)} en 7 j` : 'vues'}</p>
-              </div>
+              {video.views !== null && (
+                <div className="shrink-0 text-right">
+                  <p className="text-sm font-semibold">{formatCompact(video.views)} vues</p>
+                  <p className="text-xs text-muted">
+                    {showCurve && video.views_gain_7d
+                      ? `+${formatCompact(video.views_gain_7d)} en 7 j`
+                      : viewsPerDay(video, now) !== null
+                        ? `≈ ${formatCompact(Math.round(viewsPerDay(video, now)!))} / jour`
+                        : null}
+                  </p>
+                </div>
+              )}
             </li>
           ))}
         </ul>

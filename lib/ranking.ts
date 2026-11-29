@@ -238,3 +238,27 @@ export function channelSummary(catalog: Catalog, channelId: string): ChannelSumm
     .sort((a, b) => (b.video.published_at ?? '').localeCompare(a.video.published_at ?? ''));
   return { products, videos: taggedVideos, totalViews: taggedVideos.reduce((s, x) => s + (x.video.views ?? 0), 0) };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Vues par jour
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Vues par jour d'une vidéo depuis sa publication (au moins 1 jour) ; null sans date ou sans vues. */
+export function viewsPerDay(video: Pick<Video, 'views' | 'published_at'>, now = Date.now()): number | null {
+  if (video.views === null || !video.published_at) return null;
+  const published = Date.parse(video.published_at);
+  if (!Number.isFinite(published)) return null;
+  const days = Math.max(1, (now - published) / 86_400_000);
+  return video.views / days;
+}
+
+/** Somme des vues par jour des vidéos qui ont une date ; null si aucune n'en a. */
+export function productViewsPerDay(videos: Array<Pick<Video, 'views' | 'published_at'>>, now = Date.now()): number | null {
+  const values = videos.map((v) => viewsPerDay(v, now)).filter((x): x is number => x !== null);
+  return values.length ? values.reduce((a, b) => a + b, 0) : null;
+}
+
+/** Jours de relevés réels des vues (les points reportés de la courbe ne comptent pas) : il en faut 2 pour la tracer. */
+export function snapshotDays(history: Array<Pick<DailyView, 'day'>>): number {
+  return new Set(history.map((h) => h.day)).size;
+}

@@ -13,6 +13,7 @@ import type {
   PaidPlanId,
   PlanId,
   Product,
+  ProductEnrichment,
   ProductTag,
   Profile,
   SavedProduct,
@@ -58,7 +59,15 @@ function toVideo(row: Record<string, unknown>): Video {
 }
 
 function toProduct(row: Record<string, unknown>): Product {
-  return { ...(row as unknown as Product), price: num(row.price) };
+  return {
+    ...(row as unknown as Product),
+    price: num(row.price),
+    rating: num(row.rating),
+    reviews_count: num(row.reviews_count),
+    sales_rank: num(row.sales_rank),
+    marketplace_category: (row.marketplace_category as string | null | undefined) ?? null,
+    enriched_at: (row.enriched_at as string | null | undefined) ?? null,
+  };
 }
 
 function toEarning(row: Record<string, unknown>): Earning {
@@ -305,6 +314,27 @@ export class SupabaseRepo implements Repo {
     const { data, error } = await this.client.from('products').select('*').eq('id', id).maybeSingle();
     fail('produit', error);
     return data ? toProduct(data) : null;
+  }
+
+  async listProductsToEnrich(options: { merchant: string; olderThanIso: string; limit: number }) {
+    const { data, error } = await this.client
+      .from('products')
+      .select('*')
+      .eq('merchant', options.merchant)
+      .or(`enriched_at.is.null,enriched_at.lt.${options.olderThanIso}`)
+      .order('enriched_at', { ascending: true, nullsFirst: true })
+      .limit(options.limit);
+    fail('produits à enrichir', error);
+    return (data ?? []).map(toProduct);
+  }
+
+  async updateProductEnrichment(rows: ProductEnrichment[]) {
+    for (const part of chunks(rows, 25)) {
+      const results = await Promise.all(
+        part.map(({ id, ...patch }) => this.client.from('products').update(Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))).eq('id', id)),
+      );
+      for (const { error } of results) fail('enrichissement des produits', error);
+    }
   }
 
   /** Clés étrangères en « on delete cascade » (vidéos, tags, vues, enregistrements) ou « set null » (gains). */

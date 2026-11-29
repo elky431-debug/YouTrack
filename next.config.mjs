@@ -1,10 +1,14 @@
+import { remotePatterns } from './config/image-hosts.mjs';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   images: {
-    // Vignettes YouTube et photos des marchands affichées avec <img> (pas d'optimisation Next) : rien à déclarer ici.
-    unoptimized: true,
+    // Photos produits, miniatures YouTube et avatars : domaines précis (config/image-hosts.mjs + IMAGE_HOSTS), images
+    // redimensionnées et servies par le site (pas de lien direct vers Amazon ou Google depuis le navigateur).
+    remotePatterns: remotePatterns(),
+    minimumCacheTTL: 60 * 60 * 24 * 7,
   },
   async headers() {
     return [

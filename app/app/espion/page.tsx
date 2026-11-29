@@ -2,6 +2,7 @@ import { ChevronRight, Radar } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SpyForm } from '@/components/spy/spy-form';
+import { ChannelAvatar } from '@/components/ui/thumb';
 import { PageHeader } from '@/components/ui/page-header';
 import { requireSubscriber } from '@/lib/auth/session';
 import { getCatalog } from '@/lib/catalog';
@@ -29,14 +30,7 @@ function ChannelRow({ channel, products }: { channel: Channel; products: number 
   return (
     <li>
       <Link href={`/app/espion/${encodeURIComponent(channel.id)}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface">
-        <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-surface text-sm font-semibold text-muted">
-          {channel.thumbnail_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={channel.thumbnail_url} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
-          ) : (
-            channel.title.charAt(0).toUpperCase()
-          )}
-        </span>
+        <ChannelAvatar src={channel.thumbnail_url} title={channel.title} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{channel.title}</span>
           <span className="block truncate text-xs text-muted">
@@ -105,7 +99,11 @@ export default async function SpyPage() {
           ) : (
             <p className="px-4 py-6 text-sm text-muted">La liste des chaînes surveillées est en cours de constitution.</p>
           )}
-          {watched.length > 0 && <p className="border-t border-line px-4 py-2 text-xs text-muted">Relevées chaque jour · dernier relevé {formatAgo(watched[0].last_scraped_at)}</p>}
+          {watched.length > 0 && (
+            <p className="border-t border-line px-4 py-2 text-xs text-muted">
+              Relevées chaque jour{watched[0].last_scraped_at ? ` · dernier relevé ${formatAgo(watched[0].last_scraped_at)}` : ''}
+            </p>
+          )}
         </section>
       </div>
     </>

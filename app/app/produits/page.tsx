@@ -6,6 +6,8 @@ import { SaveButton } from '@/components/products/save-button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
+import { Missing } from '@/components/ui/missing';
+import { Rating } from '@/components/ui/rating';
 import { ProductThumb } from '@/components/ui/thumb';
 import { requireSubscriber } from '@/lib/auth/session';
 import { getCatalog } from '@/lib/catalog';
@@ -28,6 +30,8 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
   const { merchants, categories } = facets(catalog);
   const partialUntil = completeOn(freshness, filters.period);
   const periodLabel = `${filters.period} j`;
+  // Colonne Prix seulement si au moins un produit affiché a un prix ; sinon elle ne serait que des cases vides.
+  const showPrice = shown.some((r) => r.product.price !== null);
 
   return (
     <>
@@ -75,7 +79,7 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
                 <tr>
                   <th className="table-head w-12">#</th>
                   <th className="table-head">Produit</th>
-                  <th className="table-head text-right">Prix</th>
+                  {showPrice && <th className="table-head text-right">Prix</th>}
                   <th className="table-head text-right">Vues {periodLabel}</th>
                   <th className="table-head text-right">Vidéos</th>
                   <th className="table-head text-right">Chaînes</th>
@@ -91,17 +95,17 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
                     <td className="table-cell font-semibold text-muted">{i + 1}</td>
                     <td className="table-cell">
                       <Link href={`/app/produits/${r.product.id}?periode=${filters.period}`} className="group flex items-center gap-3">
-                        <ProductThumb src={r.product.image_url} alt="" size="sm" />
+                        <ProductThumb src={r.product.image_url} merchant={r.product.merchant} size="sm" />
                         <span className="min-w-0">
                           <span className="line-clamp-2 font-medium group-hover:text-accent-ink group-hover:underline">{r.product.title}</span>
-                          <span className="mt-0.5 flex flex-wrap gap-1.5 text-xs text-muted">
-                            {r.product.merchant && <span>{r.product.merchant}</span>}
-                            {r.product.category && <span>· {r.product.category}</span>}
+                          <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
+                            <span>{[r.product.merchant, r.product.marketplace_category ?? r.product.category].filter(Boolean).join(' · ')}</span>
+                            <Rating value={r.product.rating} count={r.product.reviews_count} />
                           </span>
                         </span>
                       </Link>
                     </td>
-                    <td className="table-cell text-right">{formatPrice(r.product.price, r.product.currency)}</td>
+                    {showPrice && <td className="table-cell text-right">{r.product.price !== null ? formatPrice(r.product.price, r.product.currency) : <Missing label="Prix non communiqué" />}</td>}
                     <td className="table-cell text-right font-semibold">
                       <span className="inline-flex items-center gap-1">
                         {i < 3 && r.periodViews > 0 && <Flame className="h-3.5 w-3.5 text-accent" aria-label="Dans le top 3" />}
@@ -113,7 +117,7 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
                       {r.newVideoCount > 0 && <span className="ml-1 text-xs text-gain">+{r.newVideoCount}</span>}
                     </td>
                     <td className="table-cell text-right">{r.channelCount}</td>
-                    <td className="table-cell text-muted">{formatAgo(r.lastPublishedAt)}</td>
+                    <td className="table-cell text-muted">{r.lastPublishedAt ? formatAgo(r.lastPublishedAt) : <Missing label="Date de publication inconnue" />}</td>
                     <td className="table-cell">
                       <SaveButton productId={r.product.id} saved={savedIds.has(r.product.id)} compact />
                     </td>
@@ -127,15 +131,16 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
             {shown.map((r, i) => (
               <li key={r.product.id} className="card p-4">
                 <div className="flex gap-3">
-                  <ProductThumb src={r.product.image_url} alt="" />
+                  <ProductThumb src={r.product.image_url} merchant={r.product.merchant} />
                   <div className="min-w-0 flex-1">
                     <Link href={`/app/produits/${r.product.id}?periode=${filters.period}`} className="line-clamp-2 font-medium hover:underline">
                       <span className="text-muted">{i + 1}. </span>
                       {r.product.title}
                     </Link>
                     <p className="mt-0.5 text-xs text-muted">
-                      {[r.product.merchant, r.product.category, priceOrNull(r.product.price, r.product.currency)].filter(Boolean).join(' · ')}
+                      {[r.product.merchant, r.product.marketplace_category ?? r.product.category, priceOrNull(r.product.price, r.product.currency)].filter(Boolean).join(' · ')}
                     </p>
+                    <Rating value={r.product.rating} count={r.product.reviews_count} />
                   </div>
                   <SaveButton productId={r.product.id} saved={savedIds.has(r.product.id)} compact />
                 </div>
