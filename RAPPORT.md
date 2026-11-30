@@ -81,6 +81,14 @@ Page « Mes concurrents » sous Produits gagnants, mise en avant sur l'accueil a
 - Admin : tableau de comparaison France / États-Unis (inscriptions, abonnés, coûts).
 - Design de Tracktout en rouge, blanc et noir, partout (accueil, appli, admin, pages légales, e-mail).
 
+## Gain estimé, revenus directs / indirects, catégories sensibles (30 novembre 2026)
+
+- Chaque produit affiche un **gain estimé par vente** (prix × taux de sa catégorie, par pays), avec un tri et la mention
+  « estimation, le taux réel s'affiche dans YouTube Studio ». Taux modifiables dans l'admin.
+- **Mes gains** sépare les revenus directs (produits tagués) et indirects (autres produits achetés après un clic).
+- Badge **« Catégorie sensible »** (santé, compléments, nicotine, finance, médicaments) avec le rappel de la mention
+  publicité / collaboration commerciale ; liste modifiable dans l'admin.
+
 ## À faire avant le lancement (dans l'ordre du plan)
 
 1. **Tester l'actor Apify sur 10 chaînes** (`npm run apify:test`) : le format de sortie de `s-r/youtube-shopping-scraper`
@@ -109,4 +117,8 @@ Page « Mes concurrents » sous Produits gagnants, mise en avant sur l'accueil a
 | Admin | Reste en français (usage interne). | — |
 | Menu « noir » | Menu à fond blanc, icônes et textes noirs, élément actif rouge ; le noir plein sert aux en-têtes de tableaux, badges forts et bandeaux de l'accueil (plus lisible qu'un menu entièrement noir). Facile à passer en fond noir si tu préfères. | `components/app/sidebar.tsx` |
 | Pages légales en anglais | Traduction de courtoisie, le français fait foi ; mêmes champs à compléter. | `app/*/content-en.tsx` |
+| Taux Amazon.fr de départ | Cuisine, Maison, Bricolage, Jardin, Beauté, Sport, Animaux, Auto 5 % ; Mode 7 % ; Santé, High-tech, Enfants, Autre 3 %. **Non vérifiés** (le barème de Partenaires Amazon n'était pas lisible d'ici) : à comparer au barème et à corriger dans l'admin. | `/admin` › Taux de commission |
+| Taux Amazon.com de départ | Barème standard Amazon Associates : Cuisine et Auto 4,5 % ; Mode 4 % ; Maison, Bricolage, Jardin, Beauté, High-tech, Sport, Enfants, Animaux 3 % ; Santé 1 % ; Autre 4 %. | `/admin` › Taux de commission |
+| Catégories sensibles | Liste de départ : Santé (toute la catégorie Tagtout + rayons « Santé » / « Health »), Compléments alimentaires, Nicotine, Finance, Médicaments, avec des mots-clés français et anglais. | `/admin` › Catégories sensibles |
+| Revenus sans type | Une commission saisie ou importée sans type est comptée en « direct ». | `lib/csv.ts` |
 | Taux de commission | Chaque abonné voit son taux constaté (commission ÷ ventes). Le taux moyen par produit, tous abonnés confondus (« donnée exclusive »), est pour la version 2. | — |

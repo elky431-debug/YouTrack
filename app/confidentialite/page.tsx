@@ -35,7 +35,7 @@ export default function ConfidentialitePage() {
           </li>
           <li>
             <strong>Utilisation</strong> : produits enregistrés, chaînes que tu analyses avec l’espion (et leur date, pour appliquer
-            la limite quotidienne), commissions que tu saisis ou importes (produit, vidéo, montants, marchand), ta chaîne et ta niche
+            la limite quotidienne), commissions que tu saisis ou importes (produit, vidéo, montants, marchand, revenu direct ou indirect), ta chaîne et ta niche
             (« Mes concurrents ») et les concurrents que tu surveilles, ton pays (France ou États-Unis) et ta langue. Pour te fournir le
             service (exécution du contrat).
           </li>

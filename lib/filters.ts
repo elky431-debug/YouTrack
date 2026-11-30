@@ -22,7 +22,7 @@ export function readRankingFilters(params: SearchParams): RankingFilters & { lim
   const f = one(params, 'format');
   const format: FormatFilter = f === 'short' || f === 'long' ? f : 'tous';
   const t = one(params, 'tri');
-  const sort: SortKey = t === 'videos' || t === 'recent' || t === 'classement' ? t : 'vues';
+  const sort: SortKey = t === 'videos' || t === 'recent' || t === 'classement' || t === 'gain' ? t : 'vues';
   const category = one(params, 'categorie');
   const limit = Math.min(500, Math.max(25, Number(one(params, 'limite')) || 50));
   return {

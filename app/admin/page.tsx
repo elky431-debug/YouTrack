@@ -23,8 +23,11 @@ import { DAILY_JOB, type DailyDetails } from '@/lib/jobs/refresh';
 import { getCostPerVideo } from '@/lib/jobs/video-scan';
 import { isMarket, MARKETS, type Market } from '@/lib/markets';
 import { affordableCalls, getCreditsPerCall, getDailyCap, getSpentToday } from '@/lib/nexscope-budget';
+import { CATEGORIES } from '@/lib/categories';
+import { getCommissionRates } from '@/lib/commission';
+import { formatSensitiveRules, getSensitiveRules } from '@/lib/sensitive';
 import { hasAccess } from '@/lib/plans';
-import { decideCandidate, pollRefresh, runDiscovery, runEnrichment, runRefresh, saveNexscopeCap, setWatched } from './actions';
+import { decideCandidate, pollRefresh, runDiscovery, runEnrichment, runRefresh, saveCommissionRates, saveNexscopeCap, saveSensitiveRules, setWatched } from './actions';
 
 export const metadata: Metadata = { title: 'Admin' };
 
@@ -99,13 +102,15 @@ export default async function AdminPage({ searchParams }: { searchParams: { pays
     repo.listDigests({ sinceDay: new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10) }),
     isNexscopeConfigured() ? readNexscopeBalance().catch(() => null) : Promise.resolve(null),
   ]);
-  const [cap, spent, perCall, candidates, allCandidates, channelsByMarket] = await Promise.all([
+  const [cap, spent, perCall, candidates, allCandidates, channelsByMarket, rates, sensitiveRules] = await Promise.all([
     getDailyCap(repo, market),
     getSpentToday(repo, new Date(), market),
     getCreditsPerCall(repo),
     repo.listCandidates({ status: 'nouvelle', limit: 100, market }),
     repo.listCandidates({ market, limit: 1000 }),
     Promise.all(MARKETS.map(async (mk) => [mk, await repo.listChannels({ watched: true, market: mk })] as const)),
+    getCommissionRates(repo, market),
+    getSensitiveRules(repo),
   ]);
 
   // Comparaison France / États-Unis : inscriptions, abonnés, coûts, chaînes.
@@ -329,6 +334,59 @@ export default async function AdminPage({ searchParams }: { searchParams: { pays
           Enrichis : les produits ouverts ou enregistrés par un abonné et le top 50 des produits gagnants du marché, une seule fois chacun ; mise à jour une fois par
           mois pour le top 30. Les autres attendent.
         </p>
+      </section>
+
+      <section className={`${card} p-6`}>
+        <h2 className="text-lg font-bold">
+          Taux de commission par catégorie ({MARKET_NAME[market]} · {market === 'US' ? 'Amazon.com' : 'Amazon.fr'})
+        </h2>
+        <p className="mb-4 mt-1 text-sm text-muted">
+          Servent au « gain estimé par vente » (prix × taux) dans les produits gagnants et les fiches, présenté comme une estimation (le taux réel
+          s’affiche dans YouTube Studio).{' '}
+          {market === 'US'
+            ? 'Taux de départ : barème standard Amazon Associates.'
+            : 'Taux de départ prudents, à vérifier sur le barème de Partenaires Amazon.'}
+        </p>
+        <form action={saveCommissionRates}>
+          <input type="hidden" name="pays" value={market} />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+            {CATEGORIES.map((c) => (
+              <div key={c}>
+                <label htmlFor={`taux-${c}`} className="label">
+                  {c} (%)
+                </label>
+                <input id={`taux-${c}`} name={`taux:${c}`} inputMode="decimal" defaultValue={String(rates[c]).replace('.', ',')} className="field" />
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <SubmitButton className="btn-secondary">Enregistrer les taux</SubmitButton>
+            <SubmitButton className="btn-ghost" name="reset" value="1">
+              Revenir aux taux de départ
+            </SubmitButton>
+          </div>
+        </form>
+      </section>
+
+      <section className={`${card} p-6`}>
+        <h2 className="text-lg font-bold">Catégories sensibles (France et États-Unis)</h2>
+        <p className="mb-4 mt-1 text-sm text-muted">
+          Badge « Catégorie sensible » et rappel de la mention publicité / collaboration commerciale (loi du 9 juin 2023 ; règles de la FTC aux
+          États-Unis). Une ligne par catégorie : <code>Nom : mot, mot, …</code>. Le nom compte aussi comme mot-clé ; s’il est celui d’une catégorie
+          Tagtout (Santé…), tous ses produits sont signalés. Recherche dans le titre et le rayon Amazon, en français et en anglais.
+        </p>
+        <form action={saveSensitiveRules}>
+          <label htmlFor="regles" className="sr-only">
+            Catégories sensibles
+          </label>
+          <textarea id="regles" name="regles" rows={7} defaultValue={formatSensitiveRules(sensitiveRules)} className="field min-h-40 font-mono text-xs leading-relaxed" />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <SubmitButton className="btn-secondary">Enregistrer la liste</SubmitButton>
+            <SubmitButton className="btn-ghost" name="reset" value="1">
+              Revenir à la liste de départ
+            </SubmitButton>
+          </div>
+        </form>
       </section>
 
       <section className={`${card} p-6`}>

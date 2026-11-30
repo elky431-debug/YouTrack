@@ -1,3 +1,5 @@
+import type { EarningKind } from '@/lib/db/types';
+
 /**
  * Import CSV des commissions (pas d'API créateur YouTube Shopping : saisie ou import). Accepte la virgule, le
  * point-virgule (Excel en français) ou la tabulation, les guillemets, les montants « 12,50 € » et les dates
@@ -87,7 +89,7 @@ function iso(y: number, mo: number, d: number): string | null {
   return date.toISOString().slice(0, 10);
 }
 
-export type EarningColumn = 'day' | 'product' | 'video' | 'commission' | 'sales' | 'quantity' | 'merchant';
+export type EarningColumn = 'day' | 'product' | 'video' | 'commission' | 'sales' | 'quantity' | 'merchant' | 'kind';
 
 const HEADERS: Record<EarningColumn, RegExp> = {
   day: /^(date|jour|day|date de (la )?(vente|commande|transaction))/,
@@ -97,7 +99,14 @@ const HEADERS: Record<EarningColumn, RegExp> = {
   sales: /^(ventes?|montant( des)? ventes?|chiffre d.affaires|ca|sales|montant de la commande|total ventes?)/,
   quantity: /^(quantite|quantity|qte|articles vendus|commandes|nombre de ventes|unites)/,
   merchant: /^(marchand|merchant|boutique|retailer|vendeur|enseigne)/,
+  kind: /^(type|nature|origine|direct|indirect|kind|sale type|type de (vente|revenu|commission))/,
 };
+
+/** « direct », « indirect », « autre produit », « other »… → type de revenu ; vide ou inconnu : direct. Pur : testé. */
+export function parseEarningKind(raw: string | null | undefined): EarningKind {
+  const s = (raw ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  return /^(ind|autre|other|halo|non tag)/.test(s) ? 'indirect' : 'direct';
+}
 
 export function detectColumns(header: string[]): Partial<Record<EarningColumn, number>> {
   const out: Partial<Record<EarningColumn, number>> = {};
@@ -122,6 +131,7 @@ export interface ParsedEarningRow {
   sales: number | null;
   quantity: number | null;
   merchant: string | null;
+  kind: EarningKind;
 }
 
 export interface CsvImportResult {
@@ -168,6 +178,7 @@ export function parseEarningsCsv(text: string, maxRows = 5000): CsvImportResult 
       sales: parseAmount(cell(r, 'sales')),
       quantity: quantity === null ? null : Math.round(quantity),
       merchant: cell(r, 'merchant') || null,
+      kind: parseEarningKind(cell(r, 'kind')),
     });
   }
   return { rows, errors, missingColumns: [] };

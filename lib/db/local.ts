@@ -609,7 +609,7 @@ export class LocalRepo implements Repo {
   }
 
   async listEarnings(userId: string) {
-    return this.read((d) => d.user_earnings.filter((e) => e.user_id === userId));
+    return this.read((d) => d.user_earnings.filter((e) => e.user_id === userId).map((e) => ({ ...e, kind: e.kind ?? 'direct' })));
   }
 
   async addEarnings(rows: EarningInput[]) {

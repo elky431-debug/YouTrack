@@ -1,9 +1,11 @@
+import { estimateGainPerSale, type CommissionRates, type GainEstimate } from '@/lib/commission';
 import { addDays, dayOf, daysBetween } from '@/lib/dates';
 import type { Catalog, Channel, DailyView, Product, Video } from '@/lib/db/types';
 import type { Period } from '@/lib/gains';
 
 export type FormatFilter = 'tous' | 'short' | 'long';
-export type SortKey = 'vues' | 'videos' | 'recent' | 'classement';
+export type SortKey = 'vues' | 'videos' | 'recent' | 'classement' | 'gain';
+export const SORT_KEYS: SortKey[] = ['vues', 'videos', 'recent', 'classement', 'gain'];
 
 export interface RankingFilters {
   period: Period;
@@ -14,6 +16,8 @@ export interface RankingFilters {
   priceMax?: number | null;
   q?: string | null;
   sort?: SortKey;
+  /** Taux de commission du marché : gain estimé par vente de chaque produit. */
+  rates?: CommissionRates;
 }
 
 export interface RankedProduct {
@@ -29,6 +33,8 @@ export interface RankedProduct {
   shortCount: number;
   lastPublishedAt: string | null;
   topVideo: Video | null;
+  /** Gain estimé pour une vente (prix × taux de la catégorie) ; null sans prix ou sans taux. */
+  gain: GainEstimate | null;
 }
 
 export function matchesFormat(video: Pick<Video, 'is_short'>, format: FormatFilter): boolean {
@@ -94,7 +100,8 @@ export function rankProducts(catalog: Catalog, filters: RankingFilters, today: s
       if (!topVideo || gain > gainOf(topVideo, filters.period)) topVideo = v;
     }
     if (periodViews <= 0 && newVideoCount === 0) continue;
-    out.push({ product, periodViews, totalViews, videoCount: list.length, newVideoCount, channelCount: channels.size, shortCount, lastPublishedAt, topVideo });
+    const gain = filters.rates ? estimateGainPerSale(product, filters.rates) : null;
+    out.push({ product, periodViews, totalViews, videoCount: list.length, newVideoCount, channelCount: channels.size, shortCount, lastPublishedAt, topVideo, gain });
   }
 
   const sort = filters.sort ?? 'vues';
@@ -102,6 +109,8 @@ export function rankProducts(catalog: Catalog, filters: RankingFilters, today: s
     if (sort === 'videos') return b.videoCount - a.videoCount || b.periodViews - a.periodViews;
     if (sort === 'recent') return (b.lastPublishedAt ?? '').localeCompare(a.lastPublishedAt ?? '') || b.periodViews - a.periodViews;
     // Classement des ventes Amazon (Best Sellers Rank) : n° 1 d'abord, produits sans classement à la fin.
+    // Gain estimé par vente : le plus élevé d'abord, produits sans prix à la fin.
+    if (sort === 'gain') return (b.gain?.amount ?? -1) - (a.gain?.amount ?? -1) || b.periodViews - a.periodViews;
     if (sort === 'classement') return (a.product.sales_rank ?? Infinity) - (b.product.sales_rank ?? Infinity) || b.periodViews - a.periodViews;
     return b.periodViews - a.periodViews || b.videoCount - a.videoCount;
   });

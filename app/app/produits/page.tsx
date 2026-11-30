@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { RankingFiltersBar } from '@/components/products/filters';
 import { SaveButton } from '@/components/products/save-button';
+import { SensitiveBadge } from '@/components/products/sensitive-badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Missing } from '@/components/ui/missing';
 import { Notice } from '@/components/ui/notice';
@@ -11,12 +12,15 @@ import { Rating } from '@/components/ui/rating';
 import { ProductThumb } from '@/components/ui/thumb';
 import { getViewer, requireSubscriber } from '@/lib/auth/session';
 import { getCatalog } from '@/lib/catalog';
+import { getCommissionRates } from '@/lib/commission';
 import { parisDay } from '@/lib/dates';
 import { getRepo } from '@/lib/db';
 import { hrefWith, readRankingFilters, type SearchParams } from '@/lib/filters';
 import { completeOn, getFreshness } from '@/lib/freshness';
 import { messages } from '@/lib/i18n';
+import { MARKET_INFO } from '@/lib/markets';
 import { facets, rankProducts } from '@/lib/ranking';
+import { compileSensitiveRules, getSensitiveRules, sensitiveCategory } from '@/lib/sensitive';
 import { viewerContext } from '@/lib/viewer-i18n';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -28,10 +32,25 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
   const viewer = await requireSubscriber('/app/produits');
   const { m, f, locale, market, currencySymbol } = viewerContext(viewer);
   const t = m.products;
-  const filters = readRankingFilters(searchParams);
-  const [catalog, saved, freshness] = await Promise.all([getCatalog(market), getRepo().listSavedProducts(viewer.user.id), getFreshness()]);
+  const repo = getRepo();
+  const [catalog, saved, freshness, rates, sensitiveRules] = await Promise.all([
+    getCatalog(market),
+    repo.listSavedProducts(viewer.user.id),
+    getFreshness(),
+    getCommissionRates(repo, market),
+    getSensitiveRules(repo),
+  ]);
+  const filters = { ...readRankingFilters(searchParams), rates };
   const savedIds = new Set(saved.map((s) => s.product_id));
   const ranked = rankProducts(catalog, filters, parisDay());
+  const sensitive = compileSensitiveRules(sensitiveRules);
+  const sens = m.product.sensitive;
+  const sensitiveBadge = (p: Parameters<typeof sensitiveCategory>[0]) => {
+    const label = sensitiveCategory(p, sensitive);
+    return label ? <SensitiveBadge label={sens.badge} title={sens.title(label)} reminder={sens.reminder[market]} /> : null;
+  };
+  const store = MARKET_INFO[market].amazon.host.replace(/^a/, 'A');
+  const gainText = (r: (typeof ranked)[number]) => (r.gain ? `≈ ${f.price(r.gain.amount, r.product.currency)}` : null);
   const shown = ranked.slice(0, filters.limit);
   const { merchants, categories } = facets(catalog);
   const partialUntil = completeOn(freshness, filters.period);
@@ -91,6 +110,11 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
                   <th className="table-head w-12">#</th>
                   <th className="table-head">{t.col.product}</th>
                   {showPrice && <th className="table-head text-right">{t.col.price}</th>}
+                  {showPrice && (
+                    <th className="table-head text-right" title={t.col.gainHint}>
+                      {t.col.gain}
+                    </th>
+                  )}
                   {showRank && (
                     <th className="table-head text-right" title={t.col.rankHint}>
                       {t.col.rank}
@@ -117,11 +141,17 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
                           <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
                             <span>{[r.product.merchant, cat(r.product)].filter(Boolean).join(' · ')}</span>
                             <Rating value={r.product.rating} count={r.product.reviews_count} locale={locale} />
+                            {sensitiveBadge(r.product)}
                           </span>
                         </span>
                       </Link>
                     </td>
                     {showPrice && <td className="table-cell text-right">{r.product.price !== null ? f.price(r.product.price, r.product.currency) : nc(t.missing.price)}</td>}
+                    {showPrice && (
+                      <td className="table-cell text-right font-semibold" title={r.gain ? t.col.gainHint : undefined}>
+                        {gainText(r) ?? nc(t.missing.gain)}
+                      </td>
+                    )}
                     {showRank && (
                       <td className="table-cell text-right" title={r.product.marketplace_category ?? undefined}>
                         {r.product.sales_rank !== null ? t.rankValue(f.number(r.product.sales_rank)) : nc(r.product.merchant === 'Amazon' ? t.missing.rankPending : t.missing.rankNone)}
@@ -163,7 +193,15 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
-                    <Rating value={r.product.rating} count={r.product.reviews_count} locale={locale} />
+                    {r.gain && (
+                      <p className="mt-0.5 text-xs font-semibold">
+                        {t.col.gain} : {gainText(r)}
+                      </p>
+                    )}
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <Rating value={r.product.rating} count={r.product.reviews_count} locale={locale} />
+                      {sensitiveBadge(r.product)}
+                    </div>
                   </div>
                   <SaveButton productId={r.product.id} saved={savedIds.has(r.product.id)} compact labels={save} />
                 </div>
@@ -184,6 +222,7 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
               </li>
             ))}
           </ul>
+          {showPrice && <p className="mt-3 text-xs text-muted">{t.gainNote(store)}</p>}
           {ranked.length > shown.length && (
             <div className="mt-6 text-center">
               <Link href={hrefWith('/app/produits', searchParams, { limite: String(filters.limit + 50) })} className="btn-secondary" scroll={false}>

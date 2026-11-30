@@ -4,16 +4,21 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AppearanceChart } from '@/components/charts/appearance-chart';
 import { SaveButton } from '@/components/products/save-button';
+import { SensitiveBadge } from '@/components/products/sensitive-badge';
 import { FormatBadge } from '@/components/ui/format-badge';
+import { Notice } from '@/components/ui/notice';
 import { Rating } from '@/components/ui/rating';
 import { Stat } from '@/components/ui/stat';
 import { CardTitle } from '@/components/ui/surface';
 import { ProductThumb, VideoThumb } from '@/components/ui/thumb';
 import { requireSubscriber } from '@/lib/auth/session';
 import { getCatalog } from '@/lib/catalog';
+import { estimateGainPerSale, getCommissionRates } from '@/lib/commission';
 import { addDays, dayOf, parisDay } from '@/lib/dates';
 import { getRepo } from '@/lib/db';
+import { toMarket } from '@/lib/markets';
 import { appearanceCurve, productVideos, productViewsPerDay, snapshotDays, viewsPerDay } from '@/lib/ranking';
+import { compileSensitiveRules, getSensitiveRules, sensitiveCategory } from '@/lib/sensitive';
 import { viewerContext } from '@/lib/viewer-i18n';
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
@@ -32,7 +37,10 @@ export default async function ProductPage({ params, searchParams }: { params: { 
   const awaitingAmazon = product.merchant === 'Amazon' && !product.enriched_at;
   if (awaitingAmazon && !product.enrich_requested_at) await repo.requestEnrichment(product.id, new Date().toISOString());
   const today = parisDay();
-  const [catalog, saved] = await Promise.all([getCatalog(product.market ?? viewer.market), repo.listSavedProducts(viewer.user.id)]);
+  const market = toMarket(product.market ?? viewer.market);
+  const [catalog, saved, rates, sensitiveRules] = await Promise.all([getCatalog(market), repo.listSavedProducts(viewer.user.id), getCommissionRates(repo, market), getSensitiveRules(repo)]);
+  const gain = estimateGainPerSale(product, rates);
+  const sensitive = sensitiveCategory(product, compileSensitiveRules(sensitiveRules));
   const items = productVideos(catalog, product.id);
   const history = await repo.listDailyViews({ videoIds: items.map((i) => i.video.id), sinceDay: addDays(today, -90) });
   const curve = appearanceCurve(items, history, today);
@@ -62,6 +70,7 @@ export default async function ProductPage({ params, searchParams }: { params: { 
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
             {product.price !== null && <span className="text-lg font-bold">{f.price(product.price, product.currency)}</span>}
             <Rating value={product.rating} count={product.reviews_count} size="md" locale={locale} />
+            {sensitive && <SensitiveBadge label={t.sensitive.badge} title={t.sensitive.title(sensitive)} reminder={t.sensitive.reminder[market]} />}
           </div>
           {awaitingAmazon && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium text-fg">{t.awaiting}</p>}
           <p className="mt-2 text-xs text-muted">
@@ -80,13 +89,26 @@ export default async function ProductPage({ params, searchParams }: { params: { 
         </div>
       </header>
 
-      <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+      {sensitive && (
+        <div className="mb-6">
+          <Notice tone="warn">
+            <strong>{t.sensitive.title(sensitive)}.</strong> {t.sensitive.reminder[market]}
+          </Notice>
+        </div>
+      )}
+
+      <section className={`mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3 ${gain ? 'xl:grid-cols-7' : 'xl:grid-cols-6'}`}>
         <Stat label={t.stats.views7} value={f.compact(gain7)} />
         <Stat label={t.stats.views30} value={f.compact(gain30)} />
         <Stat label={t.stats.total} value={f.compact(totalViews)} />
         <Stat label={t.stats.videos} value={f.number(items.length)} hint={m.common.channels(channels.size)} />
         <Stat label={t.stats.first} value={firstSeen ? f.day(firstSeen) : null} />
         <Stat label={t.stats.rank} value={product.sales_rank !== null ? m.products.rankValue(f.number(product.sales_rank)) : null} hint={t.stats.rankHint(product.marketplace_category)} />
+        <Stat
+          label={t.stats.gain}
+          value={gain ? `≈ ${f.price(gain.amount, product.currency)}` : null}
+          hint={gain ? t.stats.gainHint(f.percent(gain.rate / 100), m.categories[product.category ?? 'Autre'] ?? product.category ?? m.categories.Autre) : undefined}
+        />
       </section>
 
       {showCurve ? (

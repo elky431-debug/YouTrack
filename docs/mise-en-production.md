@@ -31,6 +31,7 @@ Tout est sur la branche `claude/tagtout-youtube-shopping-1yc0bc`. Deux possibili
    5. `0005_competitors.sql` (Mes concurrents, chaînes candidates)
    6. `0006_email_alerts.sql` (alertes e-mail des concurrents)
    7. `0007_markets.sql` (France / États-Unis : pays des chaînes, produits, abonnements, pays et langue des abonnés)
+   8. `0008_earning_kind.sql` (Mes gains : revenus directs ou indirects)
 
    Chaque fichier peut être relancé sans risque : il ne recrée pas ce qui existe et ne supprime rien.
 

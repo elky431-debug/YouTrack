@@ -220,3 +220,30 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
     `app/globals.css` et `tailwind.config.ts`.
 60. **Logo** : étiquette de prix rouge à œillet blanc + « Tag » noir et « tout » rouge. Aucun logo ni bouton lecture
     de YouTube (la vignette d'une vidéo sans image affiche une icône neutre).
+
+## Gain estimé, revenus directs / indirects, catégories sensibles (30 novembre 2026)
+
+61. **Gain estimé par vente** (`lib/commission.ts`) = prix × taux de commission de la catégorie Tagtout du produit,
+    par pays (Amazon.fr pour la France, Amazon.com pour les États-Unis). Taux en pour cent, réglage
+    `commission:taux` (suffixe `:US`), modifiables dans l'admin par catégorie, bornés de 0 à 50 %, bouton « Revenir aux
+    taux de départ ». Départ États-Unis : barème standard Amazon Associates ; départ France : valeurs prudentes à
+    vérifier sur le barème de Partenaires Amazon (page inaccessible depuis le conteneur). Affiché « ≈ » dans la liste
+    (colonne et carte téléphone), sur la fiche (avec le taux et la catégorie) et en tri « Gain estimé par vente »
+    (produits sans prix à la fin), toujours avec « estimation, le taux réel s'affiche dans YouTube Studio ». Sans prix :
+    « n.c. » dans le tableau, rien sur la fiche. Aucun appel payant.
+62. **Catégories des titres anglais** : règles anglaises (`RULES_EN`) essayées après les françaises, rayons
+    d'Amazon.com reconnus ; sans elles, presque tous les produits américains tomberaient dans « Autre » et prendraient
+    le même taux.
+63. **Revenus directs / indirects** (migration 0008, `user_earnings.kind`, `direct` par défaut) : choix dans le
+    formulaire, colonne « type » du CSV (« indirect », « autre produit », « other »… ⇒ indirect ; vide ou autre valeur ⇒
+    direct), cartes Total / Directs / Indirects et colonne Type. Pas de déduction automatique depuis les tags (le
+    catalogue peut être incomplet : on n'invente pas). Si la migration 0008 n'est pas encore lancée, une saisie directe
+    est enregistrée sans le type au lieu d'échouer.
+64. **Catégories sensibles** (`lib/sensitive.ts`) : santé, compléments alimentaires, nicotine, finance, médicaments ;
+    mots-clés français et anglais cherchés dans le titre et le rayon Amazon (mots entiers, pluriel en « s » compris) ;
+    le nom d'une ligne compte comme mot-clé et, s'il est celui d'une catégorie Tagtout (« Santé »), tous ses produits
+    sont signalés. Liste commune aux deux pays, modifiable dans l'admin (« Nom : mot, mot » par ligne, réglage
+    `categories_sensibles`). Badge « Catégorie sensible » (liste, fiche, enregistrés) et, sur la fiche, rappel :
+    « Pense à la mention publicité / collaboration commerciale (loi du 9 juin 2023) » pour la France, rappel des règles
+    de la FTC pour les États-Unis.
+65. **Vignette vidéo de secours** : icône neutre (pellicule) sur fond gris, plus de triangle « lecture » sur fond noir.

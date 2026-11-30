@@ -1,6 +1,6 @@
 'use client';
 
-import { Play } from 'lucide-react';
+import { Film } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { isAllowedImageHost } from '@/config/image-hosts.mjs';
@@ -64,12 +64,12 @@ export function ProductThumb({ src, merchant, size = 'md' }: { src: string | nul
 export function VideoThumb({ videoId, isShort }: { videoId: string; isShort: boolean | null }) {
   const box = isShort ? 'h-16 w-9' : 'h-12 w-20';
   const fallback = (
-    <span className={cx(box, 'grid shrink-0 place-items-center rounded-lg bg-fg/90 text-white')} aria-hidden="true">
-      <Play className="h-4 w-4" />
+    <span className={cx(box, 'grid shrink-0 place-items-center rounded-lg border border-line bg-surface text-subtle')} aria-hidden="true">
+      <Film className="h-4 w-4" />
     </span>
   );
   return (
-    <span className={cx(box, 'relative block shrink-0 overflow-hidden rounded-lg bg-fg/90')}>
+    <span className={cx(box, 'relative block shrink-0 overflow-hidden rounded-lg bg-surface')}>
       <SafeImage src={videoThumbnail(videoId)} alt="" sizes={isShort ? '36px' : '80px'} className="object-cover" fallback={<span className="absolute inset-0">{fallback}</span>} />
     </span>
   );

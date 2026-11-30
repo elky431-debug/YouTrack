@@ -15,6 +15,9 @@ export interface EarningGroup {
 
 export interface EarningsSummary {
   total: number;
+  /** Revenus directs (produits tagués) et indirects (autres produits achetés après un clic) ; total = direct + indirect. */
+  direct: number;
+  indirect: number;
   last30: number;
   count: number;
   byProduct: EarningGroup[];
@@ -70,6 +73,8 @@ export function summarizeEarnings(rows: Earning[], today: string): EarningsSumma
   for (const e of rows) months.set(e.day.slice(0, 7), (months.get(e.day.slice(0, 7)) ?? 0) + e.commission);
   return {
     total: round(rows.reduce((s, e) => s + e.commission, 0)),
+    direct: round(rows.filter((e) => e.kind !== 'indirect').reduce((s, e) => s + e.commission, 0)),
+    indirect: round(rows.filter((e) => e.kind === 'indirect').reduce((s, e) => s + e.commission, 0)),
     last30: round(rows.filter((e) => e.day > sinceDay).reduce((s, e) => s + e.commission, 0)),
     count: rows.length,
     byProduct: group(rows, (e) =>

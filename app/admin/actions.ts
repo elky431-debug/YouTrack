@@ -11,6 +11,9 @@ import { discoverChannels } from '@/lib/jobs/discover';
 import { enrichAllMarkets } from '@/lib/jobs/enrich-amazon';
 import { tick } from '@/lib/jobs/refresh';
 import { setDailyCap } from '@/lib/nexscope-budget';
+import { CATEGORIES } from '@/lib/categories';
+import { DEFAULT_COMMISSION_RATES, parseRate, setCommissionRates } from '@/lib/commission';
+import { DEFAULT_SENSITIVE_RULES, parseSensitiveRules, setSensitiveRules } from '@/lib/sensitive';
 
 export interface AdminState {
   status: 'idle' | 'ok' | 'error';
@@ -62,6 +65,31 @@ export async function saveNexscopeCap(formData: FormData) {
   const value = Number(String(formData.get('cap') ?? '').replace(/\s/g, ''));
   if (Number.isFinite(value) && value >= 0) await setDailyCap(getRepo(), value, toMarket(formData.get('pays')));
   revalidatePath('/admin');
+}
+
+/** Taux de commission par catégorie d'un marché (gain estimé par vente) ; « Revenir aux taux de départ » les remet. */
+export async function saveCommissionRates(formData: FormData) {
+  await requireAdmin();
+  const market = toMarket(formData.get('pays'));
+  const rates: Record<string, number> = {};
+  if (formData.get('reset') === '1') Object.assign(rates, DEFAULT_COMMISSION_RATES[market]);
+  else
+    for (const c of CATEGORIES) {
+      const v = parseRate(formData.get(`taux:${c}`));
+      if (v !== null) rates[c] = v;
+    }
+  await setCommissionRates(getRepo(), market, rates);
+  revalidatePath('/admin');
+  revalidatePath('/app/produits', 'layout');
+}
+
+/** Liste des catégories sensibles (badge et rappel de la mention publicité), commune aux deux pays. */
+export async function saveSensitiveRules(formData: FormData) {
+  await requireAdmin();
+  const rules = formData.get('reset') === '1' ? DEFAULT_SENSITIVE_RULES : parseSensitiveRules(String(formData.get('regles') ?? '').slice(0, 20_000));
+  await setSensitiveRules(getRepo(), rules);
+  revalidatePath('/admin');
+  revalidatePath('/app', 'layout');
 }
 
 /** Chaîne candidate : ajoutée aux chaînes surveillées (elle entre alors dans le relevé quotidien), ou ignorée. */

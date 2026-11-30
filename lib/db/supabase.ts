@@ -86,6 +86,7 @@ function toEarning(row: Record<string, unknown>): Earning {
     commission: Number(row.commission),
     sales_amount: num(row.sales_amount),
     quantity: num(row.quantity),
+    kind: row.kind === 'indirect' ? 'indirect' : 'direct',
   };
 }
 
@@ -508,7 +509,11 @@ export class SupabaseRepo implements Repo {
 
   async addEarnings(rows: EarningInput[]) {
     for (const part of chunks(rows)) {
-      const { error } = await this.client.from('user_earnings').insert(part);
+      let { error } = await this.client.from('user_earnings').insert(part);
+      // Migration 0008 pas encore lancée : on enregistre sans le type plutôt que de perdre la saisie.
+      if (error && /kind/.test(error.message ?? '') && part.every((r) => r.kind === 'direct')) {
+        ({ error } = await this.client.from('user_earnings').insert(part.map(({ kind: _kind, ...r }) => r)));
+      }
       fail('ajout de gains', error);
     }
     return rows.length;

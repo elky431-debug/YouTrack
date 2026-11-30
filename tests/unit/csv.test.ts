@@ -44,7 +44,7 @@ describe('CSV', () => {
 
   it('importe les lignes lisibles et liste les erreurs', () => {
     const r = parseEarningsCsv('date;produit;commission;ventes\n12/11/2026;Friteuse;4,20;139,98\nxx;Gourde;1\n13/11/2026;;1\n14/11/2026;Lampe;?\n');
-    expect(r.rows).toEqual([{ line: 2, day: '2026-11-12', product: 'Friteuse', video: null, commission: 4.2, sales: 139.98, quantity: null, merchant: null }]);
+    expect(r.rows).toEqual([{ line: 2, day: '2026-11-12', product: 'Friteuse', video: null, commission: 4.2, sales: 139.98, quantity: null, merchant: null, kind: 'direct' }]);
     expect(r.errors.map((e) => e.line)).toEqual([3, 4, 5]);
   });
 

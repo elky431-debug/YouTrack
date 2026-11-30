@@ -127,6 +127,9 @@ export interface SavedProduct {
 }
 
 export type EarningSource = 'manuel' | 'csv';
+/** Direct : le produit tagué dans la vidéo ; indirect : un autre produit acheté après un clic sur le lien. */
+export type EarningKind = 'direct' | 'indirect';
+export const EARNING_KINDS: EarningKind[] = ['direct', 'indirect'];
 
 export interface Earning {
   id: string;
@@ -140,6 +143,7 @@ export interface Earning {
   commission: number;
   sales_amount: number | null;
   quantity: number | null;
+  kind: EarningKind;
   source: EarningSource;
   created_at: string;
 }

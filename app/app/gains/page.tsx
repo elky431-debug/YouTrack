@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Missing } from '@/components/ui/missing';
 import { PageHeader } from '@/components/ui/page-header';
 import { Stat } from '@/components/ui/stat';
-import { CardTitle } from '@/components/ui/surface';
+import { Badge, CardTitle } from '@/components/ui/surface';
 import { getViewer, requireSubscriber } from '@/lib/auth/session';
 import { getCatalog } from '@/lib/catalog';
 import { parisDay } from '@/lib/dates';
@@ -101,11 +101,12 @@ export default async function EarningsPage() {
   return (
     <>
       <PageHeader eyebrow={t.eyebrow} title={t.title} description={t.description} />
-      <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={t.total} value={money(summary.total)} />
+      <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Stat label={t.total} value={money(summary.total)} hint={t.linesCount(summary.count)} />
+        <Stat label={t.direct} value={money(summary.direct)} hint={t.directHint} />
+        <Stat label={t.indirect} value={money(summary.indirect)} hint={t.indirectHint} />
         <Stat label={t.last30} value={money(summary.last30)} />
         <Stat label={t.rate} value={overallRate !== null ? f.percent(overallRate) : null} hint={t.rateHint} />
-        <Stat label={t.lines} value={f.number(summary.count)} />
       </section>
 
       <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -162,12 +163,13 @@ export default async function EarningsPage() {
               {t.all}
             </CardTitle>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px]">
+              <table className="w-full min-w-[720px]">
                 <thead className="bg-surface">
                   <tr>
                     <th className="table-head">{t.col.date}</th>
                     <th className="table-head">{t.col.product}</th>
                     <th className="table-head">{t.col.video}</th>
+                    <th className="table-head">{t.col.kind}</th>
                     <th className="table-head text-right">{t.col.commission}</th>
                     <th className="table-head text-right">{t.col.sales}</th>
                     <th className="table-head w-12">
@@ -187,6 +189,9 @@ export default async function EarningsPage() {
                           {e.merchant && <span className="text-xs text-muted">{e.merchant}</span>}
                         </td>
                         <td className="table-cell max-w-[220px] text-muted">{e.video_label ? <span className="line-clamp-1">{e.video_label}</span> : nc(t.missingVideo)}</td>
+                        <td className="table-cell">
+                          <Badge tone={e.kind === 'indirect' ? 'neutral' : 'ink'}>{t.kind[e.kind]}</Badge>
+                        </td>
                         <td className="table-cell text-right font-bold">{money(e.commission)}</td>
                         <td className="table-cell text-right text-muted">{e.sales_amount !== null ? money(e.sales_amount) : nc(t.missingSales)}</td>
                         <td className="table-cell">

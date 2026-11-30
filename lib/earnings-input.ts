@@ -20,13 +20,15 @@ export function linkEarning(catalog: Catalog, input: { product: string; video: s
 
 /** Modèle anglais (mêmes colonnes reconnues : date, product, video, merchant, commission, sales, quantity). */
 export const CSV_TEMPLATE_EN = [
-  'date;product;video;merchant;commission;sales;quantity',
-  '2026-11-12;6-quart air fryer;https://www.youtube.com/shorts/xxxxxxxxxxx;Amazon;4.20;139.98;2',
-  '2026-11-13;Cordless drill 20V;Drill test under $80;Amazon;2.40;79.90;1',
+  'date;product;video;merchant;commission;sales;quantity;type',
+  '2026-11-12;6-quart air fryer;https://www.youtube.com/shorts/xxxxxxxxxxx;Amazon;4.20;139.98;2;direct',
+  '2026-11-13;Cordless drill 20V;Drill test under $80;Amazon;2.40;79.90;1;direct',
+  '2026-11-13;Phone case (bought after the drill link);Drill test under $80;Amazon;0.45;14.99;1;indirect',
 ].join('\n');
 
 export const CSV_TEMPLATE = [
-  'date;produit;vidéo;marchand;commission;ventes;quantité',
-  '12/11/2026;Friteuse sans huile 8 L;https://www.youtube.com/shorts/xxxxxxxxxxx;Amazon;4,20;139,98;2',
-  '13/11/2026;Perceuse visseuse 18 V;Test perceuse à 80 €;Leroy Merlin;2,40;79,90;1',
+  'date;produit;vidéo;marchand;commission;ventes;quantité;type',
+  '12/11/2026;Friteuse sans huile 8 L;https://www.youtube.com/shorts/xxxxxxxxxxx;Amazon;4,20;139,98;2;direct',
+  '13/11/2026;Perceuse visseuse 18 V;Test perceuse à 80 €;Leroy Merlin;2,40;79,90;1;direct',
+  '13/11/2026;Coque de téléphone (achetée après le lien de la friteuse);https://www.youtube.com/shorts/xxxxxxxxxxx;Amazon;0,45;14,99;1;indirect',
 ].join('\n');

@@ -2,6 +2,7 @@ import { Bookmark } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SaveButton } from '@/components/products/save-button';
+import { SensitiveBadge } from '@/components/products/sensitive-badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { Rating } from '@/components/ui/rating';
@@ -11,6 +12,7 @@ import { getCatalog } from '@/lib/catalog';
 import { getRepo } from '@/lib/db';
 import { messages } from '@/lib/i18n';
 import { productVideos } from '@/lib/ranking';
+import { compileSensitiveRules, getSensitiveRules, sensitiveCategory } from '@/lib/sensitive';
 import { viewerContext } from '@/lib/viewer-i18n';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -22,7 +24,10 @@ export default async function SavedPage() {
   const viewer = await requireSubscriber('/app/enregistres');
   const { m, f, locale, market } = viewerContext(viewer);
   const t = m.saved;
-  const [saved, catalog] = await Promise.all([getRepo().listSavedProducts(viewer.user.id), getCatalog(market)]);
+  const repo = getRepo();
+  const [saved, catalog, sensitiveRules] = await Promise.all([repo.listSavedProducts(viewer.user.id), getCatalog(market), getSensitiveRules(repo)]);
+  const rules = compileSensitiveRules(sensitiveRules);
+  const sens = m.product.sensitive;
   const byId = new Map(catalog.products.map((p) => [p.id, p]));
   const items = [...saved]
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
@@ -63,7 +68,13 @@ export default async function SavedPage() {
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
-                <Rating value={product.rating} count={product.reviews_count} locale={locale} />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Rating value={product.rating} count={product.reviews_count} locale={locale} />
+                  {(() => {
+                    const label = sensitiveCategory(product, rules);
+                    return label ? <SensitiveBadge label={sens.badge} title={sens.title(label)} reminder={sens.reminder[market]} /> : null;
+                  })()}
+                </div>
                 <p className="mt-2 text-xs">
                   <span className="font-bold">{f.compact(gain7)}</span> <span className="text-muted">{t.line(f.compact(gain7), videos, f.ago(savedAt))}</span>
                 </p>

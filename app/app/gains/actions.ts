@@ -38,8 +38,9 @@ export async function addEarning(_prev: EarningFormState, formData: FormData): P
   if (quantityRaw && (!Number.isFinite(quantity) || (quantity ?? 0) < 0)) return { status: 'error', message: t.quantity };
   const catalog = await getCatalog(viewer.market);
   const merchant = text(formData, 'merchant', 60) || null;
+  const kind = text(formData, 'kind', 10) === 'indirect' ? 'indirect' : 'direct';
   await getRepo().addEarnings([
-    { user_id: viewer.user.id, day, merchant, commission, sales_amount: sales, quantity, source: 'manuel', ...linkEarning(catalog, { product, video: text(formData, 'video', 300) || null }) },
+    { user_id: viewer.user.id, day, merchant, commission, sales_amount: sales, quantity, kind, source: 'manuel', ...linkEarning(catalog, { product, video: text(formData, 'video', 300) || null }) },
   ]);
   revalidatePath('/app/gains');
   return { status: 'ok', message: t.added };
@@ -65,6 +66,7 @@ export async function importEarnings(_prev: EarningFormState, formData: FormData
     commission: r.commission,
     sales_amount: r.sales,
     quantity: r.quantity,
+    kind: r.kind,
     source: 'csv',
     ...linkEarning(catalog, { product: r.product, video: r.video }),
   }));

@@ -85,6 +85,8 @@ async function main() {
         commission: Math.round(sales * (0.03 + 0.01 * (i % 3)) * 100) / 100,
         sales_amount: sales,
         quantity: 2 + ((i + k) % 4),
+        // Exemple : la dernière ligne de chaque produit est un revenu indirect (autre produit acheté après un clic).
+        kind: k === 2 ? ('indirect' as const) : ('direct' as const),
         source: 'manuel' as const,
       };
     }),

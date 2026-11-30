@@ -20,6 +20,9 @@ export interface EarningFormLabels {
   commission: string;
   sales: string;
   quantity: string;
+  kind: string;
+  kindDirect: string;
+  kindIndirect: string;
   add: string;
   adding: string;
   file: string;
@@ -92,6 +95,15 @@ export function AddEarningForm({ today, products, labels }: { today: string; pro
           {labels.video}
         </label>
         <input id="video" name="video" placeholder="https://www.youtube.com/shorts/…" className="field" autoComplete="off" />
+      </div>
+      <div>
+        <label htmlFor="kind" className="label">
+          {labels.kind}
+        </label>
+        <select id="kind" name="kind" className="field" defaultValue="direct">
+          <option value="direct">{labels.kindDirect}</option>
+          <option value="indirect">{labels.kindIndirect}</option>
+        </select>
       </div>
       <div className="grid grid-cols-3 gap-3">
         <div>
