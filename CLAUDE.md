@@ -78,10 +78,13 @@ ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on
 - Import d'un export Apify : `npm run import:apify -- export.json` (`lib/jobs/import.ts`, retrait des exemples dans
   `lib/jobs/purge-sample.ts`). Format de l'actor `s-r/youtube-shopping-scraper` : `tests/fixtures/`.
 - **Gain estimé par vente** (`lib/commission.ts`, `DECISIONS.md` 61-62) : prix × taux de la catégorie, taux par pays
-  modifiables dans l'admin (réglage `commission:taux`, suffixe `:US`), tri `?tri=gain`, toujours « ≈ » + « estimation,
+  modifiables dans l'admin (réglage `commission:bareme`, suffixe `:US`, seulement les taux modifiés), tri `?tri=gain`, toujours « ≈ » + « estimation,
   le taux réel s'affiche dans YouTube Studio ». **Revenus directs / indirects** (`user_earnings.kind`, migration 0008).
   **Catégories sensibles** (`lib/sensitive.ts`, réglage `categories_sensibles`) : `SensitiveBadge` + rappel de la
-  mention publicité (loi du 9 juin 2023 / FTC).
+  mention publicité (loi du 9 juin 2023 / FTC). Barème officiel Amazon.fr + rayons particuliers (`SPECIAL_RATES`,
+  `DECISIONS.md` 66-67). **Promotion interdite en France** (réglage `promotion_interdite_fr`, nicotine par défaut,
+  `DECISIONS.md` 68) : badge rouge (`ProductFlagBadge`, `productFlags`), exclus des produits gagnants FR
+  (`RankingFilters.exclude`) et du top Nexscope, visibles ailleurs.
 - Calculs purs et testés : `lib/gains.ts` (vues gagnées 7/30 j), `lib/ranking.ts` (classement, fiche, espion),
   `lib/csv.ts` (import des gains), `lib/earnings.ts`, `lib/merchants.ts`, `lib/categories.ts`.
 - Paiement : Whop (`lib/billing/whop.ts`, webhook `/api/whop/webhook`), offres dans `lib/plans.ts` ; simulé en local.

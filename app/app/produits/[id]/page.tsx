@@ -4,9 +4,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AppearanceChart } from '@/components/charts/appearance-chart';
 import { SaveButton } from '@/components/products/save-button';
-import { SensitiveBadge } from '@/components/products/sensitive-badge';
+import { ProductFlagBadge, ProductFlagNotice } from '@/components/products/product-flags';
 import { FormatBadge } from '@/components/ui/format-badge';
-import { Notice } from '@/components/ui/notice';
 import { Rating } from '@/components/ui/rating';
 import { Stat } from '@/components/ui/stat';
 import { CardTitle } from '@/components/ui/surface';
@@ -18,7 +17,8 @@ import { addDays, dayOf, parisDay } from '@/lib/dates';
 import { getRepo } from '@/lib/db';
 import { toMarket } from '@/lib/markets';
 import { appearanceCurve, productVideos, productViewsPerDay, snapshotDays, viewsPerDay } from '@/lib/ranking';
-import { compileSensitiveRules, getSensitiveRules, sensitiveCategory } from '@/lib/sensitive';
+import { isCategory } from '@/lib/categories';
+import { getFlagRules, productFlags } from '@/lib/sensitive';
 import { viewerContext } from '@/lib/viewer-i18n';
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
@@ -38,9 +38,11 @@ export default async function ProductPage({ params, searchParams }: { params: { 
   if (awaitingAmazon && !product.enrich_requested_at) await repo.requestEnrichment(product.id, new Date().toISOString());
   const today = parisDay();
   const market = toMarket(product.market ?? viewer.market);
-  const [catalog, saved, rates, sensitiveRules] = await Promise.all([getCatalog(market), repo.listSavedProducts(viewer.user.id), getCommissionRates(repo, market), getSensitiveRules(repo)]);
-  const gain = estimateGainPerSale(product, rates);
-  const sensitive = sensitiveCategory(product, compileSensitiveRules(sensitiveRules));
+  const [catalog, saved, rates, flagRules] = await Promise.all([getCatalog(market), repo.listSavedProducts(viewer.user.id), getCommissionRates(repo, market), getFlagRules(repo)]);
+  const flags = productFlags(product, market, flagRules);
+  // Promotion interdite en France : pas de gain estimé (rien qui pousse à le promouvoir).
+  const gain = flags.prohibited ? null : estimateGainPerSale(product, rates);
+  const flagged = Boolean(flags.prohibited || flags.sensitive);
   const items = productVideos(catalog, product.id);
   const history = await repo.listDailyViews({ videoIds: items.map((i) => i.video.id), sinceDay: addDays(today, -90) });
   const curve = appearanceCurve(items, history, today);
@@ -70,7 +72,7 @@ export default async function ProductPage({ params, searchParams }: { params: { 
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
             {product.price !== null && <span className="text-lg font-bold">{f.price(product.price, product.currency)}</span>}
             <Rating value={product.rating} count={product.reviews_count} size="md" locale={locale} />
-            {sensitive && <SensitiveBadge label={t.sensitive.badge} title={t.sensitive.title(sensitive)} reminder={t.sensitive.reminder[market]} />}
+            <ProductFlagBadge flags={flags} market={market} m={m} />
           </div>
           {awaitingAmazon && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium text-fg">{t.awaiting}</p>}
           <p className="mt-2 text-xs text-muted">
@@ -89,11 +91,9 @@ export default async function ProductPage({ params, searchParams }: { params: { 
         </div>
       </header>
 
-      {sensitive && (
+      {flagged && (
         <div className="mb-6">
-          <Notice tone="warn">
-            <strong>{t.sensitive.title(sensitive)}.</strong> {t.sensitive.reminder[market]}
-          </Notice>
+          <ProductFlagNotice flags={flags} market={market} m={m} />
         </div>
       )}
 
@@ -107,7 +107,7 @@ export default async function ProductPage({ params, searchParams }: { params: { 
         <Stat
           label={t.stats.gain}
           value={gain ? `≈ ${f.price(gain.amount, product.currency)}` : null}
-          hint={gain ? t.stats.gainHint(f.percent(gain.rate / 100), m.categories[product.category ?? 'Autre'] ?? product.category ?? m.categories.Autre) : undefined}
+          hint={gain ? t.stats.gainHint(f.percent(gain.rate / 100), isCategory(gain.basis) ? (m.categories[gain.basis] ?? gain.basis) : t.rateBasis[gain.basis]) : undefined}
         />
       </section>
 

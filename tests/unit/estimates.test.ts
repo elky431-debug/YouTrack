@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { categorize, categoryFromMarketplace } from '@/lib/categories';
-import { DEFAULT_COMMISSION_RATES, estimateGainPerSale, getCommissionRates, mergeRates, parseRate, setCommissionRates } from '@/lib/commission';
+import { DEFAULT_COMMISSION_RATES, estimateGainPerSale, getCommissionRates, mergeRates, parseRate, rateKeyFor, setCommissionRates } from '@/lib/commission';
 import { parseEarningKind, parseEarningsCsv } from '@/lib/csv';
 import { LocalRepo } from '@/lib/db/local';
 import type { Earning } from '@/lib/db/types';
@@ -10,7 +10,11 @@ import {
   compileSensitiveRules,
   DEFAULT_SENSITIVE_RULES,
   formatSensitiveRules,
+  getFlagRules,
   getSensitiveRules,
+  isPromotionBanned,
+  productFlags,
+  setProhibitedRules,
   parseSensitiveRules,
   sensitiveCategory,
   setSensitiveRules,
@@ -21,25 +25,56 @@ describe('gain estimé par vente', () => {
   const fr = DEFAULT_COMMISSION_RATES.FR;
   const us = DEFAULT_COMMISSION_RATES.US;
 
+  const p = (title: string, price: number | null, category: string | null, marketplace_category: string | null = null) => ({ title, price, category, marketplace_category });
+
   it('prix × taux de la catégorie, par pays ; rien sans prix', () => {
-    expect(estimateGainPerSale({ price: 89.9, category: 'Cuisine' }, us)).toEqual({ amount: 4.05, rate: 4.5 });
-    expect(estimateGainPerSale({ price: 30, category: 'Santé' }, us)).toEqual({ amount: 0.3, rate: 1 });
-    expect(estimateGainPerSale({ price: 100, category: 'Mode' }, fr)).toEqual({ amount: fr.Mode, rate: fr.Mode });
-    // Catégorie inconnue : taux « Autre ».
-    expect(estimateGainPerSale({ price: 100, category: null }, us)?.rate).toBe(us.Autre);
-    expect(estimateGainPerSale({ price: null, category: 'Cuisine' }, us)).toBeNull();
-    expect(estimateGainPerSale({ price: 0, category: 'Cuisine' }, us)).toBeNull();
+    expect(estimateGainPerSale(p('Friteuse sans huile', 89.9, 'Cuisine'), us)).toEqual({ amount: 4.05, rate: 4.5, basis: 'Cuisine' });
+    expect(estimateGainPerSale(p('Pistolet de massage', 30, 'Santé'), us)).toEqual({ amount: 0.3, rate: 1, basis: 'Santé' });
+    expect(estimateGainPerSale(p('Sweat à capuche', 40, 'Mode'), fr)).toEqual({ amount: 2.4, rate: 6, basis: 'Mode' });
+    // Catégorie inconnue : taux « Autre » (3 % en France).
+    expect(estimateGainPerSale(p('Objet', 100, null), fr)).toMatchObject({ rate: 3, basis: 'Autre' });
+    expect(estimateGainPerSale(p('Friteuse', null, 'Cuisine'), us)).toBeNull();
+    expect(estimateGainPerSale(p('Friteuse', 0, 'Cuisine'), us)).toBeNull();
+  });
+
+  it('barème officiel Amazon.fr', () => {
+    expect(fr).toMatchObject({ Mode: 6, Cuisine: 5, Maison: 5, Bricolage: 5, Beauté: 4, Santé: 4, Sport: 4, 'High-tech': 2.5, Autre: 3, Jardin: 3 });
+    expect(fr).toMatchObject({ Livres: 5, Bijoux: 5, Kindle: 5, 'Musique (CD, vinyles)': 5, Handmade: 5, Luxe: 6, Bagages: 4 });
+    expect(fr).toMatchObject({ 'Gros électroménager': 2.5, Épicerie: 1, 'Consoles et jeux vidéo': 1, 'Cartes cadeaux': 0 });
+  });
+
+  it('rayons particuliers : rayon Amazon ou titre, avant la catégorie', () => {
+    expect(rateKeyFor(p('Carte cadeau Amazon.fr 50 €', 50, 'Autre'))).toBe('Cartes cadeaux');
+    expect(estimateGainPerSale(p('Carte cadeau Amazon.fr', 50, 'Autre'), fr)).toMatchObject({ amount: 0, rate: 0 });
+    expect(rateKeyFor(p('Console PS5 Slim édition standard', 449, 'High-tech'))).toBe('Consoles et jeux vidéo');
+    expect(rateKeyFor(p('Manette sans fil', 59, 'High-tech', 'Jeux vidéo'))).toBe('Consoles et jeux vidéo');
+    expect(rateKeyFor(p('Lave-linge hublot 9 kg', 399, 'Maison'))).toBe('Gros électroménager');
+    expect(rateKeyFor(p('Café en grains 1 kg', 15, 'Autre', 'Epicerie'))).toBe('Épicerie');
+    expect(rateKeyFor(p('Le Petit Prince (broché)', 8, 'Autre'))).toBe('Livres');
+    expect(rateKeyFor(p('Collier argent pendentif cœur', 30, 'Mode'))).toBe('Bijoux');
+    expect(rateKeyFor(p('Collier pour chien réglable', 12, 'Animaux'))).toBe('Animaux');
+    expect(rateKeyFor(p('Valise cabine rigide 55 cm', 80, 'Autre'))).toBe('Bagages');
+    expect(rateKeyFor(p('Crème visage', 120, 'Beauté', 'Luxe Beauté'))).toBe('Luxe');
+    expect(rateKeyFor(p('Liseuse Kindle Paperwhite', 160, 'High-tech'))).toBe('Kindle');
+    expect(rateKeyFor(p('PC portable 15 pouces', 600, 'High-tech'))).toBe('Informatique');
+    // « Livré avec » n'est pas un livre ; une console d'entrée (meuble) n'est pas une console de jeux.
+    expect(rateKeyFor(p('Lampe LED livrée avec ampoule', 20, 'Maison'))).toBe('Maison');
+    expect(rateKeyFor(p('Console d’entrée en bois', 90, 'Maison'))).toBe('Maison');
   });
 
   it('taux saisis dans l’admin : lus, bornés, par pays', async () => {
     expect(parseRate('4,5 %')).toBe(4.5);
     expect(parseRate('80')).toBeNull();
     expect(parseRate('abc')).toBeNull();
-    expect(mergeRates({ Cuisine: '6', Maison: 'n’importe quoi' }, 'FR')).toMatchObject({ Cuisine: 6, Maison: fr.Maison });
+    expect(mergeRates({ Cuisine: '6', Maison: 'n’importe quoi', Livres: '4,5' }, 'FR')).toMatchObject({ Cuisine: 6, Maison: fr.Maison, Livres: 4.5 });
     const repo = new LocalRepo(null);
     await setCommissionRates(repo, 'US', { Cuisine: 5 });
     expect((await getCommissionRates(repo, 'US')).Cuisine).toBe(5);
     expect((await getCommissionRates(repo, 'FR')).Cuisine).toBe(fr.Cuisine);
+    // Seuls les écarts au barème de départ sont gardés ; « Revenir aux taux de départ » n'en garde aucun.
+    expect(await repo.getSetting('commission:bareme:US')).toEqual({ Cuisine: 5 });
+    await setCommissionRates(repo, 'US', DEFAULT_COMMISSION_RATES.US);
+    expect(await repo.getSetting('commission:bareme:US')).toEqual({});
   });
 
   it('tri « Gain estimé par vente » : le plus élevé d’abord, produits sans prix à la fin', () => {
@@ -51,7 +86,7 @@ describe('gain estimé par vente', () => {
     });
     const r = rankProducts(c, { period: 7, format: 'tous', sort: 'gain', rates: us }, '2026-11-29');
     expect(r.map((x) => x.product.id)).toEqual(['cher', 'petit', 'sansprix']);
-    expect(r[0].gain).toEqual({ amount: 9, rate: 4.5 });
+    expect(r[0].gain).toEqual({ amount: 9, rate: 4.5, basis: 'Cuisine' });
     expect(r[2].gain).toBeNull();
   });
 
@@ -100,6 +135,40 @@ describe('catégories sensibles', () => {
     expect(await getSensitiveRules(repo)).toEqual(DEFAULT_SENSITIVE_RULES);
     await setSensitiveRules(repo, parsed);
     expect(await getSensitiveRules(repo)).toEqual(parsed);
+  });
+});
+
+describe('promotion interdite en France', () => {
+  it('nicotine : badge rouge en France, rappel FTC seulement aux États-Unis', async () => {
+    const repo = new LocalRepo(null);
+    const rules = await getFlagRules(repo);
+    const vape = { title: 'Cigarette électronique kit débutant', category: 'High-tech', marketplace_category: null };
+    const pouches = { title: 'Sachets de nicotine menthe 20 pièces', category: 'Autre', marketplace_category: null };
+    const charger = { title: 'Chargeur allume-cigarette USB-C 60 W', category: 'Auto', marketplace_category: null };
+    expect(productFlags(vape, 'FR', rules)).toEqual({ prohibited: 'Nicotine', sensitive: null });
+    expect(productFlags(pouches, 'FR', rules).prohibited).toBe('Nicotine');
+    expect(productFlags(vape, 'US', rules)).toEqual({ prohibited: null, sensitive: 'Nicotine' });
+    expect(productFlags(charger, 'FR', rules)).toEqual({ prohibited: null, sensitive: null });
+    expect(isPromotionBanned(vape, 'FR', rules)).toBe(true);
+    expect(isPromotionBanned(vape, 'US', rules)).toBe(false);
+  });
+
+  it('exclus des produits gagnants français (et du tri par gain), liste modifiable', async () => {
+    const repo = new LocalRepo(null);
+    const c = catalog({
+      channels: [channel('A')],
+      videos: [video('v1', 'A', { views_gain_7d: 9000 }), video('v2', 'A', { views_gain_7d: 100 })],
+      products: [product('vape', { title: 'E-liquide fraise 10 ml', price: 6 }), product('friteuse', { title: 'Friteuse sans huile', price: 90, category: 'Cuisine' })],
+      tags: [tag('vape', 'v1'), tag('friteuse', 'v2')],
+    });
+    let rules = await getFlagRules(repo);
+    const exclude = (x: Parameters<typeof isPromotionBanned>[0]) => isPromotionBanned(x, 'FR', rules);
+    expect(rankProducts(c, { period: 7, format: 'tous', sort: 'gain', rates: DEFAULT_COMMISSION_RATES.FR, exclude }, '2026-11-29').map((x) => x.product.id)).toEqual(['friteuse']);
+    expect(rankProducts(c, { period: 7, format: 'tous' }, '2026-11-29').map((x) => x.product.id)).toEqual(['vape', 'friteuse']);
+    await setProhibitedRules(repo, parseSensitiveRules('Alcool : bière'));
+    rules = await getFlagRules(repo);
+    expect(isPromotionBanned({ title: 'E-liquide fraise', category: 'Autre', marketplace_category: null }, 'FR', rules)).toBe(false);
+    expect(isPromotionBanned({ title: 'Bière blonde', category: 'Autre', marketplace_category: null }, 'FR', rules)).toBe(true);
   });
 });
 

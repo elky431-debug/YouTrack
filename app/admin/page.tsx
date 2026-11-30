@@ -24,8 +24,8 @@ import { getCostPerVideo } from '@/lib/jobs/video-scan';
 import { isMarket, MARKETS, type Market } from '@/lib/markets';
 import { affordableCalls, getCreditsPerCall, getDailyCap, getSpentToday } from '@/lib/nexscope-budget';
 import { CATEGORIES } from '@/lib/categories';
-import { getCommissionRates } from '@/lib/commission';
-import { formatSensitiveRules, getSensitiveRules } from '@/lib/sensitive';
+import { getCommissionRates, SPECIAL_RATES, type RateKey } from '@/lib/commission';
+import { formatSensitiveRules, getProhibitedRules, getSensitiveRules } from '@/lib/sensitive';
 import { hasAccess } from '@/lib/plans';
 import { decideCandidate, pollRefresh, runDiscovery, runEnrichment, runRefresh, saveCommissionRates, saveNexscopeCap, saveSensitiveRules, setWatched } from './actions';
 
@@ -102,7 +102,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { pays
     repo.listDigests({ sinceDay: new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10) }),
     isNexscopeConfigured() ? readNexscopeBalance().catch(() => null) : Promise.resolve(null),
   ]);
-  const [cap, spent, perCall, candidates, allCandidates, channelsByMarket, rates, sensitiveRules] = await Promise.all([
+  const [cap, spent, perCall, candidates, allCandidates, channelsByMarket, rates, sensitiveRules, prohibitedRules] = await Promise.all([
     getDailyCap(repo, market),
     getSpentToday(repo, new Date(), market),
     getCreditsPerCall(repo),
@@ -111,7 +111,16 @@ export default async function AdminPage({ searchParams }: { searchParams: { pays
     Promise.all(MARKETS.map(async (mk) => [mk, await repo.listChannels({ watched: true, market: mk })] as const)),
     getCommissionRates(repo, market),
     getSensitiveRules(repo),
+    getProhibitedRules(repo),
   ]);
+  const rateField = (key: RateKey, i: number) => (
+    <div key={key}>
+      <label htmlFor={`taux-${i}`} className="label">
+        {key} (%)
+      </label>
+      <input id={`taux-${i}`} name={`taux:${key}`} inputMode="decimal" defaultValue={String(rates[key]).replace('.', ',')} className="field" />
+    </div>
+  );
 
   // Comparaison France / États-Unis : inscriptions, abonnés, coûts, chaînes.
   const LIVE = ['active', 'trialing', 'past_due'];
@@ -343,22 +352,15 @@ export default async function AdminPage({ searchParams }: { searchParams: { pays
         <p className="mb-4 mt-1 text-sm text-muted">
           Servent au « gain estimé par vente » (prix × taux) dans les produits gagnants et les fiches, présenté comme une estimation (le taux réel
           s’affiche dans YouTube Studio).{' '}
-          {market === 'US'
-            ? 'Taux de départ : barème standard Amazon Associates.'
-            : 'Taux de départ prudents, à vérifier sur le barème de Partenaires Amazon.'}
+          {market === 'US' ? 'Taux de départ : barème standard Amazon Associates.' : 'Taux de départ : barème officiel de Partenaires Amazon (Amazon.fr).'} Un
+          rayon particulier reconnu dans le rayon Amazon ou le titre (cartes cadeaux, consoles, livres…) l’emporte sur la catégorie.
         </p>
         <form action={saveCommissionRates}>
           <input type="hidden" name="pays" value={market} />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-            {CATEGORIES.map((c) => (
-              <div key={c}>
-                <label htmlFor={`taux-${c}`} className="label">
-                  {c} (%)
-                </label>
-                <input id={`taux-${c}`} name={`taux:${c}`} inputMode="decimal" defaultValue={String(rates[c]).replace('.', ',')} className="field" />
-              </div>
-            ))}
-          </div>
+          <h3 className="mb-2 text-sm font-semibold">Par catégorie Tagtout</h3>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">{CATEGORIES.map((c, i) => rateField(c, i))}</div>
+          <h3 className="mb-2 mt-5 text-sm font-semibold">Rayons particuliers du barème</h3>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">{SPECIAL_RATES.map((k, i) => rateField(k, CATEGORIES.length + i))}</div>
           <div className="mt-4 flex flex-wrap gap-2">
             <SubmitButton className="btn-secondary">Enregistrer les taux</SubmitButton>
             <SubmitButton className="btn-ghost" name="reset" value="1">
@@ -376,10 +378,34 @@ export default async function AdminPage({ searchParams }: { searchParams: { pays
           Tagtout (Santé…), tous ses produits sont signalés. Recherche dans le titre et le rayon Amazon, en français et en anglais.
         </p>
         <form action={saveSensitiveRules}>
+          <input type="hidden" name="liste" value="sensibles" />
           <label htmlFor="regles" className="sr-only">
             Catégories sensibles
           </label>
           <textarea id="regles" name="regles" rows={7} defaultValue={formatSensitiveRules(sensitiveRules)} className="field min-h-40 font-mono text-xs leading-relaxed" />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <SubmitButton className="btn-secondary">Enregistrer la liste</SubmitButton>
+            <SubmitButton className="btn-ghost" name="reset" value="1">
+              Revenir à la liste de départ
+            </SubmitButton>
+          </div>
+        </form>
+      </section>
+
+      <section className={`${card} p-6`}>
+        <h2 className="text-lg font-bold">Promotion interdite en France</h2>
+        <p className="mb-4 mt-1 text-sm text-muted">
+          Badge rouge « Promotion interdite en France » et texte « La loi du 9 juin 2023 interdit aux influenceurs de promouvoir ces produits. ». Ces
+          produits restent visibles (fiche, espion, concurrents, enregistrés) mais sortent des produits gagnants français et de leur tri par gain
+          estimé. Aux États-Unis : seulement le rappel FTC. Même format : <code>Nom : mot, mot, …</code>. Évite les mots trop courts
+          (« cigarette » seul toucherait les chargeurs allume-cigarette).
+        </p>
+        <form action={saveSensitiveRules}>
+          <input type="hidden" name="liste" value="interdits" />
+          <label htmlFor="interdits" className="sr-only">
+            Promotion interdite en France
+          </label>
+          <textarea id="interdits" name="regles" rows={4} defaultValue={formatSensitiveRules(prohibitedRules)} className="field min-h-28 font-mono text-xs leading-relaxed" />
           <div className="mt-3 flex flex-wrap gap-2">
             <SubmitButton className="btn-secondary">Enregistrer la liste</SubmitButton>
             <SubmitButton className="btn-ghost" name="reset" value="1">

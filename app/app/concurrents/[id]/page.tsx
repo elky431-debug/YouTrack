@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Progression } from '@/components/competitors/progression';
 import { WatchButton } from '@/components/competitors/watch-button';
+import { ProductFlagBadge } from '@/components/products/product-flags';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FormatBadge } from '@/components/ui/format-badge';
 import { Notice } from '@/components/ui/notice';
@@ -17,6 +18,8 @@ import { getRepo } from '@/lib/db';
 import type { Formatters } from '@/lib/format';
 import type { Messages } from '@/lib/i18n';
 import type { Locale } from '@/lib/db/types';
+import { toMarket, type Market } from '@/lib/markets';
+import { getFlagRules, productFlags, type FlagRules } from '@/lib/sensitive';
 import { viewerContext } from '@/lib/viewer-i18n';
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
@@ -24,7 +27,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   return { title: channel?.title ?? 'Tagtout' };
 }
 
-function ProductList({ items, m, f, locale }: { items: CompetitorProduct[]; m: Messages; f: Formatters; locale: Locale }) {
+function ProductList({ items, m, f, locale, market, flagRules }: { items: CompetitorProduct[]; m: Messages; f: Formatters; locale: Locale; market: Market; flagRules: FlagRules }) {
   return (
     <ul className="divide-y divide-line">
       {items.map((p) => (
@@ -45,7 +48,10 @@ function ProductList({ items, m, f, locale }: { items: CompetitorProduct[]; m: M
                 .filter(Boolean)
                 .join(' · ')}
             </p>
-            <Rating value={p.product.rating} count={p.product.reviews_count} locale={locale} />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Rating value={p.product.rating} count={p.product.reviews_count} locale={locale} />
+              <ProductFlagBadge flags={productFlags(p.product, market, flagRules)} market={market} m={m} />
+            </div>
           </div>
           <div className="shrink-0 text-right">
             <p className="text-sm font-bold">{f.compact(p.views)}</p>
@@ -70,7 +76,8 @@ export default async function CompetitorPage({ params }: { params: { id: string 
     if (renamed) redirect(`/app/concurrents/${encodeURIComponent(renamed.id)}`);
     notFound();
   }
-  const [profile, watchedList] = await Promise.all([repo.getCompetitorProfile(viewer.user.id), repo.listWatchedCompetitors(viewer.user.id)]);
+  const [profile, watchedList, flagRules] = await Promise.all([repo.getCompetitorProfile(viewer.user.id), repo.listWatchedCompetitors(viewer.user.id), getFlagRules(repo)]);
+  const market = toMarket(channel.market);
   const niche = isNiche(profile?.niche) ? profile.niche : null;
   const nicheLabel = niche ? (m.categories[niche] ?? niche) : '';
   const myChannelId = profile?.channel_id ?? null;
@@ -153,7 +160,7 @@ export default async function CompetitorPage({ params }: { params: { id: string 
               )}
             </div>
             {(detail.missing ?? detail.products).length ? (
-              <ProductList items={detail.missing ?? detail.products} m={m} f={f} locale={locale} />
+              <ProductList items={detail.missing ?? detail.products} m={m} f={f} locale={locale} market={market} flagRules={flagRules} />
             ) : (
               <p className="px-5 py-4 text-sm text-muted">{d.allTagged}</p>
             )}
@@ -193,7 +200,7 @@ export default async function CompetitorPage({ params }: { params: { id: string 
           {detail.missing !== null && detail.missing.length < detail.products.length && (
             <section className="overflow-hidden rounded-2xl border border-line bg-bg" aria-labelledby="tous">
               <CardTitle id="tous">{d.allProducts(detail.products.length)}</CardTitle>
-              <ProductList items={detail.products} m={m} f={f} locale={locale} />
+              <ProductList items={detail.products} m={m} f={f} locale={locale} market={market} flagRules={flagRules} />
             </section>
           )}
         </>

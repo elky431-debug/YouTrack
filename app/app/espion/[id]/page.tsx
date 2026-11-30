@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ScanPoller } from '@/components/spy/scan-poller';
 import { SpyForm } from '@/components/spy/spy-form';
+import { ProductFlagBadge } from '@/components/products/product-flags';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FormatBadge } from '@/components/ui/format-badge';
 import { Notice } from '@/components/ui/notice';
@@ -13,7 +14,9 @@ import { CardTitle } from '@/components/ui/surface';
 import { ChannelAvatar, ProductThumb, VideoThumb } from '@/components/ui/thumb';
 import { requireSubscriber } from '@/lib/auth/session';
 import { getRepo } from '@/lib/db';
+import { toMarket } from '@/lib/markets';
 import { channelSummary } from '@/lib/ranking';
+import { getFlagRules, productFlags } from '@/lib/sensitive';
 import { viewerContext } from '@/lib/viewer-i18n';
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
@@ -35,7 +38,8 @@ export default async function ChannelSpyPage({ params }: { params: { id: string 
     if (renamed) redirect(`/app/espion/${encodeURIComponent(renamed.id)}`);
     notFound();
   }
-  const catalog = await repo.loadCatalog({ channelIds: [channel.id] });
+  const [catalog, flagRules] = await Promise.all([repo.loadCatalog({ channelIds: [channel.id] }), getFlagRules(repo)]);
+  const market = toMarket(channel.market);
   const summary = channelSummary(catalog, channel.id);
   const running = channel.last_run_status === 'en_cours';
   const failed = channel.last_run_status === 'echec';
@@ -113,7 +117,10 @@ export default async function ChannelSpyPage({ params }: { params: { id: string 
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
-                    <Rating value={p.product.rating} count={p.product.reviews_count} locale={locale} />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Rating value={p.product.rating} count={p.product.reviews_count} locale={locale} />
+                      <ProductFlagBadge flags={productFlags(p.product, market, flagRules)} market={market} m={m} />
+                    </div>
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="text-sm font-bold">{f.compact(p.totalViews)}</p>

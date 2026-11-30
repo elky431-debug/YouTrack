@@ -247,3 +247,29 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
     « Pense à la mention publicité / collaboration commerciale (loi du 9 juin 2023) » pour la France, rappel des règles
     de la FTC pour les États-Unis.
 65. **Vignette vidéo de secours** : icône neutre (pellicule) sur fond gris, plus de triangle « lecture » sur fond noir.
+
+## Barème officiel Amazon.fr et promotion interdite en France (30 novembre 2026)
+
+66. **Barème officiel de Partenaires Amazon** comme taux de départ en France (remplace les valeurs prudentes de la
+    décision 61) : Mode 6 % ; Cuisine, Maison, Bricolage 5 % ; Beauté, Santé (soins personnels), Sport 4 % ; High-tech
+    2,5 % (électronique mobile et grand public) ; Jardin, Enfants, Animaux, Auto, Autre 3 % (« toutes les autres
+    catégories »). Les lignes du barème plus fines que les catégories Tagtout deviennent des **rayons particuliers**
+    (`SPECIAL_RATES`), reconnus dans le rayon Amazon ou le titre et prioritaires sur la catégorie : cartes cadeaux 0 %,
+    consoles et jeux vidéo 1 %, épicerie 1 %, gros électroménager 2,5 %, Kindle, livres, musique, handmade, bijoux
+    5 %, luxe 6 %, bagages 4 %, informatique 3 %. Mots choisis pour éviter les faux amis (« livré » n'est pas un livre,
+    une « console d'entrée » est un meuble, un « collier pour chien » reste en Animaux). Mêmes lignes aux États-Unis
+    avec le barème Amazon Associates. La fiche indique la ligne appliquée (« ≈ 1 % de commission (consoles et jeux
+    vidéo) »). Mention « estimation, le taux réel s'affiche dans YouTube Studio » gardée.
+67. **Réglage des taux** : seulement les écarts au barème de départ (`commission:bareme`, suffixe `:US`), pour qu'un
+    barème de départ corrigé s'applique tout seul ; « Revenir aux taux de départ » n'en garde aucun. Nouveau nom de
+    réglage : l'ancien (`commission:taux`) gardait toute la table, anciens taux compris, et n'est plus lu.
+68. **Promotion interdite en France** (`DEFAULT_PROHIBITED_FR_RULES`, réglage `promotion_interdite_fr`, même format que
+    les catégories sensibles, modifiable dans l'admin) : produits à la nicotine (cigarettes électroniques, e-liquides,
+    sachets de nicotine, snus, tabac à chauffer…). Badge rouge plein « Promotion interdite en France » + « La loi du
+    9 juin 2023 interdit aux influenceurs de promouvoir ces produits. » (fiche, espion, concurrents, enregistrés : le
+    produit reste visible) ; exclus des produits gagnants français, donc de leur tri par gain estimé, avec une ligne
+    « N produits masqués » sous le tableau, et du top enrichi par Nexscope (pas de crédits dépensés pour eux). Badge
+    rouge prioritaire : pas de badge « Catégorie sensible » en plus ; pas de gain estimé sur la fiche (rien qui pousse à
+    le promouvoir). Aux États-Unis : aucune exclusion, seulement le
+    rappel FTC de la catégorie sensible « Nicotine ». Pas de « cigarette » ni de « tabac » seuls dans la liste
+    (chargeurs allume-cigarette, parfums « tabac »).

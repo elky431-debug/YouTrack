@@ -18,6 +18,8 @@ export interface RankingFilters {
   sort?: SortKey;
   /** Taux de commission du marché : gain estimé par vente de chaque produit. */
   rates?: CommissionRates;
+  /** Produits exclus du classement (promotion interdite en France). */
+  exclude?: (product: Product) => boolean;
 }
 
 export interface RankedProduct {
@@ -80,6 +82,7 @@ export function rankProducts(catalog: Catalog, filters: RankingFilters, today: s
     if (typeof filters.priceMin === 'number' && (product.price === null || product.price < filters.priceMin)) continue;
     if (typeof filters.priceMax === 'number' && (product.price === null || product.price > filters.priceMax)) continue;
     if (q && !normalize(product.title).includes(q)) continue;
+    if (filters.exclude?.(product)) continue;
 
     let periodViews = 0;
     let totalViews = 0;

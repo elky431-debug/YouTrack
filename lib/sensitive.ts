@@ -1,5 +1,6 @@
 import type { Repo } from '@/lib/db';
 import type { Product } from '@/lib/db/types';
+import type { Market } from '@/lib/markets';
 
 /**
  * Catégories sensibles (santé, compléments, nicotine, finance, médicaments) : badge « Catégorie sensible » et rappel de
@@ -144,4 +145,82 @@ export function sensitiveCategory(product: Pick<Product, 'title' | 'category' | 
     if (r.pattern?.test(text)) return r.label;
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Promotion interdite en France (loi du 9 juin 2023 sur l'influence commerciale)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Produits dont la promotion par un influenceur est interdite en France : badge rouge « Promotion interdite en France »,
+ * produit toujours visible (fiche, espion, concurrents, enregistrés) mais exclu des produits gagnants français et de leur
+ * tri par gain estimé (et de l'enrichissement Nexscope du top). Même format que les catégories sensibles, réglage
+ * `promotion_interdite_fr`, modifiable dans l'admin. Aux États-Unis : seulement le rappel FTC (catégorie sensible).
+ * Pas de « cigarette » ni de « tabac » seuls : « allume-cigarette » (chargeur de voiture) et les parfums « tabac »
+ * seraient exclus à tort.
+ */
+export const PROHIBITED_FR_KEY = 'promotion_interdite_fr';
+
+export const DEFAULT_PROHIBITED_FR_RULES: SensitiveRule[] = [
+  {
+    label: 'Nicotine',
+    keywords: [
+      'cigarette électronique',
+      'e-cigarette',
+      'e-liquide',
+      'e-liquid',
+      'liquide pour cigarette électronique',
+      'vapoteuse',
+      'vape',
+      'puff jetable',
+      'pod jetable',
+      'sachets de nicotine',
+      'nicotine pouches',
+      'snus',
+      'iqos',
+      'tabac à chauffer',
+      'heated tobacco',
+      'electronic cigarette',
+      'vaping',
+    ],
+  },
+];
+
+export async function getProhibitedRules(repo: Repo): Promise<SensitiveRule[]> {
+  return clean(await repo.getSetting(PROHIBITED_FR_KEY)) ?? DEFAULT_PROHIBITED_FR_RULES;
+}
+
+export async function setProhibitedRules(repo: Repo, rules: SensitiveRule[]): Promise<void> {
+  await repo.setSetting(PROHIBITED_FR_KEY, clean(rules) ?? []);
+}
+
+export interface FlagRules {
+  sensitive: CompiledSensitiveRules;
+  prohibited: CompiledSensitiveRules;
+}
+
+/** Les deux listes, compilées une fois par page. */
+export async function getFlagRules(repo: Repo): Promise<FlagRules> {
+  const [sensitive, prohibited] = await Promise.all([getSensitiveRules(repo), getProhibitedRules(repo)]);
+  return { sensitive: compileSensitiveRules(sensitive), prohibited: compileSensitiveRules(prohibited) };
+}
+
+export interface ProductFlags {
+  /** Nom de la catégorie à la promotion interdite (France seulement), ou null. */
+  prohibited: string | null;
+  /** Nom de la catégorie sensible, ou null (jamais en plus d'une interdiction : le badge rouge suffit). */
+  sensitive: string | null;
+}
+
+type FlaggedProduct = Pick<Product, 'title' | 'category' | 'marketplace_category'>;
+
+/** Pur : testé. */
+export function productFlags(product: FlaggedProduct, market: Market, rules: FlagRules): ProductFlags {
+  const prohibited = market === 'FR' ? sensitiveCategory(product, rules.prohibited) : null;
+  return { prohibited, sensitive: prohibited ? null : sensitiveCategory(product, rules.sensitive) };
+}
+
+/** Exclu des produits gagnants du marché (France seulement). */
+export function isPromotionBanned(product: FlaggedProduct, market: Market, rules: Pick<FlagRules, 'prohibited'>): boolean {
+  return market === 'FR' && sensitiveCategory(product, rules.prohibited) !== null;
 }

@@ -8,6 +8,7 @@ import { AMAZON_BATCH, fetchAmazonDetails, isNexscopeConfigured, NexscopeError, 
 import { addSpent, affordableCalls, getCreditsPerCall, getDailyCap, getSpentToday, setCreditsPerCall } from '@/lib/nexscope-budget';
 import { baseKey, DEFAULT_MARKET, MARKET_INFO, MARKETS, type Market } from '@/lib/markets';
 import { rankProducts } from '@/lib/ranking';
+import { getFlagRules, isPromotionBanned } from '@/lib/sensitive';
 
 /**
  * Enrichissement Amazon à la demande (Nexscope `amazon-product-history`, 10 crédits par appel de 1 à 5 produits) :
@@ -50,8 +51,9 @@ export interface EnrichPlan {
 }
 
 /** Produits à enrichir, par priorité. Pur (sur le catalogue) : testé. */
-export function planEnrichment(catalog: Catalog, now: Date): EnrichPlan {
-  const ranked = rankProducts(catalog, { period: 7, format: 'tous' }, parisDay(now)).map((r) => r.product);
+export function planEnrichment(catalog: Catalog, now: Date, exclude?: (product: Product) => boolean): EnrichPlan {
+  // Produits à la promotion interdite (France) : hors des produits gagnants, donc hors du top à enrichir.
+  const ranked = rankProducts(catalog, { period: 7, format: 'tous', exclude }, parisDay(now)).map((r) => r.product);
   const amazon = (p: Product) => p.merchant === 'Amazon' && asinOf(p) !== null;
   const requested = catalog.products
     .filter((p) => amazon(p) && !p.enriched_at && p.enrich_requested_at)
@@ -109,7 +111,8 @@ export async function enrichAmazonProducts(
   const now = options.now ?? new Date();
   const market = options.market ?? DEFAULT_MARKET;
   const catalog = options.catalog ?? (await repo.loadCatalog({ market }));
-  const plan = planEnrichment(catalog, now);
+  const flags = market === 'FR' ? await getFlagRules(repo) : null;
+  const plan = planEnrichment(catalog, now, flags ? (p) => isPromotionBanned(p, market, flags) : undefined);
   let queue: Product[] = [...plan.requested, ...plan.top, ...plan.refresh];
   if (options.only) {
     const only = new Set(options.only);

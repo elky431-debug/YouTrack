@@ -11,9 +11,8 @@ import { discoverChannels } from '@/lib/jobs/discover';
 import { enrichAllMarkets } from '@/lib/jobs/enrich-amazon';
 import { tick } from '@/lib/jobs/refresh';
 import { setDailyCap } from '@/lib/nexscope-budget';
-import { CATEGORIES } from '@/lib/categories';
-import { DEFAULT_COMMISSION_RATES, parseRate, setCommissionRates } from '@/lib/commission';
-import { DEFAULT_SENSITIVE_RULES, parseSensitiveRules, setSensitiveRules } from '@/lib/sensitive';
+import { DEFAULT_COMMISSION_RATES, parseRate, RATE_KEYS, setCommissionRates } from '@/lib/commission';
+import { DEFAULT_PROHIBITED_FR_RULES, DEFAULT_SENSITIVE_RULES, parseSensitiveRules, setProhibitedRules, setSensitiveRules } from '@/lib/sensitive';
 
 export interface AdminState {
   status: 'idle' | 'ok' | 'error';
@@ -74,20 +73,27 @@ export async function saveCommissionRates(formData: FormData) {
   const rates: Record<string, number> = {};
   if (formData.get('reset') === '1') Object.assign(rates, DEFAULT_COMMISSION_RATES[market]);
   else
-    for (const c of CATEGORIES) {
-      const v = parseRate(formData.get(`taux:${c}`));
-      if (v !== null) rates[c] = v;
+    for (const k of RATE_KEYS) {
+      const v = parseRate(formData.get(`taux:${k}`));
+      if (v !== null) rates[k] = v;
     }
   await setCommissionRates(getRepo(), market, rates);
   revalidatePath('/admin');
   revalidatePath('/app/produits', 'layout');
 }
 
-/** Liste des catégories sensibles (badge et rappel de la mention publicité), commune aux deux pays. */
+/**
+ * Listes de produits : catégories sensibles (badge et rappel de la mention publicité, deux pays) ou promotion interdite
+ * en France (badge rouge, exclus des produits gagnants français), selon le champ `liste`.
+ */
 export async function saveSensitiveRules(formData: FormData) {
   await requireAdmin();
-  const rules = formData.get('reset') === '1' ? DEFAULT_SENSITIVE_RULES : parseSensitiveRules(String(formData.get('regles') ?? '').slice(0, 20_000));
-  await setSensitiveRules(getRepo(), rules);
+  const prohibited = formData.get('liste') === 'interdits';
+  const reset = formData.get('reset') === '1';
+  const parsed = parseSensitiveRules(String(formData.get('regles') ?? '').slice(0, 20_000));
+  if (prohibited) await setProhibitedRules(getRepo(), reset ? DEFAULT_PROHIBITED_FR_RULES : parsed);
+  else await setSensitiveRules(getRepo(), reset ? DEFAULT_SENSITIVE_RULES : parsed);
+  clearCatalogCache();
   revalidatePath('/admin');
   revalidatePath('/app', 'layout');
 }

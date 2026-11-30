@@ -21,6 +21,7 @@ const badgeTones = {
   gain: 'border-gain/25 bg-gain/10 text-gain',
   warn: 'border-warn/25 bg-warn/10 text-warn',
   ink: 'border-transparent bg-fg text-bg',
+  danger: 'border-transparent bg-accent text-white',
 };
 
 export function Badge({ tone = 'neutral', className, ...props }: ComponentProps<'span'> & { tone?: keyof typeof badgeTones }) {
