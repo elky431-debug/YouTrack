@@ -55,7 +55,7 @@ export function PrivacyEn() {
         <h2>Our processors</h2>
         <ul>
           <li>
-            Supabase: database and login, in the European Union (<Todo locale="en">Supabase project region</Todo>).
+            Supabase: database and login, in the European Union (Stockholm, Sweden).
           </li>
           <li>Netlify: website hosting (United States).</li>
           <li>Whop: subscription payments, receipts, subscription management and affiliate program (United States).</li>

@@ -68,7 +68,7 @@ export default function ConfidentialitePage() {
         <h2>Nos sous-traitants</h2>
         <ul>
           <li>
-            Supabase : base de données et connexion, dans l’Union européenne (<Todo>région du projet Supabase</Todo>).
+            Supabase : base de données et connexion, dans l’Union européenne (Stockholm, Suède).
           </li>
           <li>Netlify : hébergement du site (États-Unis).</li>
           <li>Whop : encaissement des abonnements, reçus, gestion de l’abonnement et programme d’affiliation (États-Unis).</li>
