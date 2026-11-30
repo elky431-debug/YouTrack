@@ -159,12 +159,11 @@ export class SupabaseRepo implements Repo {
     return (data ?? []) as Subscription[];
   }
 
-  async countLiveSubscriptions(plan: PaidPlanId) {
+  async countPlanSales(plan: PaidPlanId) {
     const { count, error } = await this.client
       .from('subscriptions')
       .select('id', { count: 'exact', head: true })
       .eq('plan', plan)
-      .in('status', LIVE)
       .neq('provider', 'admin');
     fail('places de l’offre', error);
     return count ?? 0;
@@ -430,6 +429,19 @@ export class SupabaseRepo implements Repo {
     const { data, error } = await this.client.from('channel_scans').select('*').eq('user_id', userId).gte('created_at', sinceIso);
     fail('analyses de chaînes', error);
     return (data ?? []) as ChannelScan[];
+  }
+
+  // Réglages -------------------------------------------------------------------------------------------------------
+
+  async getSetting(key: string) {
+    const { data, error } = await this.client.from('app_settings').select('value').eq('key', key).maybeSingle();
+    fail('réglage', error);
+    return (data as { value: unknown } | null)?.value ?? null;
+  }
+
+  async setSetting(key: string, value: unknown) {
+    const { error } = await this.client.from('app_settings').upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+    fail('réglage', error);
   }
 
   // Tâches planifiées ----------------------------------------------------------------------------------------------

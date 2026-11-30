@@ -11,7 +11,7 @@ export interface PlanInfo {
   /** Identifiant de l'offre chez Whop (champ `sku` de la variante), créée par `npm run whop:setup`. */
   sku: string;
   description: string;
-  /** Nombre de places (null : illimité). */
+  /** Nombre de ventes possibles (null : illimité). */
   seats: number | null;
 }
 
@@ -29,7 +29,7 @@ export const PLANS: Record<PaidPlanId, PlanInfo> = {
     name: 'Offre fondateur',
     priceCents: 1490,
     sku: 'fondateur_mensuel',
-    description: 'Le même accès, à ce prix pour toujours. Réservée aux 100 premiers abonnés.',
+    description: 'Le même accès, à ce prix tant que tu restes abonné. Limitée aux 100 premières ventes.',
     seats: 100,
   },
 };

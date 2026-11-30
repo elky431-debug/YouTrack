@@ -1,0 +1,71 @@
+import './load-env';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { APIFY_PRICE_PER_PRODUCT_USD, ApifyProvider, buildActorInput } from '@/lib/data/apify';
+import { getRepo } from '@/lib/db';
+import { env, isApifyConfigured, isSupabaseConfigured } from '@/lib/env';
+import { importApifyItems } from '@/lib/jobs/import';
+
+/**
+ * Relevé « découverte » par recherches YouTube : lance l'actor Apify sur les recherches de data/recherches-fr.txt
+ * (pays FR), attend la fin, garde l'export brut dans data/apify/, puis l'importe comme `npm run import:apify` :
+ * produits, vidéos, chaînes, et chaque chaîne qui tague au moins un produit rejoint la liste surveillée. Les produits
+ * Amazon sont ensuite enrichis par Nexscope si NEXSCOPE_API_KEY est là.
+ *
+ *   npm run releve:recherches [-- --plafond=5] [--fichier=data/recherches-fr.txt] [--sans-import]
+ *
+ * Le plafond (dollars) est passé à Apify (`maxTotalChargeUsd`) ET sert à limiter les produits par recherche :
+ * 0,004 $ par produit, donc 5 $ pour 12 recherches = 100 produits par recherche au plus.
+ */
+function arg(name: string): string | null {
+  const a = process.argv.find((x) => x.startsWith(`--${name}=`));
+  return a ? a.slice(name.length + 3) : null;
+}
+
+async function main() {
+  if (!isApifyConfigured()) throw new Error('APIFY_TOKEN manquant : ajoute-le dans .env.local (console Apify › Settings › API & Integrations).');
+  const file = arg('fichier') ?? 'data/recherches-fr.txt';
+  const queries = readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'));
+  if (!queries.length) throw new Error(`Aucune recherche dans ${file}.`);
+  const cap = Number(arg('plafond') ?? 5);
+  if (!Number.isFinite(cap) || cap <= 0) throw new Error('--plafond doit être un montant en dollars, par exemple --plafond=5');
+  const perQuery = Math.max(1, Math.min(1000, Math.floor((cap - 0.01) / APIFY_PRICE_PER_PRODUCT_USD / queries.length)));
+  const input = buildActorInput(queries, env.apifyMaxVideosPerChannel, '', env.apifyCountry, { maxProductsPerInput: perQuery });
+
+  console.log(`Actor ${env.apifyActorId} · pays ${env.apifyCountry} · ${queries.length} recherches · ${perQuery} produits max par recherche · plafond ${cap} $`);
+  const provider = new ApifyProvider();
+  const runId = await provider.startRun(input, { maxChargeUsd: cap, timeoutSecs: 3600 });
+  console.log(`Passage lancé : ${runId} (suivi aussi sur console.apify.com).`);
+
+  let info = await provider.runInfo(runId);
+  const started = Date.now();
+  while (info.status === 'READY' || info.status === 'RUNNING') {
+    await sleep(15_000);
+    info = await provider.runInfo(runId);
+    const min = Math.round((Date.now() - started) / 60_000);
+    process.stdout.write(`\r  ${info.status.toLowerCase()} · ${min} min · ${info.costUsd !== null ? `${info.costUsd.toFixed(2)} $` : 'coût en cours'}   `);
+  }
+  console.log('');
+  if (info.status !== 'SUCCEEDED') throw new Error(`Passage ${info.status.toLowerCase()}${info.message ? ` : ${info.message}` : ''}`);
+
+  const items = await provider.allItems(runId);
+  mkdirSync('data/apify', { recursive: true });
+  const out = `data/apify/${new Date().toISOString().slice(0, 10)}-recherches-${runId}.json`;
+  writeFileSync(out, JSON.stringify(items, null, 1));
+  console.log(`${items.length} lignes, coût ${info.costUsd !== null ? `${info.costUsd.toFixed(2)} $` : 'inconnu'} · export gardé dans ${out}`);
+
+  if (process.argv.includes('--sans-import')) return;
+  console.log(`Import dans la base ${isSupabaseConfigured() ? 'Supabase' : 'locale'}…`);
+  const r = await importApifyItems(getRepo(), items, { source: out });
+  console.log(`  ${r.products} produits, ${r.videos} vidéos, ${r.tags} tags, ${r.skipped} lignes sans vidéo ignorées`);
+  console.log(`  ${r.channels.total} chaînes (${r.channels.added} nouvelles), ${r.channels.watched} ajoutées à la liste surveillée`);
+  if (r.enrich) console.log(r.enrich.message && !r.enrich.checked ? `  ${r.enrich.message}` : `  Amazon (Nexscope) : ${r.enrich.enriched} enrichis, ${r.enrich.notFound} inconnus${r.enrich.message ? ` — ${r.enrich.message}` : ''}`);
+}
+
+main().catch((error) => {
+  console.error(`\n${error instanceof Error ? error.message : error}`);
+  process.exit(1);
+});

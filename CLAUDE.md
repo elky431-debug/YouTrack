@@ -32,6 +32,16 @@ des gains. Le nom vit dans **une seule constante** : `lib/brand.ts`.
   `VideoThumb` (toujours `i.ytimg.com/vi/<id>/hqdefault.jpg`), `ChannelAvatar` : jamais d'image cassée, repli sur l'initiale.
 - États vides : jamais « null », « undefined » ni « — » à l'écran. Valeur inconnue : champ caché (`Stat` à `null`,
   `Rating`, `FormatBadge`) ou `Missing` (« n.c. ») dans un tableau.
+- Relevé par recherches : `npm run releve:recherches` (`data/recherches-fr.txt`, plafond 5 $, export gardé dans
+  `data/apify/`). Entrée exacte de l'actor `s-r/youtube-shopping-scraper` dans `buildActorInput` (schéma public lu le
+  30/11/2026 : `queries`, `geo`, `max_products_per_input`… ; 0,004 $ par produit). Budget du relevé quotidien :
+  `APIFY_DAILY_BUDGET_USD`. Plafond Nexscope par jour : `lib/nexscope-budget.ts`, réglable dans `/admin` (table
+  `app_settings`) ; coût réel lu dans le journal d'usage de Nexscope (≈ 63 crédits par produit, facturé par ASIN).
+- Accès offert (formateurs) : `FREE_ACCESS_EMAILS`. Offre fondateur : 100 ventes au total (`countPlanSales`).
+- Pages légales : `/mentions-legales`, `/cgv`, `/confidentialite` (champs `<Todo>` à remplir). Mise en production :
+  `docs/mise-en-production.md`.
+- Dans le conteneur Claude Code, Node n'utilise le proxy réseau qu'avec `NODE_USE_ENV_PROXY=1` (scripts qui appellent
+  Apify ou Nexscope). Clés locales dans `.env.local`, jamais commité.
 - Import d'un export Apify : `npm run import:apify -- export.json` (`lib/jobs/import.ts`, retrait des exemples dans
   `lib/jobs/purge-sample.ts`). Format de l'actor `s-r/youtube-shopping-scraper` : `tests/fixtures/`.
 - Calculs purs et testés : `lib/gains.ts` (vues gagnées 7/30 j), `lib/ranking.ts` (classement, fiche, espion),

@@ -59,3 +59,19 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
     YouTube Data, rattrapée à chaque passage pour les vidéos qui n'en ont pas).
 21. **Jamais de champ vide** : carte de chiffre cachée si la valeur est inconnue, « n.c. » discret dans les tableaux,
     colonne Prix cachée si aucun produit affiché n'a de prix.
+22. **Entrée exacte de l'actor** `s-r/youtube-shopping-scraper` (schéma public de son build, lu le 30 novembre 2026) :
+    `queries` (chaînes, vidéos ou recherches), `geo` FR, `max_products_per_input`, `max_videos_per_channel`,
+    `max_videos_per_search`, sans la boutique de la chaîne ni les liens de description. Tarif publié : 0,004 $ par produit.
+23. **Budgets Apify** : relevé quotidien des chaînes surveillées limité par `APIFY_DAILY_BUDGET_USD` (10 $ par défaut),
+    qui fixe les produits lus par chaîne (5 à 100) et le plafond de chaque passage ; analyse de l'espion limitée à 60
+    produits (0,24 $) ; relevé par recherches : 5 $ par défaut, réparti entre les recherches.
+24. **Nexscope mesuré** (30 novembre 2026) : 63 crédits pour 1 ASIN, 125 pour 2 dans un même appel : facturation par
+    produit, ≈ 63 crédits chacun. Le champ `requestConsumed` de la réponse n'est pas le coût : le coût réel est lu dans le
+    journal d'usage du compte après chaque appel, et sert d'estimation pour le suivant. Plafond de crédits par jour
+    réglable dans l'admin (`app_settings`), 500 par défaut. Prix en euros (84,99 € pour les AirTags), note sur 5,
+    nombre d'avis, rang principal (`salesRank`) ; le rayon renvoyé peut surprendre (AirTags rangés en « Instruments de
+    musique et Sono ») : affiché tel quel. Une note sans aucun avis (5/5 pour 0 avis) n'est pas affichée.
+25. **Tri par classement des ventes Amazon** : n° 1 d'abord, produits sans classement à la fin ; colonne « Classement
+    Amazon » affichée seulement si un produit en a un. Les rangs de rayons différents ne se comparent qu'à titre indicatif.
+26. **Offre fondateur = 100 ventes** au total (abonnements résiliés compris), et non 100 abonnements en cours.
+27. **Accès offert** par liste d'e-mails (`FREE_ACCESS_EMAILS`) : sûr, la connexion se faisant par lien envoyé à l'adresse.

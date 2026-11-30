@@ -50,6 +50,15 @@ export interface ScanState {
   message?: string;
 }
 
+export interface ScanOptions {
+  /** Vidéos récentes lues par chaîne. */
+  maxVideosPerChannel?: number;
+  /** Produits lus au plus par chaîne (le coût Apify est par produit). */
+  maxProductsPerInput?: number;
+  /** Plafond de dépense du passage, en dollars. */
+  maxChargeUsd?: number;
+}
+
 /**
  * Fournisseur des produits tagués. Un passage est asynchrone : on le lance, puis on lit son état jusqu'à la fin
  * (un passage Apify sur des centaines de chaînes dure plusieurs minutes).
@@ -57,6 +66,6 @@ export interface ScanState {
 export interface ShoppingDataProvider {
   readonly name: 'apify' | 'exemple';
   /** Lance la lecture des produits tagués sur ces chaînes ; renvoie l'identifiant du passage. */
-  startScan(channelUrls: string[], options?: { maxVideosPerChannel?: number }): Promise<string>;
+  startScan(channelUrls: string[], options?: ScanOptions): Promise<string>;
   getScan(runId: string): Promise<ScanState>;
 }

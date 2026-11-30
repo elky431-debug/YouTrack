@@ -3,7 +3,7 @@ import type { Catalog, Channel, DailyView, Product, Video } from '@/lib/db/types
 import type { Period } from '@/lib/gains';
 
 export type FormatFilter = 'tous' | 'short' | 'long';
-export type SortKey = 'vues' | 'videos' | 'recent';
+export type SortKey = 'vues' | 'videos' | 'recent' | 'classement';
 
 export interface RankingFilters {
   period: Period;
@@ -101,6 +101,8 @@ export function rankProducts(catalog: Catalog, filters: RankingFilters, today: s
   out.sort((a, b) => {
     if (sort === 'videos') return b.videoCount - a.videoCount || b.periodViews - a.periodViews;
     if (sort === 'recent') return (b.lastPublishedAt ?? '').localeCompare(a.lastPublishedAt ?? '') || b.periodViews - a.periodViews;
+    // Classement des ventes Amazon (Best Sellers Rank) : n° 1 d'abord, produits sans classement à la fin.
+    if (sort === 'classement') return (a.product.sales_rank ?? Infinity) - (b.product.sales_rank ?? Infinity) || b.periodViews - a.periodViews;
     return b.periodViews - a.periodViews || b.videoCount - a.videoCount;
   });
   return out;

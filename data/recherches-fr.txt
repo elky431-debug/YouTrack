@@ -1,0 +1,14 @@
+# Recherches YouTube du relevé « découverte » (une par ligne ; les lignes qui commencent par # sont ignorées).
+# Lancées par : npm run releve:recherches (plafond 5 $ par défaut).
+test produit amazon
+haul amazon
+pépites amazon
+bons plans amazon
+produits amazon utiles
+test cdiscount
+leroy merlin bricolage test
+meilleur air fryer
+gadgets maison amazon
+meilleur aspirateur robot
+test casque bluetooth
+idée cadeau noël

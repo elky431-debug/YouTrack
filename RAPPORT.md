@@ -25,17 +25,25 @@ Actor `s-r/youtube-shopping-scraper`, pays FR, recherche « test produit amazon 
   compte les vues gagnées depuis le début du suivi, il apparaîtra au prochain relevé si la vidéo continue de monter.
   Il reste visible dans l'espion et sur sa fiche.
 
-## Enrichissement Amazon (Nexscope)
+## Enrichissement Amazon (Nexscope) — testé en vrai le 30 novembre 2026
 
-Codé d'après la documentation officielle de Nexscope, **sans appel réel** : la clé n'est pas disponible dans
-l'environnement de développement. À faire :
+Clé validée : 6 des 9 produits Amazon de la base locale enrichis (prix, note, avis, classement des ventes, rayon,
+photo). Coût réel : **≈ 63 crédits par produit** (125 pour 2), lu dans le journal d'usage de Nexscope. Solde au moment
+du test : 12 456 crédits. Plafond par jour : 500 par défaut, réglable dans `/admin` ; les 3 produits restants passent le
+lendemain (ou tout de suite en relevant le plafond).
 
-1. mettre `NEXSCOPE_API_KEY` dans les variables Netlify (et dans `.env.local` pour les scripts) ;
-2. appliquer `supabase/migrations/0002_amazon_enrichment.sql` ;
-3. lancer `npm run enrich:amazon` une première fois et vérifier une fiche (prix en euros, note, rayon en français).
-   Si un champ ne remonte pas comme prévu, le format réel de la réponse est à confronter à `lib/data/nexscope.ts`.
+Attention à l'échelle : la mise à jour hebdomadaire coûte 63 crédits par produit et par semaine. 500 produits Amazon =
+≈ 31 500 crédits par semaine, bien au-delà du solde actuel. Voir les questions ci-dessous.
 
-Coût : non publié par Nexscope pour cette route ; le champ `costToken` de la réponse le donne à chaque appel.
+## Questions business ouvertes
+
+1. **Droit de rétractation** (CGV, article 5) : garder le remboursement sur demande pendant 14 jours, ou demander une
+   renonciation cochée avant le paiement (accès immédiat) ?
+2. **Plafond Nexscope** : 500 crédits par jour (≈ 8 produits) suffisent-ils ? Faut-il un forfait Nexscope plus gros, ou
+   ne mettre à jour chaque semaine que les produits encore classés dans les produits gagnants ?
+3. **Budget Apify du relevé quotidien** : 10 $ par jour (≈ 300 $ par mois) par défaut (`APIFY_DAILY_BUDGET_USD`).
+4. **Espion** : 10 analyses par abonné et par jour, 0,24 $ au plus chacune (≈ 72 $ par mois pour un abonné qui les
+   utiliserait toutes, pour un abonnement à 24,90 €).
 
 ## À faire avant le lancement (dans l'ordre du plan)
 
@@ -44,7 +52,7 @@ Coût : non publié par Nexscope pour cette route ; le champ `costToken` de la r
 2. Choisir le nom et vérifier le domaine, puis renseigner `NEXT_PUBLIC_SITE_URL`.
 3. Créer Supabase, Whop (`npm run whop:setup`), Netlify ; régler le programme d'affiliation à 30 % dans Whop.
 4. Lister les 200 premières chaînes et les ajouter dans `/admin`.
-5. Pages légales (mentions légales, CGV, confidentialité) : pas encore faites.
+5. Pages légales : rédigées (`/mentions-legales`, `/cgv`, `/confidentialite`), champs `[À COMPLÉTER]` à remplir.
 6. Logo définitif (le logo actuel est provisoire).
 
 ## Choix business supposés (à confirmer)
@@ -52,7 +60,7 @@ Coût : non publié par Nexscope pour cette route ; le champ `costToken` de la r
 | Sujet | Ce que fait le code | Où le changer |
 | --- | --- | --- |
 | Prix | Tagtout 24,90 €/mois, fondateur 14,90 €/mois à vie, TTC, sans essai gratuit ni plan gratuit (comme Tracktout). | `lib/plans.ts` |
-| Places fondateur | 100 abonnements fondateur **en cours** : une résiliation libère une place. L'autre lecture (100 ventes au total) se règle en comptant tous les abonnements. | `remainingSeats` dans `lib/billing/index.ts` |
+| Places fondateur | **100 ventes** au total (confirmé le 30 novembre) : une résiliation ne libère pas de place. | `remainingSeats` dans `lib/billing/index.ts` |
 | Espion | 10 nouvelles analyses par abonné et par 24 h ; une chaîne analysée il y a moins de 24 h est servie sans nouvelle analyse (et ne compte pas). 50 dernières vidéos lues. | `lib/jobs/spy.ts` |
 | Chaînes espionnées | Elles ne comptent pas dans les produits gagnants tant que l'admin ne les surveille pas (pour garder un classement 100 % « créateurs français »). | `/admin` |
 | Classement | Par vues gagnées sur la période (pas par vues totales) : met en avant ce qui monte maintenant. | `lib/ranking.ts` |

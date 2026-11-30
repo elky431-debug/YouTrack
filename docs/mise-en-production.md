@@ -1,0 +1,181 @@
+# Mettre Tagtout en production
+
+Guide pas à pas, dans l'ordre. Compte une demi-journée. Les intitulés des écrans de Supabase, Whop et Netlify peuvent
+changer légèrement d'une version à l'autre : l'emplacement indiqué reste le bon point de départ.
+
+Ce qu'il te faut avant de commencer : un compte GitHub (dépôt `elky431-debug/YouTrack`), Supabase, Whop, Netlify,
+Apify, Nexscope, Google Cloud (clé YouTube Data déjà créée), un fournisseur d'e-mails (Resend conseillé) et ton nom de
+domaine.
+
+---
+
+## 0. Le code à déployer
+
+Tout est sur la branche `claude/tagtout-youtube-shopping-1yc0bc`. Deux possibilités :
+
+- **conseillé** : sur GitHub, ouvre une pull request de cette branche vers `main` et fusionne-la ; Netlify déploiera `main` ;
+- ou bien : dans Netlify (étape 3), choisis cette branche comme branche de production.
+
+---
+
+## 1. Supabase (base de données et connexion)
+
+1. **Créer le projet** : supabase.com › New project. Région : **Europe**, de préférence Paris (`eu-west-3`) ou
+   Francfort. Note le mot de passe de la base dans ton gestionnaire de mots de passe.
+2. **Créer les tables** : SQL Editor › New query, colle puis exécute, **dans cet ordre** :
+   1. `supabase/migrations/0001_init.sql`
+   2. `supabase/migrations/0002_amazon_enrichment.sql`
+   3. `supabase/migrations/0003_app_settings.sql`
+
+   Chaque fichier peut être relancé sans risque (il ne recrée pas ce qui existe).
+3. **Connexion par lien e-mail** : Authentication › Sign In / Providers › Email : activé. Laisse les inscriptions
+   ouvertes (le compte est créé au premier lien).
+4. **Adresses de retour** : Authentication › URL Configuration
+   - Site URL : `https://ton-domaine.fr`
+   - Redirect URLs : `https://ton-domaine.fr/auth/callback`, `https://<ton-site>.netlify.app/auth/callback` et
+     `http://localhost:3000/auth/callback`
+5. **Envoi des e-mails (indispensable)** : l'envoi intégré de Supabase est limité à quelques e-mails par heure, inutilisable
+   pour un lancement. Project Settings › Authentication › SMTP Settings › Enable custom SMTP. Avec Resend :
+   hôte `smtp.resend.com`, port `465`, utilisateur `resend`, mot de passe = une clé API Resend, expéditeur
+   `connexion@ton-domaine.fr` (le domaine doit être vérifié chez Resend, étape 4).
+6. **Modèle de l'e-mail** : Authentication › Emails › Magic Link. Exemple en français :
+   - Objet : `Ton lien de connexion à Tagtout`
+   - Corps : `Clique pour te connecter : <a href="{{ .ConfirmationURL }}">me connecter à Tagtout</a>. Le lien expire dans une heure.`
+7. **Clés** : Project Settings › API (ou API Keys). Recopie :
+   - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
+   - clé `anon` / publishable → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - clé `service_role` / secret → `SUPABASE_SERVICE_ROLE_KEY` (secrète : jamais dans le navigateur ni dans GitHub)
+8. **Ton compte admin** (après ta première connexion sur le site, étape 3) : SQL Editor, remplace l'adresse puis exécute :
+
+   ```sql
+   update auth.users
+   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role": "admin"}'
+   where email = 'ton-adresse@exemple.fr';
+   ```
+
+   Puis déconnecte-toi et reconnecte-toi. Ton adresse doit aussi être dans `ADMIN_EMAILS`.
+
+---
+
+## 2. Whop (paiement, offres, affiliation)
+
+1. **Compte vendeur** : whop.com › crée ton entreprise (« Tagtout »), renseigne tes informations de micro-entrepreneur et
+   ton compte bancaire pour les virements (Whop › Settings › Payouts).
+2. **Clé API** : Developer › API keys › crée une clé d'entreprise avec les droits sur les produits, les offres (plans /
+   variants), les paiements (checkout configurations), les abonnements (memberships) et les webhooks. Elle va dans
+   `WHOP_API_KEY`.
+3. **Créer le produit, les deux offres et le webhook** (depuis ton ordinateur, dans le dossier du projet, avec
+   `WHOP_API_KEY` dans `.env.local`) :
+
+   ```bash
+   npm run whop:setup -- --webhook=https://ton-domaine.fr
+   ```
+
+   Il crée, sans doublon :
+   - le produit « Tagtout » ;
+   - l'offre `tagtout_mensuel` : 24,90 €/mois ;
+   - l'offre `fondateur_mensuel` : 14,90 €/mois ;
+   - le webhook `https://ton-domaine.fr/api/whop/webhook` (événements d'abonnement).
+
+   Recopie le secret du webhook (Developer › Webhooks › le webhook › secret `ws_…`) dans `WHOP_WEBHOOK_SECRET`.
+   Tant que le domaine n'est pas branché, tu peux mettre l'adresse `https://<ton-site>.netlify.app`, puis relancer la
+   commande avec le domaine à l'étape 4.
+4. **Limiter l'offre fondateur à 100 ventes** : dans Whop, ouvre l'offre « Offre fondateur » et règle sa limite de
+   quantité / stock à **100**. Tagtout vérifie aussi de son côté : au-delà de 100 ventes (abonnements résiliés compris),
+   le bouton affiche « Complet » et le paiement est refusé.
+5. **Affiliation 30 % récurrente** : Whop › Affiliates (programme d'affiliation) › active-le pour le produit Tagtout, avec
+   une commission de **30 %** appliquée **à chaque paiement récurrent** (et pas seulement au premier), sur les deux offres.
+   Invite ensuite Freudix, Ophely Lacla et Rom comme affiliés : chacun reçoit son lien.
+6. **Accès gratuit des formateurs** : mets leurs adresses e-mail dans `FREE_ACCESS_EMAILS` (séparées par des virgules).
+   Ils se connectent avec ces adresses et ont tout l'accès, sans payer.
+7. **Test avant l'ouverture** : crée dans Whop un code promo à 100 % (usage unique), abonne-toi avec, et vérifie que tu
+   arrives sur les produits gagnants. Puis résilie et supprime le code.
+
+---
+
+## 3. Netlify (hébergement)
+
+1. **Créer le site** : app.netlify.com › Add new site › Import an existing project › GitHub › `YouTrack`.
+   Branche : `main` (ou la branche Claude, voir l'étape 0). Le reste est lu dans `netlify.toml` : commande
+   `npm run build`, dossier `.next`, Node 22.
+2. **Variables d'environnement** : Site configuration › Environment variables › Add a variable. Coche « Contains secret
+   values » pour les clés. À remplir :
+
+   | Variable | Valeur |
+   | --- | --- |
+   | `NEXT_PUBLIC_SITE_URL` | `https://ton-domaine.fr` (le `.netlify.app` en attendant le domaine) |
+   | `NEXT_PUBLIC_SUPABASE_URL` | étape 1.7 |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | étape 1.7 |
+   | `SUPABASE_SERVICE_ROLE_KEY` | étape 1.7 (secret) |
+   | `ADMIN_EMAILS` | ton adresse e-mail |
+   | `FREE_ACCESS_EMAILS` | adresses des formateurs |
+   | `CRON_SECRET` | une longue chaîne au hasard : `openssl rand -hex 32` (secret) |
+   | `APIFY_TOKEN` | console Apify › Settings › API & Integrations (secret) |
+   | `APIFY_DAILY_BUDGET_USD` | `10` (budget du relevé quotidien, à ajuster) |
+   | `YOUTUBE_API_KEY` | ta clé YouTube Data (secret) |
+   | `NEXSCOPE_API_KEY` | ta clé Nexscope (secret) |
+   | `NEXSCOPE_DAILY_CREDITS` | `500` (modifiable ensuite dans l'admin) |
+   | `WHOP_API_KEY` | étape 2.2 (secret) |
+   | `WHOP_WEBHOOK_SECRET` | étape 2.3 (secret) |
+
+   Les variables `NEXT_PUBLIC_…` sont lues au moment du build : après les avoir changées, relance un déploiement
+   (Deploys › Trigger deploy).
+3. **Déployer** : Deploys › Trigger deploy. Ouvre l'adresse `.netlify.app`, connecte-toi, puis fais l'étape 1.8 (admin).
+4. **Vérifier la tâche planifiée** : Logs › Functions : `refresh-tick` doit apparaître toutes les 15 minutes. Elle lance
+   le relevé du jour à 5 h (Paris), suit les analyses de l'espion et enrichit les produits Amazon.
+
+---
+
+## 4. Le domaine
+
+1. Netlify › Domain management › Add a domain › `ton-domaine.fr` (ajoute aussi `www.ton-domaine.fr`).
+2. Chez ton registraire (OVH, Gandi, Ionos…), au choix :
+   - **le plus simple** : remplace les serveurs DNS par ceux que Netlify affiche (Netlify DNS) ;
+   - **ou** garde tes DNS et ajoute : un enregistrement `A` pour `ton-domaine.fr` vers `75.2.60.5`, et un `CNAME`
+     pour `www` vers `<ton-site>.netlify.app`.
+3. Attends la propagation (quelques minutes à quelques heures). Netlify crée le certificat HTTPS tout seul (Domain
+   management › HTTPS).
+4. **E-mails** : chez Resend, ajoute ton domaine et crée les enregistrements DNS qu'il demande (SPF, DKIM) ; sans ça,
+   les liens de connexion arrivent dans les indésirables.
+5. **Remettre partout la bonne adresse** :
+   - Netlify : `NEXT_PUBLIC_SITE_URL=https://ton-domaine.fr`, puis redéploie ;
+   - Supabase : Site URL et Redirect URLs (étape 1.4) ;
+   - Whop : relance `npm run whop:setup -- --webhook=https://ton-domaine.fr` et recopie le nouveau secret si un
+     nouveau webhook a été créé (supprime l'ancien dans Whop).
+
+---
+
+## 5. Les données
+
+Depuis ton ordinateur, dans le dossier du projet, avec dans `.env.local` les clés **de production** (Supabase,
+`APIFY_TOKEN`, `NEXSCOPE_API_KEY`, `YOUTUBE_API_KEY`) : les commandes écrivent alors dans la base Supabase.
+
+1. **Premier export** (celui du 29 novembre) :
+
+   ```bash
+   npm run import:apify -- chemin/vers/dataset_youtube-shopping-scraper_2026-11-29.json
+   ```
+
+2. **Relevé « découverte »** des 12 recherches (`data/recherches-fr.txt`, plafond 5 $) : lance, attend, garde l'export
+   dans `data/apify/`, importe, ajoute chaque chaîne qui tague un produit aux chaînes surveillées, enrichit les produits
+   Amazon :
+
+   ```bash
+   npm run releve:recherches
+   ```
+
+3. **Chaînes** : complète la liste dans `/admin` (« Ajouter des chaînes à surveiller ») jusqu'aux 200 premières.
+4. **Nexscope** : règle le plafond de crédits par jour dans `/admin` (≈ 63 crédits par produit, une fois par produit
+   puis chaque semaine).
+
+---
+
+## 6. Avant d'ouvrir les ventes
+
+- [ ] Remplir tous les champs `[À COMPLÉTER]` de `/mentions-legales`, `/cgv` et `/confidentialite` (fichiers
+      `app/mentions-legales/page.tsx`, `app/cgv/page.tsx`, `app/confidentialite/page.tsx`)
+- [ ] Adhérer à un médiateur de la consommation (obligatoire pour vendre à des particuliers)
+- [ ] Faire relire les CGV
+- [ ] Tester un abonnement de bout en bout (étape 2.7)
+- [ ] Vérifier la réception du lien de connexion sur Gmail et Outlook
+- [ ] Vérifier `/admin` : chaînes surveillées, dernier relevé, Nexscope

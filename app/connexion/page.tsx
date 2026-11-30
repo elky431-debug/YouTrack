@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Logo } from '@/components/brand/logo';
 import { Notice } from '@/components/ui/notice';
@@ -35,6 +36,19 @@ export default async function LoginPage({ searchParams }: { searchParams: { suit
           )}
           <LoginForm suite={suite} />
         </div>
+        <p className="mt-4 text-center text-xs text-muted">
+          <Link href="/mentions-legales" className="hover:underline">
+            Mentions légales
+          </Link>
+          {' · '}
+          <Link href="/cgv" className="hover:underline">
+            CGV
+          </Link>
+          {' · '}
+          <Link href="/confidentialite" className="hover:underline">
+            Confidentialité
+          </Link>
+        </p>
       </div>
     </main>
   );

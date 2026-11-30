@@ -5,7 +5,9 @@ import { requireAdmin } from '@/lib/auth/session';
 import { clearCatalogCache } from '@/lib/catalog';
 import { addWatchedChannels } from '@/lib/channels';
 import { getRepo } from '@/lib/db';
+import { enrichAmazonProducts } from '@/lib/jobs/enrich-amazon';
 import { tick } from '@/lib/jobs/refresh';
+import { setDailyCap } from '@/lib/nexscope-budget';
 
 export interface AdminState {
   status: 'idle' | 'ok' | 'error';
@@ -47,6 +49,20 @@ export async function runRefresh(): Promise<void> {
 export async function pollRefresh(): Promise<void> {
   await requireAdmin();
   await tick();
+  clearCatalogCache();
+  revalidatePath('/admin');
+}
+
+export async function saveNexscopeCap(formData: FormData) {
+  await requireAdmin();
+  const value = Number(String(formData.get('cap') ?? '').replace(/\s/g, ''));
+  if (Number.isFinite(value) && value >= 0) await setDailyCap(getRepo(), value);
+  revalidatePath('/admin');
+}
+
+export async function runEnrichment() {
+  await requireAdmin();
+  await enrichAmazonProducts(getRepo());
   clearCatalogCache();
   revalidatePath('/admin');
 }

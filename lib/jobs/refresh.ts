@@ -4,7 +4,9 @@ import { getRepo, type Repo } from '@/lib/db';
 import type { CronRun } from '@/lib/db/types';
 import { getProvider } from '@/lib/data/provider';
 import { SAMPLE_CHANNELS, sampleChannelId } from '@/lib/data/sample';
+import { APIFY_PRICE_PER_PRODUCT_USD } from '@/lib/data/apify';
 import { fetchVideos, isYoutubeConfigured } from '@/lib/data/youtube';
+import { env } from '@/lib/env';
 import { computeGains } from '@/lib/gains';
 import { enrichAmazonProducts, type EnrichResult } from './enrich-amazon';
 import { ingestTags, type IngestStats } from './ingest';
@@ -37,6 +39,15 @@ export interface DailyDetails {
   message?: string;
 }
 
+/**
+ * Répartit le budget quotidien : produits lus au plus par chaîne (5 au moins, 100 au plus) et plafond d'un passage de
+ * `n` chaînes. Pur : testé.
+ */
+export function dailyBudgetSplit(channelCount: number, budgetUsd: number): { perChannel: number; perBatchUsd: (n: number) => number } {
+  const perChannel = channelCount ? Math.max(5, Math.min(100, Math.floor(budgetUsd / APIFY_PRICE_PER_PRODUCT_USD / channelCount))) : 0;
+  return { perChannel, perBatchUsd: (n) => (channelCount ? (budgetUsd * n) / channelCount : 0) };
+}
+
 function parisHour(now: Date): number {
   return Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(now));
 }
@@ -58,10 +69,16 @@ async function startDaily(repo: Repo, today: string): Promise<CronRun> {
     await repo.finishCronRun(run.id, 'ok', details as unknown as Record<string, unknown>);
     return { ...run, status: 'ok', details: details as unknown as Record<string, unknown> };
   }
+  // Budget du jour réparti entre les chaînes : produits lus par chaîne et plafond de chaque passage (0,004 $ par produit).
+  const { perChannel, perBatchUsd } = dailyBudgetSplit(channels.length, env.apifyDailyBudgetUsd);
+  details.message ??= `Budget ${env.apifyDailyBudgetUsd} $ : ${perChannel} produits au plus par chaîne.`;
   for (let i = 0; i < channels.length; i += CHANNELS_PER_RUN) {
     const batch = channels.slice(i, i + CHANNELS_PER_RUN);
     try {
-      const id = await provider.startScan(batch.map((c) => c.url));
+      const id = await provider.startScan(
+        batch.map((c) => c.url),
+        { maxProductsPerInput: perChannel, maxChargeUsd: Math.max(0.05, Math.round(perBatchUsd(batch.length) * 100) / 100) },
+      );
       details.runs.push({ id, channelIds: batch.map((c) => c.id), status: 'en_cours' });
     } catch (error) {
       details.runs.push({ id: '', channelIds: batch.map((c) => c.id), status: 'echec', message: error instanceof Error ? error.message : String(error) });

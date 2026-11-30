@@ -62,7 +62,9 @@ export default async function AccountPage({ searchParams }: { searchParams: { ge
               )}
             </dl>
           ) : (
-            <p className="mt-2 text-sm text-muted">{viewer.isAdmin ? 'Compte admin : accès complet sans abonnement.' : 'Aucun abonnement.'}</p>
+            <p className="mt-2 text-sm text-muted">
+              {viewer.isAdmin ? 'Compte admin : accès complet sans abonnement.' : viewer.freeAccess ? 'Accès offert : toutes les fonctionnalités, sans abonnement.' : 'Aucun abonnement.'}
+            </p>
           )}
           <div className="mt-5 flex flex-wrap gap-2">
             {current?.provider === 'whop' && (

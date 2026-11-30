@@ -72,6 +72,9 @@ Format reconnu : celui de l'actor `s-r/youtube-shopping-scraper` (testé le 29 n
 
 ## Mettre en production
 
+Guide complet, étape par étape (Supabase, Whop, Netlify, domaine, données) : **`docs/mise-en-production.md`**.
+Résumé :
+
 1. **Apify d'abord** (le cahier des charges le demande avant tout) : mets `APIFY_TOKEN` dans `.env.local`, puis
    lance le test sur une dizaine de chaînes françaises qui taguent déjà des produits :
 
@@ -110,6 +113,7 @@ npm test               # tests unitaires (Vitest)
 npm run refresh        # un passage de la tâche planifiée (-- --force pour relancer le relevé du jour)
 npm run apify:test     # test de l'actor Apify sur quelques chaînes
 npm run import:apify -- export.json     # importe un export Apify et surveille ses chaînes
+npm run releve:recherches               # relevé « découverte » par recherches YouTube (plafond 5 $), import compris
 npm run enrich:amazon  # enrichit les produits Amazon par Nexscope (-- --tout pour tout refaire)
 npm run channels:import -- chaines.txt  # ajoute des chaînes à surveiller
 npm run whop:setup     # produit, offres et webhook Whop

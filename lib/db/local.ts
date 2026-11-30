@@ -55,6 +55,7 @@ export interface LocalData {
   user_earnings: Earning[];
   channel_scans: ChannelScan[];
   cron_runs: CronRun[];
+  settings: Record<string, unknown>;
 }
 
 export function emptyLocalData(): LocalData {
@@ -74,6 +75,7 @@ export function emptyLocalData(): LocalData {
     user_earnings: [],
     channel_scans: [],
     cron_runs: [],
+    settings: {},
   };
 }
 
@@ -221,8 +223,8 @@ export class LocalRepo implements Repo {
     return this.read((d) => d.subscriptions.filter((s) => s.user_id === userId));
   }
 
-  async countLiveSubscriptions(plan: PaidPlanId) {
-    return this.read((d) => d.subscriptions.filter((s) => s.plan === plan && LIVE.includes(s.status) && s.provider !== 'admin').length);
+  async countPlanSales(plan: PaidPlanId) {
+    return this.read((d) => d.subscriptions.filter((s) => s.plan === plan && s.provider !== 'admin').length);
   }
 
   async recordBillingEvent(id: string, type: string) {
@@ -514,6 +516,20 @@ export class LocalRepo implements Repo {
 
   async listChannelScans(userId: string, sinceIso: string) {
     return this.read((d) => d.channel_scans.filter((s) => s.user_id === userId && s.created_at >= sinceIso));
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Réglages
+  // ---------------------------------------------------------------------------------------------------------------
+
+  async getSetting(key: string) {
+    return this.read((d) => (key in d.settings ? d.settings[key] : null));
+  }
+
+  async setSetting(key: string, value: unknown) {
+    this.write((d) => {
+      d.settings[key] = value;
+    });
   }
 
   // ---------------------------------------------------------------------------------------------------------------

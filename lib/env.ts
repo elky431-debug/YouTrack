@@ -47,7 +47,15 @@ export const env = {
   },
   /** Vidéos lues par chaîne à chaque passage (les plus récentes). */
   get apifyMaxVideosPerChannel() {
-    return positiveInt(read('APIFY_MAX_VIDEOS_PER_CHANNEL'), 30);
+    return positiveInt(read('APIFY_MAX_VIDEOS_PER_CHANNEL'), 10);
+  },
+  /**
+   * Budget du relevé quotidien des chaînes surveillées, en dollars (0,004 $ par produit chez s-r/youtube-shopping-scraper) :
+   * il fixe le nombre de produits lus par chaîne et le plafond de chaque passage.
+   */
+  get apifyDailyBudgetUsd() {
+    const n = Number(read('APIFY_DAILY_BUDGET_USD'));
+    return Number.isFinite(n) && n > 0 ? n : 10;
   },
   /** Plafond de dépense d'un passage Apify, en dollars (paramètre officiel `maxTotalChargeUsd` des actors payants). */
   get apifyMaxChargeUsd() {
@@ -60,6 +68,10 @@ export const env = {
   /** Clé Nexscope (enrichissement des produits Amazon : prix, note, avis, catégorie). Absente : pas d'enrichissement. */
   get nexscopeApiKey() {
     return read('NEXSCOPE_API_KEY');
+  },
+  /** Plafond de crédits Nexscope par jour par défaut (modifiable ensuite dans l'admin). */
+  get nexscopeDailyCredits() {
+    return positiveInt(read('NEXSCOPE_DAILY_CREDITS'), 500);
   },
   /** Produits Amazon enrichis au plus par passage de la tâche planifiée (10 par appel Nexscope). */
   get nexscopeMaxProductsPerRun() {
@@ -128,6 +140,19 @@ export function isApifyConfigured(): boolean {
 
 /** Adresse admin par défaut en mode local, pour que tout le parcours soit testable sans clé. */
 export const LOCAL_ADMIN_EMAIL = 'admin@tagtout.local';
+
+/**
+ * Accès offert sans abonnement (formateurs partenaires, testeurs) : adresses e-mail séparées par des virgules dans
+ * FREE_ACCESS_EMAILS. La connexion se fait par lien envoyé à l'adresse : seul son propriétaire peut l'utiliser.
+ */
+export function hasFreeAccess(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const list = (process.env.FREE_ACCESS_EMAILS ?? '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return list.includes(email.trim().toLowerCase());
+}
 
 export function isAdminEmail(email: string | null | undefined): boolean {
   if (!email) return false;

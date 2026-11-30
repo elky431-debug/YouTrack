@@ -32,6 +32,7 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
   const periodLabel = `${filters.period} j`;
   // Colonne Prix seulement si au moins un produit affiché a un prix ; sinon elle ne serait que des cases vides.
   const showPrice = shown.some((r) => r.product.price !== null);
+  const showRank = shown.some((r) => r.product.sales_rank !== null);
 
   return (
     <>
@@ -80,6 +81,11 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
                   <th className="table-head w-12">#</th>
                   <th className="table-head">Produit</th>
                   {showPrice && <th className="table-head text-right">Prix</th>}
+                  {showRank && (
+                    <th className="table-head text-right" title="Best Sellers Rank : rang des ventes Amazon dans la catégorie principale">
+                      Classement Amazon
+                    </th>
+                  )}
                   <th className="table-head text-right">Vues {periodLabel}</th>
                   <th className="table-head text-right">Vidéos</th>
                   <th className="table-head text-right">Chaînes</th>
@@ -106,6 +112,11 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
                       </Link>
                     </td>
                     {showPrice && <td className="table-cell text-right">{r.product.price !== null ? formatPrice(r.product.price, r.product.currency) : <Missing label="Prix non communiqué" />}</td>}
+                    {showRank && (
+                      <td className="table-cell text-right" title={r.product.marketplace_category ? `en ${r.product.marketplace_category}` : undefined}>
+                        {r.product.sales_rank !== null ? `n° ${formatNumber(r.product.sales_rank)}` : <Missing label={r.product.merchant === 'Amazon' ? 'Classement pas encore relevé' : 'Pas de classement hors Amazon'} />}
+                      </td>
+                    )}
                     <td className="table-cell text-right font-semibold">
                       <span className="inline-flex items-center gap-1">
                         {i < 3 && r.periodViews > 0 && <Flame className="h-3.5 w-3.5 text-accent" aria-label="Dans le top 3" />}
@@ -138,7 +149,14 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
                       {r.product.title}
                     </Link>
                     <p className="mt-0.5 text-xs text-muted">
-                      {[r.product.merchant, r.product.marketplace_category ?? r.product.category, priceOrNull(r.product.price, r.product.currency)].filter(Boolean).join(' · ')}
+                      {[
+                        r.product.merchant,
+                        r.product.marketplace_category ?? r.product.category,
+                        priceOrNull(r.product.price, r.product.currency),
+                        r.product.sales_rank !== null ? `n° ${formatNumber(r.product.sales_rank)} des ventes` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                     <Rating value={r.product.rating} count={r.product.reviews_count} />
                   </div>

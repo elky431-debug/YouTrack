@@ -4,6 +4,7 @@ import { categoryFromMarketplace } from '@/lib/categories';
 import { categoryName, fetchAmazonDetails, parseAmazonDetail, setNexscopeFetchForTests } from '@/lib/data/nexscope';
 import { LocalRepo } from '@/lib/db/local';
 import { asinOf, enrichAmazonProducts } from '@/lib/jobs/enrich-amazon';
+import { affordableProducts, getCreditsPerProduct, getSpentToday, setDailyCap } from '@/lib/nexscope-budget';
 import { productViewsPerDay, viewsPerDay } from '@/lib/ranking';
 
 /** Fiche au format de la réponse documentée (schemas/amazon-market-product-detail.response.json). */
@@ -39,6 +40,7 @@ describe('lecture de la réponse Nexscope', () => {
   });
 
   it('valeurs absentes ou incohérentes = null, jamais inventées', () => {
+    expect(parseAmazonDetail(fiche('B0GJTMMWRS', { rating: 5, ratings: 0 }))).toMatchObject({ rating: null, reviews: null });
     const d = parseAmazonDetail(fiche('B0GJTMMWRS', { price: -1, rating: 0, ratings: 0, category: [], salesRank: 0, imageUrl: 'http://x' }))!;
     expect([d.price, d.rating, d.reviews, d.category, d.salesRank, d.imageUrl]).toEqual([null, null, null, null, null, null]);
     expect(parseAmazonDetail({ asin: 'pas-un-asin' })).toBeNull();
@@ -58,7 +60,12 @@ describe('appels Nexscope', () => {
   const bodies: Array<Record<string, unknown>> = [];
   beforeEach(() => {
     bodies.length = 0;
-    setNexscopeFetchForTests(async (_url, init) => {
+    setNexscopeFetchForTests(async (url, init) => {
+      if (url.includes('/account/usage')) {
+        const asins = bodies.at(-1)?.asin as string | undefined;
+        const n = asins ? asins.split(',').length : 0;
+        return Response.json({ code: 0, data: { calls: { records: [{ path: '/api/skill-api/v1/skills/amazon-market-product-detail/run', chargeStatus: 'CHARGED', chargedCredit: String(63 * n) }] } } });
+      }
       const body = JSON.parse(String(init?.body)) as { asin: string };
       bodies.push(body);
       const products = body.asin.split(',').filter((a) => a !== 'B000INCONN').map((a) => fiche(a));
@@ -91,7 +98,9 @@ describe('appels Nexscope', () => {
       ],
       now.toISOString(),
     );
-    expect(await enrichAmazonProducts(repo, { now })).toEqual({ checked: 2, enriched: 1, notFound: 1 });
+    expect(await enrichAmazonProducts(repo, { now })).toEqual({ checked: 2, enriched: 1, notFound: 1, credits: 126 });
+    expect(await getSpentToday(repo, now)).toBe(126);
+    expect(await getCreditsPerProduct(repo)).toBe(63);
     const airtags = await repo.getProduct(ids.get('amazon:b0gjtmmwrs')!);
     expect(airtags).toMatchObject({ price: 119, currency: 'EUR', rating: 4.7, reviews_count: 12543, marketplace_category: 'High-Tech', category: 'High-tech', sales_rank: 42 });
     expect(airtags?.image_url).toBe('https://m.media-amazon.com/images/I/61abc.jpg');
@@ -99,6 +108,22 @@ describe('appels Nexscope', () => {
     // Le lendemain : rien à refaire. Huit jours plus tard : mise à jour hebdomadaire.
     expect((await enrichAmazonProducts(repo, { now: new Date('2026-12-01T10:00:00Z') })).checked).toBe(0);
     expect((await enrichAmazonProducts(repo, { now: new Date('2026-12-08T11:00:00Z') })).checked).toBe(2);
+  });
+
+  it('respecte le plafond de crédits du jour réglé dans l’admin', async () => {
+    const repo = new LocalRepo(null);
+    const now = new Date('2026-11-30T10:00:00Z');
+    await repo.upsertProducts(
+      ['B0AAAAAAA1', 'B0AAAAAAA2', 'B0AAAAAAA3'].map((a) => ({ key: `amazon:${a.toLowerCase()}`, title: a, merchant: 'Amazon' })),
+      now.toISOString(),
+    );
+    await setDailyCap(repo, 130);
+    expect((await enrichAmazonProducts(repo, { now })).checked).toBe(2); // 130 / 63 = 2 produits
+    const blocked = await enrichAmazonProducts(repo, { now });
+    expect(blocked.checked).toBe(0);
+    expect(blocked.message).toMatch(/Plafond Nexscope du jour atteint \(126 \/ 130 crédits\)/);
+    expect((await enrichAmazonProducts(repo, { now: new Date('2026-12-01T10:00:00Z') })).checked).toBe(1);
+    expect(affordableProducts(500, 438, 62.5)).toBe(0);
   });
 
   it('ASIN tiré de la clé ou du lien', () => {

@@ -74,6 +74,7 @@ export function RankingFiltersBar({ filters, params, merchants, categories }: { 
             <option value="vues">Vues sur la période</option>
             <option value="videos">Nombre de vidéos</option>
             <option value="recent">Vidéo la plus récente</option>
+            <option value="classement">Classement des ventes Amazon</option>
           </select>
         </div>
         <div>

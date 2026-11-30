@@ -2,6 +2,7 @@ import { ArrowRight, ScanSearch, TrendingUp, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { Logo } from '@/components/brand/logo';
 import { Pricing } from '@/components/public/pricing';
+import { SiteFooter } from '@/components/public/site-chrome';
 import { getSessionUser } from '@/lib/auth/session';
 import { remainingSeats } from '@/lib/billing';
 import { BRAND, SISTER_BRAND } from '@/lib/brand';
@@ -125,14 +126,7 @@ export default async function Home() {
         </section>
       </main>
 
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-xs text-muted sm:flex-row sm:justify-between sm:px-6">
-          <p>
-            © 2026 {BRAND}. Outil indépendant, non affilié à YouTube ni à Google. Aucune promesse de gains.
-          </p>
-          <p>Données publiques des vidéos YouTube, sans connexion à ton compte.</p>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

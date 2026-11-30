@@ -75,3 +75,15 @@ describe('fiche produit et espion', () => {
     expect(s.totalViews).toBe(2000);
   });
 });
+
+describe('tri par classement des ventes Amazon', () => {
+  it('n° 1 d’abord, produits sans classement à la fin', () => {
+    const c = catalog({
+      channels: [channel('A')],
+      videos: [video('v1', 'A'), video('v2', 'A'), video('v3', 'A')],
+      products: [product('p1', { sales_rank: 900 }), product('p2', { sales_rank: null }), product('p3', { sales_rank: 12 })],
+      tags: [tag('p1', 'v1'), tag('p2', 'v2'), tag('p3', 'v3')],
+    });
+    expect(rankProducts(c, { period: 7, format: 'tous', sort: 'classement' }, '2026-11-29').map((r) => r.product.id)).toEqual(['p3', 'p1', 'p2']);
+  });
+});

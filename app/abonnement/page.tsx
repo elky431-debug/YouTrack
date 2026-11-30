@@ -62,6 +62,17 @@ export default async function SubscribePage({ searchParams }: { searchParams: { 
           )}
         />
         <p className="mt-6 text-center text-xs text-muted">
+          En t’abonnant, tu acceptes les{' '}
+          <Link href="/cgv" className="underline">
+            conditions générales de vente
+          </Link>{' '}
+          et la{' '}
+          <Link href="/confidentialite" className="underline">
+            politique de confidentialité
+          </Link>
+          .
+        </p>
+        <p className="mt-2 text-center text-xs text-muted">
           Connecté avec {viewer.user.email}. <Link href="/" className="underline">Retour à l’accueil</Link>
         </p>
       </div>

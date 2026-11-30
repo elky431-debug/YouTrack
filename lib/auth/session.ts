@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { getRepo } from '@/lib/db';
 import type { Profile } from '@/lib/db/types';
-import { isAdminEmail, isLocalMode } from '@/lib/env';
+import { hasFreeAccess, isAdminEmail, isLocalMode } from '@/lib/env';
 import { hasAccess } from '@/lib/plans';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { LOCAL_SESSION_COOKIE } from './constants';
@@ -20,8 +20,10 @@ export interface Viewer {
   user: SessionUser;
   profile: Profile;
   isAdmin: boolean;
-  /** Abonnement actif, ou compte admin. */
+  /** Abonnement actif, accès offert (FREE_ACCESS_EMAILS) ou compte admin. */
   hasAccess: boolean;
+  /** Accès offert sans abonnement. */
+  freeAccess: boolean;
 }
 
 /**
@@ -51,7 +53,8 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   if (!user) return null;
   const profile = await getRepo().ensureProfile({ id: user.id, email: user.email });
   const isAdmin = isAdminUser(user);
-  return { user, profile, isAdmin, hasAccess: isAdmin || hasAccess(profile.plan) };
+  const freeAccess = hasFreeAccess(user.email);
+  return { user, profile, isAdmin, freeAccess, hasAccess: isAdmin || freeAccess || hasAccess(profile.plan) };
 });
 
 export async function requireViewer(next = '/app'): Promise<Viewer> {

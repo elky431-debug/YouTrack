@@ -15,7 +15,9 @@ import { env, isWhopConfigured, isSupabaseConfigured } from '@/lib/env';
 import { formatAgo, formatCompact, formatNumber } from '@/lib/format';
 import { IMPORT_JOB, type ImportResult } from '@/lib/jobs/import';
 import { DAILY_JOB, type DailyDetails } from '@/lib/jobs/refresh';
-import { pollRefresh, runRefresh, setWatched } from './actions';
+import { pollRefresh, runEnrichment, runRefresh, saveNexscopeCap, setWatched } from './actions';
+import { affordableProducts, getCreditsPerProduct, getDailyCap, getSpentToday } from '@/lib/nexscope-budget';
+import { readNexscopeBalance } from '@/lib/data/nexscope';
 
 export const metadata: Metadata = { title: 'Admin' };
 
@@ -90,6 +92,12 @@ export default async function AdminPage() {
   const provider = getProvider().name;
   const amazonProducts = catalog.products.filter((p) => p.merchant === 'Amazon');
   const amazon = { total: amazonProducts.length, enriched: amazonProducts.filter((p) => p.enriched_at).length };
+  const [cap, spent, perProduct, balance] = await Promise.all([
+    getDailyCap(repo),
+    getSpentToday(repo),
+    getCreditsPerProduct(repo),
+    isNexscopeConfigured() ? readNexscopeBalance().catch(() => null) : Promise.resolve(null),
+  ]);
 
   return (
     <>
@@ -132,6 +140,38 @@ export default async function AdminPage() {
             Amazon (Nexscope) : {isNexscopeConfigured() ? 'branché' : 'absent (NEXSCOPE_API_KEY)'} · {amazon.enriched} produits enrichis sur {amazon.total}
           </li>
         </ul>
+      </section>
+      <section className="card mb-5 p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">Nexscope : enrichissement Amazon</h2>
+          {isNexscopeConfigured() && (
+            <form action={runEnrichment}>
+              <SubmitButton className="btn-secondary btn-sm" pendingLabel="Enrichissement…">
+                Enrichir maintenant
+              </SubmitButton>
+            </form>
+          )}
+        </div>
+        <ul className="grid gap-2 text-sm sm:grid-cols-2">
+          <li>
+            Aujourd’hui : <strong>{formatNumber(Math.round(spent))}</strong> crédits sur un plafond de {formatNumber(cap)}
+          </li>
+          <li>Coût mesuré : ≈ {formatNumber(Math.round(perProduct))} crédits par produit</li>
+          <li>
+            Produits Amazon enrichis : {amazon.enriched} sur {amazon.total} · encore possibles aujourd’hui : {affordableProducts(cap, spent, perProduct)}
+          </li>
+          {balance !== null && <li>Solde Nexscope : {formatNumber(balance)} crédits</li>}
+        </ul>
+        <form action={saveNexscopeCap} className="mt-4 flex flex-wrap items-end gap-2">
+          <div>
+            <label htmlFor="cap" className="label">
+              Plafond de crédits par jour
+            </label>
+            <input id="cap" name="cap" inputMode="numeric" defaultValue={cap} className="field w-40" />
+          </div>
+          <SubmitButton className="btn-secondary">Enregistrer le plafond</SubmitButton>
+        </form>
+        <p className="mt-2 text-xs text-muted">Chaque produit est enrichi une fois, puis mis à jour chaque semaine, dans la limite de ce plafond.</p>
       </section>
       <section className="card mb-5 p-5">
         <h2 className="mb-3 text-base font-semibold">Ajouter des chaînes à surveiller</h2>

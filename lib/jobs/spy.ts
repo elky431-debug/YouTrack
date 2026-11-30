@@ -12,7 +12,9 @@ export const SPY_DAILY_LIMIT = 10;
 /** Une chaîne analysée il y a moins de 24 heures est servie telle quelle. */
 export const SPY_FRESH_MS = 24 * 3_600_000;
 /** Vidéos lues pour une chaîne espionnée (les plus récentes). */
-export const SPY_MAX_VIDEOS = 50;
+export const SPY_MAX_VIDEOS = 30;
+/** Produits lus au plus par analyse : 60 × 0,004 $ = 0,24 $ au maximum par chaîne espionnée. */
+export const SPY_MAX_PRODUCTS = 60;
 /** Une analyse sans nouvelles depuis 30 minutes est abandonnée. */
 const SPY_STALE_MS = 30 * 60_000;
 
@@ -70,7 +72,7 @@ export async function requestChannelScan(repo: Repo, userId: string, input: stri
     channel = (await repo.getChannel(id))!;
   }
 
-  const runId = await getProvider().startScan([channel.url], { maxVideosPerChannel: SPY_MAX_VIDEOS });
+  const runId = await getProvider().startScan([channel.url], { maxVideosPerChannel: SPY_MAX_VIDEOS, maxProductsPerInput: SPY_MAX_PRODUCTS, maxChargeUsd: 0.3 });
   await repo.updateChannel(channel.id, { last_run_id: runId, last_run_status: 'en_cours', last_run_started_at: now.toISOString() });
   await repo.addChannelScan(userId, channel.id);
   // Fournisseur d'exemple : terminé tout de suite. La chaîne a pu prendre son vrai identifiant UC… pendant l'analyse.

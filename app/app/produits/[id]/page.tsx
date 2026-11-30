@@ -55,11 +55,6 @@ export default async function ProductPage({ params, searchParams }: { params: { 
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
             {product.price !== null && <span className="text-lg font-semibold">{formatPrice(product.price, product.currency)}</span>}
             <Rating value={product.rating} count={product.reviews_count} size="md" />
-            {product.sales_rank !== null && product.marketplace_category && (
-              <span className="text-sm text-muted">
-                N° {formatNumber(product.sales_rank)} des ventes en {product.marketplace_category}
-              </span>
-            )}
           </div>
           <p className="mt-1.5 text-xs text-muted">
             {product.enriched_at
@@ -81,12 +76,17 @@ export default async function ProductPage({ params, searchParams }: { params: { 
         </div>
       </header>
 
-      <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
         <Stat label="Vues sur 7 jours" value={formatCompact(gain7)} />
         <Stat label="Vues sur 30 jours" value={formatCompact(gain30)} />
         <Stat label="Vues totales" value={formatCompact(totalViews)} />
         <Stat label="Vidéos qui le taguent" value={formatNumber(items.length)} hint={`${channels.size} chaîne${channels.size > 1 ? 's' : ''}`} />
         <Stat label="Première apparition" value={firstSeen ? formatDay(firstSeen) : null} />
+        <Stat
+          label="Classement des ventes Amazon"
+          value={product.sales_rank !== null ? `n° ${formatNumber(product.sales_rank)}` : null}
+          hint={product.marketplace_category ? `en ${product.marketplace_category} (Best Sellers Rank)` : 'Best Sellers Rank'}
+        />
       </section>
 
       {showCurve ? (

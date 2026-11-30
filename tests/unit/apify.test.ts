@@ -5,8 +5,20 @@ afterEach(() => setApifyFetchForTests(null));
 
 describe('Apify', () => {
   it('entrée par défaut et entrée réglée par APIFY_INPUT_JSON', () => {
-    const input = buildActorInput(['https://www.youtube.com/@a'], 30, '', 'FR');
-    expect(input).toMatchObject({ channelUrls: ['https://www.youtube.com/@a'], startUrls: [{ url: 'https://www.youtube.com/@a' }], country: 'FR', maxVideosPerChannel: 30 });
+    const input = buildActorInput(['https://www.youtube.com/@a', 'test produit amazon'], 30, '', 'FR');
+    expect(input).toEqual({
+      queries: ['https://www.youtube.com/@a', 'test produit amazon'],
+      max_videos_per_channel: 30,
+      max_videos_per_search: 20,
+      max_products_per_input: 100,
+      include_store_tab: false,
+      include_product_shelf: true,
+      include_tagged_products: true,
+      include_shorts: true,
+      include_description_links: false,
+      geo: 'FR',
+      language: 'fr',
+    });
     expect(buildActorInput(['u1', 'u2'], 10, '{"channels":"{{urls}}","limit":"{{max}}","geo":"{{country}}"}', 'FR')).toEqual({ channels: ['u1', 'u2'], limit: 10, geo: 'FR' });
   });
 
@@ -26,8 +38,19 @@ describe('Apify', () => {
     const done = await p.getScan('r1');
     expect(done).toMatchObject({ status: 'termine', skipped: 1, costUsd: 0.4 });
     expect(done.tags[0].product.title).toBe('Friteuse');
-    expect(calls[0]).toMatch(/^POST \/acts\/s-r~youtube-shopping-scraper\/runs\?maxTotalChargeUsd=50$/);
+    expect(calls[0]).toMatch(/^POST \/acts\/s-r~youtube-shopping-scraper\/runs\?maxTotalChargeUsd=50&timeout=3600$/);
     status = 'FAILED';
     expect((await p.getScan('r1')).status).toBe('echec');
+  });
+});
+
+describe('budget du relevé quotidien', () => {
+  it('produits par chaîne et plafond par passage', async () => {
+    const { dailyBudgetSplit } = await import('@/lib/jobs/refresh');
+    const split = dailyBudgetSplit(200, 10);
+    expect(split.perChannel).toBe(12); // 10 $ / 0,004 $ / 200 chaînes
+    expect(split.perBatchUsd(100)).toBe(5);
+    expect(dailyBudgetSplit(3, 10).perChannel).toBe(100);
+    expect(dailyBudgetSplit(5000, 10).perChannel).toBe(5);
   });
 });

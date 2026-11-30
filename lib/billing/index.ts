@@ -15,11 +15,14 @@ export class SeatsFullError extends Error {
   }
 }
 
-/** Places restantes d'une offre limitée (null : illimitée). */
+/**
+ * Places restantes d'une offre limitée (null : illimitée). L'offre fondateur est limitée à 100 VENTES : un abonnement
+ * résilié ne libère pas sa place.
+ */
 export async function remainingSeats(plan: PaidPlanId, repo: Repo = getRepo()): Promise<number | null> {
   const seats = PLANS[plan].seats;
   if (seats === null) return null;
-  return Math.max(0, seats - (await repo.countLiveSubscriptions(plan)));
+  return Math.max(0, seats - (await repo.countPlanSales(plan)));
 }
 
 /** Plan du compte d'après ses abonnements en cours : fondateur l'emporte (même accès, prix gardé). */

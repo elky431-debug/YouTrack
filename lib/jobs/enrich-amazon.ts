@@ -3,7 +3,8 @@ import { categoryFromMarketplace } from '@/lib/categories';
 import type { Repo } from '@/lib/db';
 import type { Product, ProductEnrichment } from '@/lib/db/types';
 import { env } from '@/lib/env';
-import { fetchAmazonDetails, isNexscopeConfigured, NexscopeError, AMAZON_BATCH } from '@/lib/data/nexscope';
+import { fetchAmazonDetails, isNexscopeConfigured, NexscopeError, AMAZON_BATCH, readChargedCredits } from '@/lib/data/nexscope';
+import { addSpent, affordableProducts, getCreditsPerProduct, getDailyCap, getSpentToday, setCreditsPerProduct } from '@/lib/nexscope-budget';
 
 /** Un produit est enrichi une fois, puis remis à jour toutes les semaines. */
 export const ENRICH_EVERY_DAYS = 7;
@@ -12,7 +13,9 @@ export interface EnrichResult {
   checked: number;
   enriched: number;
   notFound: number;
-  /** Raison d'un passage sauté ou arrêté (clé absente, crédits épuisés…). */
+  /** Crédits Nexscope réellement facturés pendant le passage (journal d'usage), si lus. */
+  credits?: number;
+  /** Raison d'un passage sauté ou arrêté (clé absente, plafond du jour atteint…). */
   message?: string;
 }
 
@@ -33,8 +36,15 @@ export async function enrichAmazonProducts(repo: Repo, options: { now?: Date; li
   if (!isNexscopeConfigured()) return { checked: 0, enriched: 0, notFound: 0, message: 'NEXSCOPE_API_KEY absent : pas d’enrichissement Amazon.' };
   const now = options.now ?? new Date();
   const olderThan = options.force ? now.toISOString() : new Date(now.getTime() - ENRICH_EVERY_DAYS * 86_400_000).toISOString();
-  const products = await repo.listProductsToEnrich({ merchant: 'Amazon', olderThanIso: olderThan, limit: options.limit ?? env.nexscopeMaxProductsPerRun });
-  const result: EnrichResult = { checked: products.length, enriched: 0, notFound: 0 };
+  // Plafond de crédits du jour (admin) : on n'enrichit que ce que le reste du budget permet, au coût mesuré par produit.
+  const [cap, spent, perProduct] = await Promise.all([getDailyCap(repo), getSpentToday(repo, now), getCreditsPerProduct(repo)]);
+  const affordable = affordableProducts(cap, spent, perProduct);
+  const limit = Math.min(options.limit ?? env.nexscopeMaxProductsPerRun, affordable);
+  if (limit <= 0) {
+    return { checked: 0, enriched: 0, notFound: 0, message: `Plafond Nexscope du jour atteint (${spent} / ${cap} crédits) : reprise demain.` };
+  }
+  const products = await repo.listProductsToEnrich({ merchant: 'Amazon', olderThanIso: olderThan, limit });
+  const result: EnrichResult = { checked: products.length, enriched: 0, notFound: 0, credits: 0 };
   if (!products.length) return result;
 
   const nowIso = now.toISOString();
@@ -46,8 +56,19 @@ export async function enrichAmazonProducts(repo: Repo, options: { now?: Date; li
   for (let i = 0; i < todo.length; i += AMAZON_BATCH) {
     const batch = todo.slice(i, i + AMAZON_BATCH);
     let details;
+    const callStart = Date.now() - 2000;
     try {
       details = await fetchAmazonDetails(batch.map((x) => x.asin));
+      // Coût réel lu dans le journal d'usage (quelques secondes de délai) ; à défaut, l'estimation.
+      let charged: number | null = null;
+      for (let attempt = 0; attempt < 3 && !charged; attempt++) {
+        if (attempt) await new Promise((r) => setTimeout(r, 2000));
+        charged = await readChargedCredits(callStart).catch(() => null);
+      }
+      const cost = charged || perProduct * batch.length;
+      result.credits = (result.credits ?? 0) + cost;
+      await addSpent(repo, cost, now);
+      if (charged) await setCreditsPerProduct(repo, charged / batch.length);
     } catch (error) {
       // Une erreur arrête le passage (un seul appel raté toutes les 15 minutes au plus) ; les produits non traités
       // seront repris au prochain passage.

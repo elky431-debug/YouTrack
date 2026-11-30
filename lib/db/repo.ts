@@ -35,8 +35,8 @@ export interface Repo {
   setProfilePlan(id: string, plan: PlanId): Promise<void>;
   upsertSubscription(sub: Subscription): Promise<void>;
   listSubscriptions(userId: string): Promise<Subscription[]>;
-  /** Abonnements en cours (active, trialing, past_due) d'une offre, tous comptes confondus (places fondateur). */
-  countLiveSubscriptions(plan: PaidPlanId): Promise<number>;
+  /** Ventes d'une offre : tous ses abonnements payés, en cours ou terminés (hors accès offerts), tous comptes confondus. */
+  countPlanSales(plan: PaidPlanId): Promise<number>;
   /** Enregistre un événement de paiement ; false s'il a déjà été traité (idempotence des webhooks). */
   recordBillingEvent(id: string, type: string): Promise<boolean>;
 
@@ -79,6 +79,10 @@ export interface Repo {
   deleteAllEarnings(userId: string): Promise<number>;
   addChannelScan(userId: string, channelId: string): Promise<void>;
   listChannelScans(userId: string, sinceIso: string): Promise<ChannelScan[]>;
+
+  // Réglages (admin) et compteurs
+  getSetting(key: string): Promise<unknown | null>;
+  setSetting(key: string, value: unknown): Promise<void>;
 
   // Tâches planifiées
   startCronRun(job: string): Promise<CronRun>;

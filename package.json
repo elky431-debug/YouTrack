@@ -13,6 +13,7 @@
     "refresh": "tsx scripts/refresh.ts",
     "apify:test": "tsx scripts/apify-test.ts",
     "import:apify": "tsx scripts/import-apify.ts",
+    "releve:recherches": "tsx scripts/releve-recherches.ts",
     "enrich:amazon": "tsx scripts/enrich-amazon.ts",
     "channels:import": "tsx scripts/import-channels.ts",
     "whop:setup": "tsx scripts/whop-setup.ts",

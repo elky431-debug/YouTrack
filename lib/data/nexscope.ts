@@ -104,8 +104,9 @@ export function parseAmazonDetail(p: unknown, marketplace = 'fr'): AmazonDetail 
     title: typeof o.title === 'string' && o.title.trim() ? o.title.trim() : null,
     price: price !== null && price > 0 ? Math.round(price * 100) / 100 : null,
     currency: MARKET_CURRENCY[marketplace] ?? 'EUR',
-    rating: rating !== null && rating > 0 && rating <= 5 ? Math.round(rating * 10) / 10 : null,
-    reviews: reviews !== null && reviews >= 0 && (reviews > 0 || (rating ?? 0) > 0) ? Math.round(reviews) : null,
+    // Une note sans aucun avis ne veut rien dire (constaté : 5/5 pour 0 avis) : ni note ni nombre d'avis.
+    rating: rating !== null && rating > 0 && rating <= 5 && (reviews ?? 0) > 0 ? Math.round(rating * 10) / 10 : null,
+    reviews: reviews !== null && reviews > 0 ? Math.round(reviews) : null,
     category: categoryName(o),
     salesRank: rank !== null && rank > 0 ? Math.round(rank) : null,
     imageUrl: image,
@@ -157,4 +158,40 @@ export async function fetchAmazonDetails(asins: string[], marketplace = 'fr'): P
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Compte : solde et crédits réellement facturés (routes gratuites, 60 lectures par minute ; doc account-credits et
+// account-usage, comme Tracktout). Mesure réelle du 30 novembre 2026 : 63 crédits pour un appel d'un ASIN, alors que la
+// réponse indiquait `requestConsumed: 5` — le coût se lit donc ici, pas dans la réponse.
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const NEXSCOPE_ACCOUNT_BASE = 'https://api.nexscope.ai/api/skill-api/v1/account';
+
+async function account(path: string): Promise<Loose> {
+  const response = await (fetchImpl ?? fetch)(`${NEXSCOPE_ACCOUNT_BASE}${path}`, {
+    headers: { Authorization: `Bearer ${env.nexscopeApiKey}`, Accept: 'application/json' },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) throw new NexscopeError(`Nexscope compte ${path.split('?')[0]} : HTTP ${response.status}`);
+  return (await response.json()) as Loose;
+}
+
+/** Crédits disponibles (`netCredit`), ou null si illisible. */
+export async function readNexscopeBalance(): Promise<number | null> {
+  const end = Date.now();
+  const json = await account(`/credits?startTime=${end - 3_600_000}&endTime=${end}`);
+  return num((json.data as Loose | undefined)?.netCredit);
+}
+
+/** Crédits réellement facturés pour la route Amazon depuis `sinceMs` (journal d'usage), ou null si illisible. */
+export async function readChargedCredits(sinceMs: number): Promise<number | null> {
+  const end = Date.now();
+  const json = await account(`/usage?startTime=${Math.floor(sinceMs)}&endTime=${end}&pageNum=1&pageSize=100`);
+  const records = (((json.data as Loose | undefined)?.calls as Loose | undefined)?.records ?? []) as Loose[];
+  if (!Array.isArray(records)) return null;
+  return records
+    .filter((r) => typeof r.path === 'string' && r.path.includes(AMAZON_DETAIL_SLUG) && r.chargeStatus === 'CHARGED')
+    .reduce((sum, r) => sum + (num(r.chargedCredit) ?? 0), 0);
 }
