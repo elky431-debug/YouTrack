@@ -4,14 +4,14 @@ import { Logo } from '@/components/brand/logo';
 import { BottomNav, SideNav } from './nav-links';
 
 /** Coque de l'appli : menu latéral sur ordinateur, barre du bas sur téléphone, pleine largeur à côté du menu. */
-export function AppShell({ children, email, isAdmin, sample }: { children: ReactNode; email: string; isAdmin: boolean; sample: boolean }) {
+export function AppShell({ children, email, isAdmin, sample, badges }: { children: ReactNode; email: string; isAdmin: boolean; sample: boolean; badges?: Record<string, number> }) {
   return (
     <div className="min-h-dvh lg:pl-64">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-bg px-4 py-5 lg:flex">
         <div className="mb-8 px-2">
           <Logo href="/app/produits" />
         </div>
-        <SideNav isAdmin={isAdmin} />
+        <SideNav isAdmin={isAdmin} badges={badges} />
         <div className="mt-auto border-t border-line pt-4">
           <p className="truncate px-2 text-xs text-muted" title={email}>
             {email}
@@ -35,7 +35,7 @@ export function AppShell({ children, email, isAdmin, sample }: { children: React
       <main id="contenu" className="px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-12">
         {children}
       </main>
-      <BottomNav isAdmin={isAdmin} />
+      <BottomNav isAdmin={isAdmin} badges={badges} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { ArrowRight, ScanSearch, TrendingUp, Wallet } from 'lucide-react';
+import { ArrowRight, Check, Eye, ScanSearch, Swords, TrendingUp, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { Logo } from '@/components/brand/logo';
 import { Pricing } from '@/components/public/pricing';
@@ -9,16 +9,32 @@ import { BRAND, SISTER_BRAND } from '@/lib/brand';
 
 export const dynamic = 'force-dynamic';
 
-const FEATURES = [
+/** Les deux outils mis en avant : ce que font les concurrents (jamais leurs ventes, qui ne sont pas publiques). */
+const HIGHLIGHTS = [
   {
-    icon: TrendingUp,
-    title: 'Produits gagnants',
-    text: 'Les produits que les créateurs français taguent le plus, classés par vues cumulées des vidéos qui les taguent. Filtre par marchand, catégorie, prix, Short ou vidéo longue, sur 7 ou 30 jours.',
+    icon: Swords,
+    title: 'Mes concurrents',
+    text: 'Donne le lien de ta chaîne : Tagtout devine ta niche et te montre les chaînes françaises qui taguent des produits dans la même niche.',
+    points: [
+      'Classées par vues de leurs vidéos avec produits sur 30 jours, ou par progression',
+      'Leurs produits tagués et leurs meilleures vidéos',
+      'Les produits qu’ils taguent et que tu ne tagues pas encore',
+      'Alerte quand un concurrent surveillé publie une vidéo avec des produits',
+    ],
   },
   {
     icon: ScanSearch,
     title: 'Espion de chaînes',
-    text: 'Colle le lien d’une chaîne concurrente : tu vois tous les produits qu’elle tague, avec les vues de chaque vidéo.',
+    text: 'Colle le lien de n’importe quelle chaîne : tu vois les produits tagués sur ses dernières vidéos, avec les vues de chaque vidéo.',
+    points: ['Produits tagués vidéo par vidéo', 'Vues, date et format (Short ou vidéo longue)', 'Prix, note et avis des produits Amazon'],
+  },
+];
+
+const MORE = [
+  {
+    icon: TrendingUp,
+    title: 'Produits gagnants',
+    text: 'Les produits les plus tagués par les créateurs français, classés par les vues des vidéos qui les taguent. Filtres par marchand, catégorie, prix, format, 7 ou 30 jours.',
   },
   {
     icon: Wallet,
@@ -59,18 +75,19 @@ export default async function Home() {
             Le premier outil français pour les affiliés YouTube Shopping
           </p>
           <h1 className="text-4xl font-bold leading-[1.1] sm:text-6xl">
-            Trouve les produits qui font des vues sur YouTube, <span className="italic text-accent">avant tout le monde.</span>
+            Vois ce que tes concurrents taguent sur YouTube <span className="italic text-accent">et ce qui leur rapporte des vues.</span>
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base text-muted sm:text-lg">
-            {BRAND} surveille chaque jour les chaînes françaises qui taguent des produits (tests, Shorts, chaînes faceless) et te dit quels produits taguer.
+            {BRAND} relève chaque jour les vidéos des créateurs français qui taguent des produits. Donne ta chaîne : tu vois tes concurrents, leurs
+            produits tagués, les vues de leurs vidéos, et les produits que tu ne tagues pas encore.
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-            <Link href={cta} className="btn-primary px-6">
-              Commencer
+            <Link href={user ? '/app/concurrents' : cta} className="btn-primary px-6">
+              Voir mes concurrents
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link href="#comment" className="btn-secondary px-6">
-              Voir ce que ça fait
+              Comment ça marche
             </Link>
           </div>
         </section>
@@ -87,22 +104,54 @@ export default async function Home() {
         </section>
 
         <section id="comment" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-          <p className="eyebrow text-center">Trois écrans, rien de plus</p>
+          <p className="eyebrow text-center">Ta concurrence, vidéo par vidéo</p>
           <h2 className="mt-2 text-center text-3xl font-bold">Ce que l’extension officielle ne te montre pas</h2>
           <p className="mx-auto mt-3 max-w-2xl text-center text-muted">
-            L’extension YouTube t’affiche les commissions des marchands. {BRAND} te montre ce qui marche chez les autres créateurs.
+            L’extension YouTube t’affiche les commissions des marchands. {BRAND} te montre ce que taguent les autres créateurs de ta niche, et les vues
+            que ça leur rapporte.
           </p>
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
-            {FEATURES.map(({ icon: Icon, title, text }) => (
-              <article key={title} className="card p-6">
-                <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent-soft text-accent-ink">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <h3 className="mt-4 text-lg font-semibold">{title}</h3>
-                <p className="mt-2 text-sm text-muted">{text}</p>
+          <div className="mt-10 grid gap-4 lg:grid-cols-2">
+            {HIGHLIGHTS.map(({ icon: Icon, title, text, points }, i) => (
+              <article key={title} className={`card p-6 sm:p-8 ${i === 0 ? 'border-accent ring-1 ring-accent' : ''}`}>
+                <div className="flex items-center gap-3">
+                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent-soft text-accent-ink">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <h3 className="text-xl font-semibold">{title}</h3>
+                  {i === 0 && <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-on-accent">Nouveau</span>}
+                </div>
+                <p className="mt-4 text-sm text-muted">{text}</p>
+                <ul className="mt-4 space-y-2 text-sm">
+                  {points.map((p) => (
+                    <li key={p} className="flex gap-2">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-gain" aria-hidden="true" />
+                      <span>{p}</span>
+                    </li>
+                  ))}
+                </ul>
               </article>
             ))}
           </div>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {MORE.map(({ icon: Icon, title, text }) => (
+              <article key={title} className="card flex gap-4 p-6">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface text-muted">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="font-semibold">{title}</h3>
+                  <p className="mt-1 text-sm text-muted">{text}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+          <p className="mx-auto mt-8 flex max-w-2xl items-start justify-center gap-2 text-center text-xs text-muted">
+            <Eye className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {BRAND} mesure ce qui est public : les produits tagués et les vues des vidéos. Les ventes des autres créateurs ne sont pas publiques : on ne
+              les invente pas.
+            </span>
+          </p>
         </section>
 
         <section id="offres" className="bg-surface py-20">

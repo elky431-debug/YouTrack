@@ -59,6 +59,18 @@ alerte dans `/admin` dès que la projection de fin de mois dépasse 30 $.
 3. **Apify** : 1 $ par jour, nouvelles vidéos seulement ; chaîne sans produit tagué depuis 60 jours sortie du scan.
 4. **Espion** : 3 analyses par abonné et par jour, base servie pendant 7 jours, 10 vidéos au plus.
 
+## Mes concurrents (30 novembre 2026)
+
+Page « Mes concurrents » sous Produits gagnants, mise en avant sur l'accueil avec l'espion. Coût : 0 $ (base existante
++ API YouTube gratuite). Choix supposés, à confirmer :
+
+| Sujet | Ce que fait le code | Où le changer |
+| --- | --- | --- |
+| Alerte « Surveiller ce concurrent » | Dans l'appli seulement (pastille du menu + liste « Nouveautés ») ; pas d'e-mail, faute de service d'e-mail branché. | `lib/competitors.ts` |
+| Concurrent pas encore relevé chaque jour | Proposé à l'admin (« Chaînes candidates ») : c'est toi qui décides de payer son scan. | `/admin` |
+| Découverte de chaînes | 10 recherches YouTube par jour à 7 h (sur 20 permises), chaînes françaises d'au moins 500 abonnés. | `lib/jobs/discover.ts` |
+| Niches proposées | Les 12 catégories des produits (Cuisine, Maison, Bricolage, Jardin, Beauté, Santé, High-tech, Mode, Sport, Enfants, Animaux, Auto). | `lib/categories.ts` |
+
 ## À faire avant le lancement (dans l'ordre du plan)
 
 1. **Tester l'actor Apify sur 10 chaînes** (`npm run apify:test`) : le format de sortie de `s-r/youtube-shopping-scraper`

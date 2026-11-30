@@ -21,7 +21,7 @@ export const PLANS: Record<PaidPlanId, PlanInfo> = {
     name: 'Tagtout',
     priceCents: 2490,
     sku: 'tagtout_mensuel',
-    description: 'Toutes les fonctionnalités : produits gagnants, espion de chaînes, suivi des gains.',
+    description: 'Toutes les fonctionnalités : mes concurrents, espion de chaînes, produits gagnants, suivi des gains.',
     seats: null,
   },
   fondateur: {

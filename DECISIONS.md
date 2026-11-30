@@ -122,3 +122,32 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
     boutons restent inactifs sans elle et le serveur refuse le paiement sans elle. Texte exact et date enregistrés
     (`user_consents`) et joints aux métadonnées du paiement Whop (`renonciation_retractation`). CGV, article 5 :
     renonciation (L221-25 et L221-28) et, à titre de repli, montant proportionnel au service fourni.
+
+## Mes concurrents (30 novembre 2026) : aucune dépense Apify ni Nexscope
+
+41. **Niche d'une chaîne d'abonné** : catégories des produits qu'elle tague déjà dans la base (×3) et titres de ses 30
+    dernières vidéos lus par l'API YouTube Data (×1, mêmes règles de mots-clés que les produits) ; la niche = la
+    catégorie la plus forte, « Autre » exclue. Sans indice : l'abonné choisit dans la liste (jamais de niche inventée).
+    La chaîne de l'abonné n'est ni ajoutée à la base ni scannée.
+42. **Concurrents** = toutes les chaînes de la base (surveillées ou analysées par l'espion) qui taguent au moins un
+    produit de la niche, sauf celle de l'abonné. Classement par vues gagnées sur 30 jours par leurs vidéos avec
+    produits, ou par progression : vues par jour des 7 derniers jours comparées aux 23 jours d'avant (« Nouveau » s'il
+    n'y avait rien avant). Ce sont des vues, jamais des ventes : on n'a pas les ventes.
+43. **« Produits qu'il tague et que tu ne tagues pas encore »** : comparaison avec la chaîne de l'abonné si elle est
+    dans la base ; sinon la liste complète, avec le lien vers l'espion pour l'analyser (coût de l'espion habituel,
+    à l'initiative de l'abonné).
+44. **Surveiller un concurrent** : alerte dans l'appli (pastille du menu + « Nouveautés ») pour chaque vidéo avec
+    produits publiée et relevée après la mise en surveillance (un jour de marge). Rien n'est relevé exprès : elles
+    arrivent avec le relevé quotidien ou l'espion. Un concurrent que Tagtout ne relève pas chaque jour est proposé à
+    l'admin (liste des candidates, origine « abonné »). Pas d'e-mail pour l'instant (aucun service d'e-mail branché
+    en dehors de la connexion).
+45. **Découverte de chaînes** : `search.list` de l'API YouTube Data (100 unités par recherche ; vidéos françaises des
+    30 derniers jours, les plus vues), 4 mots-clés par niche (`NICHE_KEYWORDS`), niches des abonnés d'abord, un mot-clé
+    jamais recherché deux fois en 7 jours. Part du quota réservée : `YOUTUBE_SEARCH_DAILY_UNITS` (2 000 unités = 20
+    recherches sur les 10 000 du quota quotidien ; le reste ≈ 300 unités par jour pour 200 chaînes). Une fois par jour à
+    7 h (Paris), 10 recherches au plus, ou à la demande dans l'admin (5). Chaînes retenues : françaises ou sans pays,
+    500 abonnés au moins (ou nombre caché), absentes de la base. Elles vont dans `channel_candidates` ; seul l'admin
+    les ajoute aux chaînes surveillées (et donc au relevé payant). Une chaîne ignorée n'est jamais reproposée.
+46. **Accueil** : message principal « Vois ce que tes concurrents taguent sur YouTube et ce qui leur rapporte des
+    vues. » ; Mes concurrents et l'espion en avant ; mention explicite que les ventes des autres créateurs ne sont pas
+    publiques et ne sont pas inventées.

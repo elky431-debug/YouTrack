@@ -1,4 +1,4 @@
-import { Bookmark, ScanSearch, Shield, TrendingUp, UserRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Bookmark, ScanSearch, Shield, Swords, TrendingUp, UserRound, Wallet, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   href: string;
@@ -8,9 +8,10 @@ export interface NavItem {
   admin?: boolean;
 }
 
-/** Menu de l'appli : les trois écrans de la version 1, puis les produits enregistrés et le compte. */
+/** Menu de l'appli : produits gagnants, mes concurrents (juste en dessous), espion, gains, enregistrés, compte. */
 export const NAV: NavItem[] = [
   { href: '/app/produits', label: 'Produits gagnants', short: 'Produits', icon: TrendingUp },
+  { href: '/app/concurrents', label: 'Mes concurrents', short: 'Concurrents', icon: Swords },
   { href: '/app/espion', label: 'Espion de chaînes', short: 'Espion', icon: ScanSearch },
   { href: '/app/gains', label: 'Mes gains', short: 'Gains', icon: Wallet },
   { href: '/app/enregistres', label: 'Enregistrés', short: 'Enregistrés', icon: Bookmark },

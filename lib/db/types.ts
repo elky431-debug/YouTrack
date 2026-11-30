@@ -166,3 +166,44 @@ export interface Catalog {
   products: Product[];
   tags: ProductTag[];
 }
+
+/** Chaîne et niche d'un abonné (« Mes concurrents »). */
+export interface CompetitorProfile {
+  user_id: string;
+  channel_url: string | null;
+  channel_id: string | null;
+  channel_title: string | null;
+  niche: string | null;
+  /** `chaine` : niche déduite de sa chaîne ; `choix` : choisie dans la liste. */
+  niche_source: 'chaine' | 'choix';
+  /** Poids de chaque catégorie dans la déduction (produits tagués, titres de vidéos). */
+  niche_scores: Record<string, number>;
+  updated_at: string;
+}
+
+/** Concurrent surveillé par un abonné. `seen_at` : dernière fois qu'il a vu ses nouveautés. */
+export interface WatchedCompetitor {
+  user_id: string;
+  channel_id: string;
+  created_at: string;
+  seen_at: string;
+}
+
+export type CandidateStatus = 'nouvelle' | 'ajoutee' | 'ignoree';
+
+/** Chaîne trouvée par recherche YouTube (ou demandée par un abonné), en attente de la décision de l'admin. */
+export interface ChannelCandidate {
+  id: string;
+  title: string;
+  handle: string | null;
+  url: string;
+  subscribers: number | null;
+  thumbnail_url: string | null;
+  country: string | null;
+  niche: string | null;
+  keyword: string | null;
+  origin: 'recherche' | 'abonne';
+  status: CandidateStatus;
+  found_at: string;
+  decided_at: string | null;
+}

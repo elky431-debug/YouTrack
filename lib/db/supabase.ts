@@ -3,9 +3,12 @@ import { env } from '@/lib/env';
 import { newChannel } from './local';
 import type { ChannelUpsert, ProductUpsert, Repo, VideoUpsert } from './repo';
 import type {
+  CandidateStatus,
   Catalog,
   Channel,
+  ChannelCandidate,
   ChannelScan,
+  CompetitorProfile,
   CronRun,
   DailyView,
   Earning,
@@ -20,6 +23,7 @@ import type {
   SavedProduct,
   Subscription,
   Video,
+  WatchedCompetitor,
 } from './types';
 
 /**
@@ -236,6 +240,14 @@ export class SupabaseRepo implements Repo {
       fail(`fusion des chaînes (${table})`, error);
     }
     if (old?.watched && !target.watched) await this.updateChannel(newId, { watched: true });
+    // Concurrents surveillés : reportés sur la chaîne gardée (sans doublon), avant la suppression de l'ancienne.
+    const { data: watchers, error: wErr } = await this.client.from('user_watched_competitors').select('*').eq('channel_id', oldId);
+    fail('concurrents surveillés', wErr);
+    if (watchers?.length) {
+      const moved = (watchers as WatchedCompetitor[]).map((w) => ({ ...w, channel_id: newId }));
+      const { error: mErr } = await this.client.from('user_watched_competitors').upsert(moved, { onConflict: 'user_id,channel_id', ignoreDuplicates: true });
+      fail('concurrents surveillés', mErr);
+    }
     const { error } = await this.client.from('channels').delete().eq('id', oldId);
     fail('fusion des chaînes', error);
   }
@@ -501,6 +513,77 @@ export class SupabaseRepo implements Repo {
   }
 
   // Réglages -------------------------------------------------------------------------------------------------------
+
+  // Mes concurrents ------------------------------------------------------------------------------------------------
+
+  async getCompetitorProfile(userId: string) {
+    const { data, error } = await this.client.from('user_competitor_profiles').select('*').eq('user_id', userId).maybeSingle();
+    fail('profil concurrents', error);
+    return (data ?? null) as CompetitorProfile | null;
+  }
+
+  async saveCompetitorProfile(row: Omit<CompetitorProfile, 'updated_at'>) {
+    const { error } = await this.client.from('user_competitor_profiles').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    fail('profil concurrents', error);
+  }
+
+  async countNiches() {
+    const { data, error } = await this.client.from('user_competitor_profiles').select('niche').not('niche', 'is', null);
+    fail('niches', error);
+    const out = new Map<string, number>();
+    for (const r of (data ?? []) as Array<{ niche: string }>) out.set(r.niche, (out.get(r.niche) ?? 0) + 1);
+    return out;
+  }
+
+  async listWatchedCompetitors(userId: string) {
+    const { data, error } = await this.client.from('user_watched_competitors').select('*').eq('user_id', userId);
+    fail('concurrents surveillés', error);
+    return (data ?? []) as WatchedCompetitor[];
+  }
+
+  async setWatchedCompetitor(userId: string, channelId: string, watched: boolean) {
+    if (watched) {
+      const now = new Date().toISOString();
+      const { error } = await this.client
+        .from('user_watched_competitors')
+        .upsert({ user_id: userId, channel_id: channelId, created_at: now, seen_at: now }, { onConflict: 'user_id,channel_id', ignoreDuplicates: true });
+      fail('concurrents surveillés', error);
+      return;
+    }
+    const { error } = await this.client.from('user_watched_competitors').delete().eq('user_id', userId).eq('channel_id', channelId);
+    fail('concurrents surveillés', error);
+  }
+
+  async markCompetitorsSeen(userId: string, atIso: string, channelId?: string) {
+    let q = this.client.from('user_watched_competitors').update({ seen_at: atIso }).eq('user_id', userId);
+    if (channelId) q = q.eq('channel_id', channelId);
+    const { error } = await q;
+    fail('concurrents surveillés', error);
+  }
+
+  async listCandidates(options: { status?: CandidateStatus; limit?: number } = {}) {
+    let q = this.client.from('channel_candidates').select('*');
+    if (options.status) q = q.eq('status', options.status);
+    const { data, error } = await q.order('found_at', { ascending: false }).limit(options.limit ?? 500);
+    fail('chaînes candidates', error);
+    return (data ?? []) as ChannelCandidate[];
+  }
+
+  async addCandidates(rows: Array<Omit<ChannelCandidate, 'status' | 'found_at' | 'decided_at'>>, atIso: string) {
+    const unique = [...new Map(rows.map((r) => [r.id, r])).values()];
+    if (!unique.length) return 0;
+    const { data, error } = await this.client
+      .from('channel_candidates')
+      .upsert(unique.map((r) => ({ ...r, found_at: atIso })), { onConflict: 'id', ignoreDuplicates: true })
+      .select('id');
+    fail('chaînes candidates', error);
+    return (data ?? []).length;
+  }
+
+  async setCandidateStatus(id: string, status: CandidateStatus, atIso: string) {
+    const { error } = await this.client.from('channel_candidates').update({ status, decided_at: atIso }).eq('id', id);
+    fail('chaînes candidates', error);
+  }
 
   async getSetting(key: string) {
     const { data, error } = await this.client.from('app_settings').select('value').eq('key', key).maybeSingle();

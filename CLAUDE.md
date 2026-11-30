@@ -5,8 +5,10 @@ Référence de travail. Produit frère de Tracktout (dépôt `elky431-debug/TikT
 ## Le produit
 
 Outil **en français** pour les affiliés **YouTube Shopping** (programme ouvert en France le 13 octobre 2026, dès 500
-abonnés) : produits gagnants (les plus tagués par les créateurs français, classés par vues), espion de chaînes, suivi
-des gains. Le nom vit dans **une seule constante** : `lib/brand.ts`.
+abonnés) : **mes concurrents** (argument principal), espion de chaînes, produits gagnants (les plus tagués par les
+créateurs français, classés par vues), suivi des gains. Message : « Vois ce que tes concurrents taguent sur YouTube et
+ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on n'a pas les ventes. Le nom vit dans
+**une seule constante** : `lib/brand.ts`.
 
 ## Règles
 
@@ -33,6 +35,12 @@ des gains. Le nom vit dans **une seule constante** : `lib/brand.ts`.
   par jour sur les adresses des vidéos jamais scannées des chaînes actives (tag dans les 60 jours), budget
   `APIFY_DAILY_BUDGET_USD` (1 $, dont `APIFY_SPY_RESERVE_USD` 0,30 $ pour l'espion). Vues : API YouTube uniquement.
 - Espion `lib/jobs/spy.ts` : 3 analyses payantes par jour, chaîne servie depuis la base pendant 7 jours, 10 vidéos au plus.
+- Mes concurrents (`/app/concurrents`, juste sous Produits gagnants ; `DECISIONS.md` 41-46) : calculs purs dans
+  `lib/competitors.ts` (niche, classement 30 j / progression, fiche, produits manquants, nouveautés), niche d'une
+  chaîne par `lib/jobs/competitor-profile.ts` (API YouTube), découverte de chaînes `lib/jobs/discover.ts`
+  (`search.list`, quota `YOUTUBE_SEARCH_DAILY_UNITS`) → candidates de l'admin, jamais directement dans le relevé.
+  Tables `user_competitor_profiles`, `user_watched_competitors`, `channel_candidates` (migration 0005). Aucune
+  dépense Apify ni Nexscope.
 - Enrichissement Amazon : `lib/data/nexscope.ts` (route `amazon-product-history`, domaine 4 = France, 10 crédits par
   appel de 1 à 5 ASIN), `lib/jobs/enrich-amazon.ts` (produits ouverts ou enregistrés + top 50 jamais enrichis, mise à
   jour mensuelle du top 30, lots de 5, plafond 300 crédits par jour réglable dans `/admin`).

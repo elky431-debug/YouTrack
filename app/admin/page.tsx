@@ -15,7 +15,10 @@ import { env, isWhopConfigured, isSupabaseConfigured } from '@/lib/env';
 import { formatAgo, formatCompact, formatNumber } from '@/lib/format';
 import { IMPORT_JOB, type ImportResult } from '@/lib/jobs/import';
 import { DAILY_JOB, type DailyDetails } from '@/lib/jobs/refresh';
-import { pollRefresh, runEnrichment, runRefresh, saveNexscopeCap, setWatched } from './actions';
+import { decideCandidate, pollRefresh, runDiscovery, runEnrichment, runRefresh, saveNexscopeCap, setWatched } from './actions';
+import { NICHES } from '@/lib/competitors';
+import { searchesLeft } from '@/lib/jobs/discover';
+import { ChannelAvatar } from '@/components/ui/thumb';
 import { affordableCalls, getCreditsPerCall, getDailyCap, getSpentToday } from '@/lib/nexscope-budget';
 import { costSummary } from '@/lib/costs';
 import { AMAZON_BATCH } from '@/lib/data/nexscope';
@@ -96,7 +99,7 @@ export default async function AdminPage() {
   const provider = getProvider().name;
   const amazonProducts = catalog.products.filter((p) => p.merchant === 'Amazon');
   const amazon = { total: amazonProducts.length, enriched: amazonProducts.filter((p) => p.enriched_at).length };
-  const [cap, spent, perCall, balance, costs, queue, costPerVideo] = await Promise.all([
+  const [cap, spent, perCall, balance, costs, queue, costPerVideo, candidates, searches] = await Promise.all([
     getDailyCap(repo),
     getSpentToday(repo),
     getCreditsPerCall(repo),
@@ -104,6 +107,8 @@ export default async function AdminPage() {
     costSummary(repo),
     repo.countQueue(),
     getCostPerVideo(repo),
+    repo.listCandidates({ status: 'nouvelle', limit: 100 }),
+    searchesLeft(repo),
   ]);
   const usd = (n: number) => formatPrice(n, 'USD');
   const lastDaily = (daily[0]?.details ?? {}) as Partial<DailyDetails>;
@@ -251,6 +256,80 @@ export default async function AdminPage() {
       <section className="card mb-5 p-5">
         <h2 className="mb-3 text-base font-semibold">Ajouter des chaînes à surveiller</h2>
         <AddChannelsForm />
+      </section>
+      <section className="card mb-5 overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold">Chaînes candidates ({candidates.length})</h2>
+            <p className="mt-0.5 text-xs text-muted">
+              Trouvées par recherche YouTube (gratuite) ou demandées par un abonné qui les surveille. Elles n’entrent dans le relevé payant que si tu les
+              ajoutes. Recherches encore possibles aujourd’hui : {searches}.
+            </p>
+          </div>
+          {isYoutubeConfigured() && (
+            <form action={runDiscovery} className="flex gap-2">
+              <label htmlFor="niche-decouverte" className="sr-only">
+                Niche
+              </label>
+              <select id="niche-decouverte" name="niche" className="field h-9 min-h-0 py-1 text-sm" defaultValue="">
+                <option value="">Niches des abonnés</option>
+                {NICHES.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <SubmitButton className="btn-secondary btn-sm" pendingLabel="Recherche…">
+                Chercher des chaînes
+              </SubmitButton>
+            </form>
+          )}
+        </div>
+        {candidates.length ? (
+          <ul className="divide-y divide-line">
+            {candidates.map((c) => (
+              <li key={c.id} className="flex flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center">
+                <a href={c.url} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-1 items-center gap-3">
+                  <ChannelAvatar src={c.thumbnail_url} title={c.title} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">{c.title}</span>
+                    <span className="block truncate text-xs text-muted">
+                      {[
+                        c.handle,
+                        c.subscribers !== null ? `${formatCompact(c.subscribers)} abonnés` : null,
+                        c.niche,
+                        c.origin === 'abonne' ? 'surveillée par un abonné' : c.keyword ? `« ${c.keyword} »` : null,
+                        formatAgo(c.found_at),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </span>
+                </a>
+                <div className="flex gap-2">
+                  <form action={decideCandidate}>
+                    <input type="hidden" name="id" value={c.id} />
+                    <input type="hidden" name="decision" value="ajouter" />
+                    <SubmitButton className="btn-secondary btn-sm" pendingLabel="Ajout…">
+                      Surveiller
+                    </SubmitButton>
+                  </form>
+                  <form action={decideCandidate}>
+                    <input type="hidden" name="id" value={c.id} />
+                    <input type="hidden" name="decision" value="ignorer" />
+                    <SubmitButton className="btn-ghost btn-sm text-muted" pendingLabel="…">
+                      Ignorer
+                    </SubmitButton>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-5 py-4 text-sm text-muted">
+            {isYoutubeConfigured() ? 'Aucune chaîne candidate en attente. La recherche tourne chaque jour à 7 h (Paris).' : 'Ajoute YOUTUBE_API_KEY pour chercher des chaînes.'}
+          </p>
+        )}
       </section>
       <section className="card mb-5 overflow-hidden">
         <h2 className="border-b border-line px-5 py-4 text-base font-semibold">Chaînes surveillées ({watched.length})</h2>

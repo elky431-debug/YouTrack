@@ -5,6 +5,8 @@ import { requireAdmin } from '@/lib/auth/session';
 import { clearCatalogCache } from '@/lib/catalog';
 import { addWatchedChannels } from '@/lib/channels';
 import { getRepo } from '@/lib/db';
+import { isNiche } from '@/lib/competitors';
+import { discoverChannels } from '@/lib/jobs/discover';
 import { enrichAmazonProducts } from '@/lib/jobs/enrich-amazon';
 import { tick } from '@/lib/jobs/refresh';
 import { setDailyCap } from '@/lib/nexscope-budget';
@@ -57,6 +59,47 @@ export async function saveNexscopeCap(formData: FormData) {
   await requireAdmin();
   const value = Number(String(formData.get('cap') ?? '').replace(/\s/g, ''));
   if (Number.isFinite(value) && value >= 0) await setDailyCap(getRepo(), value);
+  revalidatePath('/admin');
+}
+
+/** Chaîne candidate : ajoutée aux chaînes surveillées (elle entre alors dans le relevé quotidien), ou ignorée. */
+export async function decideCandidate(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get('id') ?? '');
+  const decision = formData.get('decision') === 'ajouter' ? 'ajoutee' : 'ignoree';
+  const repo = getRepo();
+  const candidate = (await repo.listCandidates()).find((c) => c.id === id);
+  if (!candidate) return;
+  const now = new Date().toISOString();
+  if (decision === 'ajoutee') {
+    const existing = await repo.getChannel(candidate.id);
+    if (existing) await repo.updateChannel(candidate.id, { watched: true, source: 'admin' });
+    else {
+      await repo.upsertChannels([
+        {
+          id: candidate.id,
+          title: candidate.title,
+          url: candidate.url,
+          handle: candidate.handle ?? undefined,
+          subscribers: candidate.subscribers ?? undefined,
+          thumbnail_url: candidate.thumbnail_url ?? undefined,
+          country: candidate.country ?? undefined,
+          source: 'admin',
+          watched: true,
+        },
+      ]);
+    }
+    clearCatalogCache();
+  }
+  await repo.setCandidateStatus(candidate.id, decision, now);
+  revalidatePath('/admin');
+}
+
+/** Recherche de chaînes par mots-clés (API YouTube Data, gratuite, dans la part du quota réservée). */
+export async function runDiscovery(formData: FormData) {
+  await requireAdmin();
+  const niche = formData.get('niche');
+  await discoverChannels(getRepo(), { niche: isNiche(niche) ? niche : undefined, maxSearches: 5 });
   revalidatePath('/admin');
 }
 

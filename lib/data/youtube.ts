@@ -159,3 +159,33 @@ export async function fetchRecentUploads(channelId: string, max = 10): Promise<U
     .map((i) => ({ videoId: i.contentDetails?.videoId ?? '', publishedAt: i.contentDetails?.videoPublishedAt ?? null }))
     .filter((u) => /^[A-Za-z0-9_-]{11}$/.test(u.videoId));
 }
+
+/** Coût d'une recherche dans le quota YouTube Data (search.list : 100 unités, contre 1 pour la plupart des lectures). */
+export const SEARCH_UNITS = 100;
+
+export interface SearchHit {
+  videoId: string;
+  channelId: string;
+  channelTitle: string | null;
+}
+
+/**
+ * Vidéos françaises d'un mot-clé (search.list, 100 unités) : 50 au plus, publiées depuis `publishedAfter`, les plus vues
+ * d'abord. Sert seulement à découvrir des chaînes candidates (jamais scannées sans l'accord de l'admin).
+ */
+export async function searchVideos(q: string, options: { publishedAfter?: string; max?: number } = {}): Promise<SearchHit[]> {
+  if (!isYoutubeConfigured()) return [];
+  const data = await yt<{ items?: Array<{ id?: { videoId?: string }; snippet?: { channelId?: string; channelTitle?: string } }> }>('search', {
+    part: 'snippet',
+    type: 'video',
+    q,
+    regionCode: 'FR',
+    relevanceLanguage: 'fr',
+    order: 'viewCount',
+    maxResults: String(Math.min(50, Math.max(1, options.max ?? 50))),
+    ...(options.publishedAfter ? { publishedAfter: options.publishedAfter } : {}),
+  });
+  return (data.items ?? [])
+    .map((i) => ({ videoId: i.id?.videoId ?? '', channelId: i.snippet?.channelId ?? '', channelTitle: i.snippet?.channelTitle ?? null }))
+    .filter((h) => /^UC[A-Za-z0-9_-]{22}$/.test(h.channelId));
+}

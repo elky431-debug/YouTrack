@@ -1,6 +1,9 @@
 import type {
+  CandidateStatus,
   Catalog,
   Channel,
+  ChannelCandidate,
+  CompetitorProfile,
   ChannelScan,
   CronRun,
   DailyView,
@@ -16,6 +19,7 @@ import type {
   SavedProduct,
   Subscription,
   Video,
+  WatchedCompetitor,
 } from './types';
 
 export type ChannelUpsert = Pick<Channel, 'id' | 'title' | 'url'> & Partial<Omit<Channel, 'id' | 'title' | 'url' | 'created_at'>>;
@@ -97,6 +101,20 @@ export interface Repo {
   deleteAllEarnings(userId: string): Promise<number>;
   addChannelScan(userId: string, channelId: string): Promise<void>;
   listChannelScans(userId: string, sinceIso: string): Promise<ChannelScan[]>;
+
+  // Mes concurrents (aucune dépense : base existante + API YouTube Data)
+  getCompetitorProfile(userId: string): Promise<CompetitorProfile | null>;
+  saveCompetitorProfile(row: Omit<CompetitorProfile, 'updated_at'>): Promise<void>;
+  /** Niches choisies ou déduites des abonnés, avec leur nombre (priorité de la découverte de chaînes). */
+  countNiches(): Promise<Map<string, number>>;
+  listWatchedCompetitors(userId: string): Promise<WatchedCompetitor[]>;
+  setWatchedCompetitor(userId: string, channelId: string, watched: boolean): Promise<void>;
+  /** Nouveautés vues : `seen_at` de tous ses concurrents surveillés (ou d'un seul). */
+  markCompetitorsSeen(userId: string, atIso: string, channelId?: string): Promise<void>;
+  listCandidates(options?: { status?: CandidateStatus; limit?: number }): Promise<ChannelCandidate[]>;
+  /** Ajoute les candidates inconnues (une chaîne déjà candidate garde sa décision) ; renvoie le nombre ajouté. */
+  addCandidates(rows: Array<Omit<ChannelCandidate, 'status' | 'found_at' | 'decided_at'>>, atIso: string): Promise<number>;
+  setCandidateStatus(id: string, status: CandidateStatus, atIso: string): Promise<void>;
 
   // Réglages (admin) et compteurs
   getSetting(key: string): Promise<unknown | null>;

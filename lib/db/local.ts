@@ -2,9 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ChannelUpsert, ProductUpsert, Repo, VideoUpsert } from './repo';
 import type {
+  CandidateStatus,
   Catalog,
   Channel,
+  ChannelCandidate,
   ChannelScan,
+  CompetitorProfile,
   CronRun,
   DailyView,
   Earning,
@@ -19,6 +22,7 @@ import type {
   SavedProduct,
   Subscription,
   Video,
+  WatchedCompetitor,
 } from './types';
 import { randomId, randomToken } from '@/lib/utils';
 
@@ -59,6 +63,9 @@ export interface LocalData {
   settings: Record<string, unknown>;
   video_queue: QueuedVideo[];
   user_consents: Array<{ id: string; user_id: string; kind: string; text: string; created_at: string }>;
+  user_competitor_profiles: CompetitorProfile[];
+  user_watched_competitors: WatchedCompetitor[];
+  channel_candidates: ChannelCandidate[];
 }
 
 export function emptyLocalData(): LocalData {
@@ -81,6 +88,9 @@ export function emptyLocalData(): LocalData {
     settings: {},
     video_queue: [],
     user_consents: [],
+    user_competitor_profiles: [],
+    user_watched_competitors: [],
+    channel_candidates: [],
   };
 }
 
@@ -288,6 +298,15 @@ export class LocalRepo implements Repo {
       }
       for (const v of d.videos) if (v.channel_id === oldId) v.channel_id = newId;
       for (const s of d.channel_scans) if (s.channel_id === oldId) s.channel_id = newId;
+      for (const w of d.user_watched_competitors) if (w.channel_id === oldId) w.channel_id = newId;
+      // Même abonné qui surveillait la chaîne sous ses deux identifiants : une seule ligne.
+      const seen = new Set<string>();
+      d.user_watched_competitors = d.user_watched_competitors.filter((w) => {
+        const k = `${w.user_id}|${w.channel_id}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
     });
   }
 
@@ -506,6 +525,7 @@ export class LocalRepo implements Repo {
     await this.deleteVideos(videoIds);
     this.write((d) => {
       d.channels = d.channels.filter((c) => !gone.has(c.id));
+      d.user_watched_competitors = d.user_watched_competitors.filter((w) => !gone.has(w.channel_id));
       d.channel_scans = d.channel_scans.filter((s) => !gone.has(s.channel_id));
     });
   }
@@ -599,6 +619,79 @@ export class LocalRepo implements Repo {
   // ---------------------------------------------------------------------------------------------------------------
   // Réglages
   // ---------------------------------------------------------------------------------------------------------------
+
+  // Mes concurrents ---------------------------------------------------------------------------------------------------
+
+  async getCompetitorProfile(userId: string) {
+    return this.read((d) => d.user_competitor_profiles.find((p) => p.user_id === userId) ?? null);
+  }
+
+  async saveCompetitorProfile(row: Omit<CompetitorProfile, 'updated_at'>) {
+    this.write((d) => {
+      const next = { ...row, updated_at: new Date().toISOString() };
+      const i = d.user_competitor_profiles.findIndex((p) => p.user_id === row.user_id);
+      if (i >= 0) d.user_competitor_profiles[i] = next;
+      else d.user_competitor_profiles.push(next);
+    });
+  }
+
+  async countNiches() {
+    return this.read((d) => d.user_competitor_profiles.map((p) => p.niche).filter((n): n is string => Boolean(n))).reduce(
+      (m, n) => m.set(n, (m.get(n) ?? 0) + 1),
+      new Map<string, number>(),
+    );
+  }
+
+  async listWatchedCompetitors(userId: string) {
+    return this.read((d) => d.user_watched_competitors.filter((w) => w.user_id === userId));
+  }
+
+  async setWatchedCompetitor(userId: string, channelId: string, watched: boolean) {
+    this.write((d) => {
+      const exists = d.user_watched_competitors.some((w) => w.user_id === userId && w.channel_id === channelId);
+      if (watched && !exists) {
+        const now = new Date().toISOString();
+        d.user_watched_competitors.push({ user_id: userId, channel_id: channelId, created_at: now, seen_at: now });
+      }
+      if (!watched) d.user_watched_competitors = d.user_watched_competitors.filter((w) => !(w.user_id === userId && w.channel_id === channelId));
+    });
+  }
+
+  async markCompetitorsSeen(userId: string, atIso: string, channelId?: string) {
+    this.write((d) => {
+      for (const w of d.user_watched_competitors) if (w.user_id === userId && (!channelId || w.channel_id === channelId)) w.seen_at = atIso;
+    });
+  }
+
+  async listCandidates(options: { status?: CandidateStatus; limit?: number } = {}) {
+    return this.read((d) =>
+      d.channel_candidates
+        .filter((c) => !options.status || c.status === options.status)
+        .sort((a, b) => b.found_at.localeCompare(a.found_at))
+        .slice(0, options.limit ?? 500),
+    );
+  }
+
+  async addCandidates(rows: Array<Omit<ChannelCandidate, 'status' | 'found_at' | 'decided_at'>>, atIso: string) {
+    return this.write((d) => {
+      const known = new Set(d.channel_candidates.map((c) => c.id));
+      let added = 0;
+      for (const r of rows) {
+        if (known.has(r.id)) continue;
+        known.add(r.id);
+        d.channel_candidates.push({ ...r, status: 'nouvelle', found_at: atIso, decided_at: null });
+        added += 1;
+      }
+      return added;
+    });
+  }
+
+  async setCandidateStatus(id: string, status: CandidateStatus, atIso: string) {
+    this.write((d) => {
+      const c = d.channel_candidates.find((x) => x.id === id);
+      if (c) Object.assign(c, { status, decided_at: atIso });
+    });
+  }
 
   async getSetting(key: string) {
     return this.read((d) => (key in d.settings ? d.settings[key] : null));

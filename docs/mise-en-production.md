@@ -27,6 +27,7 @@ Tout est sur la branche `claude/tagtout-youtube-shopping-1yc0bc`. Deux possibili
    2. `supabase/migrations/0002_amazon_enrichment.sql`
    3. `supabase/migrations/0003_app_settings.sql`
    4. `supabase/migrations/0004_cost_control.sql`
+   5. `supabase/migrations/0005_competitors.sql`
 
    Chaque fichier peut être relancé sans risque (il ne recrée pas ce qui existe).
 3. **Connexion par lien e-mail** : Authentication › Sign In / Providers › Email : activé. Laisse les inscriptions
@@ -117,6 +118,7 @@ Tout est sur la branche `claude/tagtout-youtube-shopping-1yc0bc`. Deux possibili
    | `NEXSCOPE_API_KEY` | ta clé Nexscope (secret) |
    | `NEXSCOPE_DAILY_CREDITS` | `300` (modifiable ensuite dans l'admin) |
    | `COST_MONTHLY_LIMIT_USD` | `30` (au-delà, plus aucun appel Apify ni Nexscope jusqu'au mois suivant) |
+   | `YOUTUBE_SEARCH_DAILY_UNITS` | `2000` (part du quota YouTube gardée pour découvrir des chaînes : 20 recherches par jour) |
    | `WHOP_API_KEY` | étape 2.2 (secret) |
    | `WHOP_WEBHOOK_SECRET` | étape 2.3 (secret) |
 
@@ -166,7 +168,9 @@ Depuis ton ordinateur, dans le dossier du projet, avec dans `.env.local` les cl�
    npm run releve:recherches
    ```
 
-3. **Chaînes** : complète la liste dans `/admin` (« Ajouter des chaînes à surveiller ») jusqu'aux 200 premières.
+3. **Chaînes** : complète la liste dans `/admin` (« Ajouter des chaînes à surveiller ») jusqu'aux 200 premières. Chaque
+   jour à 7 h, Tagtout cherche de nouvelles chaînes par mots-clés (API YouTube, gratuite) : elles arrivent dans
+   « Chaînes candidates » ; clique « Surveiller » pour les faire entrer dans le relevé (payant), ou « Ignorer ».
 4. **Nexscope** : règle le plafond de crédits par jour dans `/admin` (10 crédits par appel de 5 produits ; produits
    ouverts ou enregistrés et top 50, une seule fois, puis mise à jour mensuelle du top 30).
 5. **Coûts** : `/admin` › « Coûts des services payants » montre Apify et Nexscope du jour et du mois, et l'estimation de

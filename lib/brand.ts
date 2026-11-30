@@ -4,11 +4,11 @@
 export const BRAND = 'Tagtout';
 
 /** Promesse, reprise du cahier des charges. */
-export const BRAND_TAGLINE = 'Les produits YouTube Shopping qui font des vues, avant tout le monde';
+export const BRAND_TAGLINE = 'Vois ce que tes concurrents taguent sur YouTube et ce qui leur rapporte des vues';
 
 /** Description courte (référencement, partage) : ce que fait le produit, sans promesse de gains. */
 export const BRAND_DESCRIPTION =
-  'Tagtout montre les produits que les créateurs français taguent sur YouTube Shopping et qui font des vues, espionne les chaînes concurrentes et suit tes commissions. En français, pour les affiliés YouTube.';
+  'Tagtout te montre ce que tes concurrents taguent sur YouTube Shopping et les vues que ça leur rapporte : chaînes de ta niche, espion de chaînes, produits les plus tagués et suivi de tes commissions. En français, pour les affiliés YouTube.';
 
 /** Identifiant technique (cookies, clés de stockage) dérivé du nom, sans accents. */
 export const BRAND_SLUG = BRAND.normalize('NFD')

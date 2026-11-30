@@ -69,6 +69,16 @@ export const env = {
   get youtubeApiKey() {
     return read('YOUTUBE_API_KEY');
   },
+  /**
+   * Unités du quota YouTube Data (10 000 par jour et par projet Google) gardées pour la découverte de chaînes par
+   * recherche (100 unités par recherche). 2 000 par défaut, soit 20 recherches ; le reste (≈ 300 unités par jour pour
+   * 200 chaînes) sert à la détection des nouvelles vidéos, aux vues et aux niches.
+   */
+  get youtubeSearchDailyUnits() {
+    const raw = read('YOUTUBE_SEARCH_DAILY_UNITS');
+    const n = Number(raw);
+    return raw !== '' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 2000;
+  },
   /** Clé Nexscope (enrichissement des produits Amazon : prix, note, avis, catégorie). Absente : pas d'enrichissement. */
   get nexscopeApiKey() {
     return read('NEXSCOPE_API_KEY');

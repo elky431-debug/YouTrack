@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { formatPlanPrice, PLANS } from '@/lib/plans';
 
 const FEATURES = [
+  'Mes concurrents : les chaînes de ta niche, leurs produits tagués, leurs vues, et ce que tu ne tagues pas encore',
+  'Alerte quand un concurrent surveillé publie une vidéo avec des produits',
   'Les produits les plus tagués par les créateurs français, classés par vues',
   'Filtres : marchand, catégorie, prix, Short ou vidéo, 7 ou 30 jours',
   'Fiche produit : vidéos, vues, courbe d’apparition',
