@@ -6,17 +6,23 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { Rating } from '@/components/ui/rating';
 import { ProductThumb } from '@/components/ui/thumb';
-import { requireSubscriber } from '@/lib/auth/session';
+import { getViewer, requireSubscriber } from '@/lib/auth/session';
 import { getCatalog } from '@/lib/catalog';
 import { getRepo } from '@/lib/db';
-import { formatAgo, formatCompact, priceOrNull } from '@/lib/format';
+import { messages } from '@/lib/i18n';
 import { productVideos } from '@/lib/ranking';
+import { viewerContext } from '@/lib/viewer-i18n';
 
-export const metadata: Metadata = { title: 'Produits enregistrés' };
+export async function generateMetadata(): Promise<Metadata> {
+  const viewer = await getViewer();
+  return { title: messages(viewer?.locale ?? 'fr').nav.saved };
+}
 
 export default async function SavedPage() {
   const viewer = await requireSubscriber('/app/enregistres');
-  const [saved, catalog] = await Promise.all([getRepo().listSavedProducts(viewer.user.id), getCatalog()]);
+  const { m, f, locale, market } = viewerContext(viewer);
+  const t = m.saved;
+  const [saved, catalog] = await Promise.all([getRepo().listSavedProducts(viewer.user.id), getCatalog(market)]);
   const byId = new Map(catalog.products.map((p) => [p.id, p]));
   const items = [...saved]
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
@@ -24,33 +30,45 @@ export default async function SavedPage() {
       const product = byId.get(s.product_id);
       if (!product) return null;
       const videos = productVideos(catalog, product.id);
-      return { product, savedAt: s.created_at, videos: videos.length, gain7: videos.reduce((t, v) => t + (v.video.views_gain_7d ?? 0), 0) };
+      return { product, savedAt: s.created_at, videos: videos.length, gain7: videos.reduce((sum, v) => sum + (v.video.views_gain_7d ?? 0), 0) };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
 
   return (
     <>
-      <PageHeader eyebrow="Enregistrés" title="Ta liste de produits" description="Les produits gardés depuis les produits gagnants, l’espion ou les fiches, avec leurs vues de la semaine." />
+      <PageHeader eyebrow={t.eyebrow} title={t.title} description={t.description} />
       {items.length === 0 ? (
-        <EmptyState icon={Bookmark} title="Aucun produit enregistré" action={<Link href="/app/produits" className="btn-primary">Voir les produits gagnants</Link>}>
-          Clique sur « Enregistrer » sur un produit pour le retrouver ici.
+        <EmptyState
+          icon={Bookmark}
+          title={t.emptyTitle}
+          action={
+            <Link href="/app/produits" className="group/btn btn-primary">
+              {t.emptyAction}
+            </Link>
+          }
+        >
+          {t.emptyText}
         </EmptyState>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {items.map(({ product, savedAt, videos, gain7 }) => (
-            <li key={product.id} className="card flex gap-3 p-4">
+            <li key={product.id} className="feature-card flex gap-3 p-5">
               <ProductThumb src={product.image_url} merchant={product.merchant} />
               <div className="min-w-0 flex-1">
-                <Link href={`/app/produits/${product.id}`} className="line-clamp-2 font-medium hover:underline">
+                <Link href={`/app/produits/${product.id}`} className="line-clamp-2 font-semibold hover:underline">
                   {product.title}
                 </Link>
-                <p className="mt-0.5 text-xs text-muted">{[product.merchant, product.marketplace_category ?? product.category, priceOrNull(product.price, product.currency)].filter(Boolean).join(' · ')}</p>
-                <Rating value={product.rating} count={product.reviews_count} />
+                <p className="mt-0.5 text-xs text-muted">
+                  {[product.merchant, product.marketplace_category ?? (product.category ? (m.categories[product.category] ?? product.category) : null), f.priceOrNull(product.price, product.currency)]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+                <Rating value={product.rating} count={product.reviews_count} locale={locale} />
                 <p className="mt-2 text-xs">
-                  <span className="font-semibold">{formatCompact(gain7)}</span> <span className="text-muted">vues en 7 j · {videos} vidéo{videos > 1 ? 's' : ''} · enregistré {formatAgo(savedAt)}</span>
+                  <span className="font-bold">{f.compact(gain7)}</span> <span className="text-muted">{t.line(f.compact(gain7), videos, f.ago(savedAt))}</span>
                 </p>
               </div>
-              <SaveButton productId={product.id} saved compact />
+              <SaveButton productId={product.id} saved compact labels={{ save: m.save.save, saved: m.save.saved }} />
             </li>
           ))}
         </ul>

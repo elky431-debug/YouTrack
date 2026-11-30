@@ -1,20 +1,17 @@
-import { Bookmark, ScanSearch, Shield, Swords, TrendingUp, UserRound, Wallet, type LucideIcon } from 'lucide-react';
+/** Entrées du menu de l'appli : produits gagnants, mes concurrents juste en dessous, espion, gains, enregistrés, compte. */
+export type NavIcon = 'products' | 'competitors' | 'spy' | 'earnings' | 'saved' | 'account' | 'admin';
 
 export interface NavItem {
   href: string;
+  icon: NavIcon;
   label: string;
   short: string;
-  icon: LucideIcon;
+  badge?: number;
   admin?: boolean;
+  /** Présente dans la barre du bas (téléphone). */
+  bottom?: boolean;
 }
 
-/** Menu de l'appli : produits gagnants, mes concurrents (juste en dessous), espion, gains, enregistrés, compte. */
-export const NAV: NavItem[] = [
-  { href: '/app/produits', label: 'Produits gagnants', short: 'Produits', icon: TrendingUp },
-  { href: '/app/concurrents', label: 'Mes concurrents', short: 'Concurrents', icon: Swords },
-  { href: '/app/espion', label: 'Espion de chaînes', short: 'Espion', icon: ScanSearch },
-  { href: '/app/gains', label: 'Mes gains', short: 'Gains', icon: Wallet },
-  { href: '/app/enregistres', label: 'Enregistrés', short: 'Enregistrés', icon: Bookmark },
-  { href: '/app/compte', label: 'Compte', short: 'Compte', icon: UserRound },
-  { href: '/admin', label: 'Admin', short: 'Admin', icon: Shield, admin: true },
-];
+export function isActivePath(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}

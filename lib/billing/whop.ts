@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { PaidPlanId, Profile, Subscription } from '@/lib/db/types';
 import { env } from '@/lib/env';
-import { PAID_PLANS, PLANS, planFromSku } from '@/lib/plans';
+import { DEFAULT_MARKET, isMarket, type Market } from '@/lib/markets';
+import { ALL_OFFERS, offerFor, offerFromSku, PAID_PLANS, type Offer } from '@/lib/plans';
 
 /**
  * Whop, comme Tracktout (API https://api.whop.com/api/v1, version 2026-11-16-2). Tout le code Whop vit ici.
@@ -103,54 +104,55 @@ export async function whopAccountId(): Promise<string> {
   return id;
 }
 
-let variantCache: { at: number; byPlan: Map<PaidPlanId, string>; byId: Map<string, PaidPlanId> } | null = null;
+let variantCache: { at: number; bySku: Map<string, string>; byId: Map<string, Offer> } | null = null;
 
 /** Variantes du compte retrouvées par leur sku, gardées 10 minutes. */
 export async function whopVariants(force = false) {
   if (!force && variantCache && Date.now() - variantCache.at < 10 * 60_000) return variantCache;
   const account = await whopAccountId();
-  const byPlan = new Map<PaidPlanId, string>();
-  const byId = new Map<string, PaidPlanId>();
+  const bySku = new Map<string, string>();
+  const byId = new Map<string, Offer>();
   let after: string | undefined;
   for (let page = 0; page < 10; page++) {
     const list = await whopRequest<{ data?: Loose[]; page_info?: { has_next_page?: boolean; end_cursor?: string | null } }>('GET', '/variants', {
       query: { account_id: account, billing_types: ['renewal'], first: 100, after },
     });
     for (const v of list.data ?? []) {
-      const plan = planFromSku(str(v.sku));
+      const offer = offerFromSku(str(v.sku));
       const id = str(v.id);
-      if (!plan || !id) continue;
-      if (!byPlan.has(plan)) byPlan.set(plan, id);
-      byId.set(id, plan);
+      if (!offer || !id) continue;
+      if (!bySku.has(offer.sku)) bySku.set(offer.sku, id);
+      byId.set(id, offer);
     }
     if (!list.page_info?.has_next_page || !list.page_info.end_cursor) break;
     after = list.page_info.end_cursor;
   }
-  variantCache = { at: Date.now(), byPlan, byId };
+  variantCache = { at: Date.now(), bySku, byId };
   return variantCache;
 }
 
-export async function whopVariantId(plan: PaidPlanId): Promise<string> {
-  const id = (await whopVariants()).byPlan.get(plan) ?? (await whopVariants(true)).byPlan.get(plan);
-  if (!id) throw new Error(`Offre Whop « ${PLANS[plan].sku} » introuvable : lance « npm run whop:setup ».`);
+export async function whopVariantId(plan: PaidPlanId, market: Market = DEFAULT_MARKET): Promise<string> {
+  const sku = offerFor(plan, market).sku;
+  const id = (await whopVariants()).bySku.get(sku) ?? (await whopVariants(true)).bySku.get(sku);
+  if (!id) throw new Error(`Offre Whop « ${sku} » introuvable : lance « npm run whop:setup ».`);
   return id;
 }
 
 /** Corps de `POST /checkout_configurations` (pur : testé). */
-export function whopCheckoutBody(input: { accountId: string; variantId: string; profile: Pick<Profile, 'id' | 'email'>; plan: PaidPlanId; siteUrl: string; waivedAt: string }) {
+export function whopCheckoutBody(input: { accountId: string; variantId: string; profile: Pick<Profile, 'id' | 'email'>; plan: PaidPlanId; market: Market; siteUrl: string; waivedAt: string }) {
   return {
     account_id: input.accountId,
     variant_id: input.variantId,
     mode: 'payment',
     redirect_url: `${input.siteUrl}/app?paiement=ok`,
     // Trace de la renonciation au droit de rétractation (case cochée avant le paiement), gardée par Whop.
-    metadata: { user_id: input.profile.id, email: input.profile.email, plan: input.plan, renonciation_retractation: input.waivedAt },
+    metadata: { user_id: input.profile.id, email: input.profile.email, plan: input.plan, market: input.market, renonciation_retractation: input.waivedAt },
   };
 }
 
-export async function createWhopCheckout(profile: Profile, plan: PaidPlanId, siteUrl: string, waivedAt: string): Promise<string> {
-  const [accountId, variantId] = await Promise.all([whopAccountId(), whopVariantId(plan)]);
-  const config = await whopRequest('POST', '/checkout_configurations', { body: whopCheckoutBody({ accountId, variantId, profile, plan, siteUrl, waivedAt }) });
+export async function createWhopCheckout(profile: Profile, plan: PaidPlanId, market: Market, siteUrl: string, waivedAt: string): Promise<string> {
+  const [accountId, variantId] = await Promise.all([whopAccountId(), whopVariantId(plan, market)]);
+  const config = await whopRequest('POST', '/checkout_configurations', { body: whopCheckoutBody({ accountId, variantId, profile, plan, market, siteUrl, waivedAt }) });
   const url = str(config.purchase_url);
   if (!url) throw new Error('Whop n’a pas renvoyé d’adresse de paiement.');
   return url;
@@ -225,20 +227,21 @@ export interface MembershipChange {
 }
 
 /** Abonnement Whop (membership) → abonnement Tagtout. Pur : testable sans réseau. */
-export function normalizeWhopMembership(m: Loose, variants: Map<string, PaidPlanId> = new Map()): MembershipChange | null {
+export function normalizeWhopMembership(m: Loose, variants: Map<string, Offer> = new Map()): MembershipChange | null {
   const metadata = meta(m.metadata);
   const variantId = str(m.variant_id) ?? str((m.plan as Loose | undefined)?.id);
   const amount = toCents(m.renewal_price);
-  const plan =
-    PAID_PLANS.find((p) => p === metadata.plan) ??
-    (variantId ? (variants.get(variantId) ?? null) : null) ??
-    PAID_PLANS.find((p) => PLANS[p].priceCents === amount) ??
-    null;
+  const currency = str(m.currency)?.toUpperCase() ?? null;
+  const byVariant = variantId ? (variants.get(variantId) ?? null) : null;
+  const byAmount = ALL_OFFERS.find((o) => o.priceCents === amount && (!currency || o.currency === currency)) ?? null;
+  const plan = PAID_PLANS.find((p) => p === metadata.plan) ?? byVariant?.plan ?? byAmount?.plan ?? null;
+  const market: Market = isMarket(metadata.market) ? metadata.market : (byVariant?.market ?? byAmount?.market ?? DEFAULT_MARKET);
   if (!plan || !str(m.id)) return null;
   return {
     subscription: {
       id: String(m.id),
       plan,
+      market,
       status: whopStatus(m.status),
       provider: 'whop',
       current_period_end: str(m.current_period_end),
@@ -249,7 +252,7 @@ export function normalizeWhopMembership(m: Loose, variants: Map<string, PaidPlan
   };
 }
 
-export async function whopVariantPlans(): Promise<Map<string, PaidPlanId>> {
+export async function whopVariantPlans(): Promise<Map<string, Offer>> {
   try {
     return (await whopVariants()).byId;
   } catch {

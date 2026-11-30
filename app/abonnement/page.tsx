@@ -2,62 +2,111 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Logo } from '@/components/brand/logo';
-import { CheckoutOffers } from '@/components/billing/checkout-offers';
+import { GatedSubmit, WaiverGate } from '@/components/billing/checkout-offers';
+import { Pricing } from '@/components/public/pricing';
 import { Notice } from '@/components/ui/notice';
 import { requireViewer } from '@/lib/auth/session';
 import { remainingSeats } from '@/lib/billing';
 import { isWhopConfigured } from '@/lib/env';
+import { messages } from '@/lib/i18n';
+import { isMarket, MARKETS, type Market } from '@/lib/markets';
+import { WAIVER_TEXTS } from '@/lib/withdrawal';
 import { choosePlan } from './actions';
 
-export const metadata: Metadata = { title: 'Choisir mon abonnement' };
+export async function generateMetadata(): Promise<Metadata> {
+  const viewer = await requireViewer('/abonnement');
+  return { title: messages(viewer.locale).subscribe.title };
+}
 export const dynamic = 'force-dynamic';
 
-const ERRORS: Record<string, string> = {
-  offre: 'Offre inconnue. Choisis une des deux offres.',
-  complet: 'Les 100 places de l’offre fondateur sont prises. L’offre Tagtout reste ouverte.',
-  indisponible: 'Le paiement n’est pas encore ouvert sur ce site. Réessaie bientôt.',
-  paiement: 'La page de paiement n’a pas pu s’ouvrir. Réessaie dans un instant.',
-  renonciation: 'Coche la case de demande d’accès immédiat au-dessus des offres pour ouvrir le paiement.',
-};
-
-export default async function SubscribePage({ searchParams }: { searchParams: { erreur?: string } }) {
+export default async function SubscribePage({ searchParams }: { searchParams: { erreur?: string; pays?: string } }) {
   const viewer = await requireViewer('/abonnement');
   if (viewer.hasAccess) redirect('/app');
-  const foundersLeft = await remainingSeats('fondateur');
-  const error = searchParams.erreur ? ERRORS[searchParams.erreur] : null;
+  const { locale } = viewer;
+  const m = messages(locale);
+  const t = m.subscribe;
+  const asked = searchParams.pays?.toUpperCase();
+  const market: Market = isMarket(asked) ? asked : viewer.market;
+  const foundersLeft = await remainingSeats('fondateur', market);
+  const error = searchParams.erreur && searchParams.erreur in t.errors ? t.errors[searchParams.erreur as keyof typeof t.errors] : null;
   return (
     <main id="contenu" className="min-h-dvh bg-surface px-4 py-10">
-      <div className="mx-auto max-w-3xl">
-        <div className="mb-8 flex items-center justify-between">
+      <div className="mx-auto max-w-4xl">
+        <div className="mb-10 flex items-center justify-between">
           <Logo />
           <form action="/auth/deconnexion" method="post">
-            <button className="btn-ghost btn-sm text-muted">Me déconnecter</button>
+            <button className="btn-ghost btn-sm">{m.common.logout}</button>
           </form>
         </div>
-        <h1 className="text-3xl font-bold">Choisis ton abonnement</h1>
-        <p className="mb-8 mt-2 text-muted">
-          Un seul abonnement mensuel, sans engagement, résiliable en un clic. Paiement sécurisé par Whop.
-          {!isWhopConfigured() && ' (Mode local : le paiement est simulé.)'}
+        <p className="eyebrow mb-2">Tagtout</p>
+        <h1 className="text-[2rem] font-bold leading-tight tracking-tight">{t.title}</h1>
+        <p className="mb-8 mt-2 max-w-2xl text-[15px] text-muted">
+          {t.intro} {!isWhopConfigured() && t.simulated}
         </p>
         {error && (
           <div className="mb-6">
             <Notice tone="error">{error}</Notice>
           </div>
         )}
-        <CheckoutOffers foundersLeft={foundersLeft} action={choosePlan} />
+        <section className="mb-6 flex flex-col gap-3 rounded-2xl border border-line bg-bg p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold">{t.country}</p>
+            <p className="text-xs text-muted">{t.countryHelp}</p>
+          </div>
+          <nav aria-label={t.country} className="inline-flex shrink-0 rounded-xl border border-line-strong p-1 text-sm">
+            {MARKETS.map((mk) => (
+              <Link
+                key={mk}
+                href={`/abonnement?pays=${mk}`}
+                aria-current={mk === market ? 'true' : undefined}
+                className={`rounded-lg px-3 py-1.5 font-semibold transition ${mk === market ? 'bg-fg text-bg' : 'text-muted hover:text-fg'}`}
+              >
+                {m.market[mk]}
+              </Link>
+            ))}
+          </nav>
+        </section>
+        <WaiverGate text={WAIVER_TEXTS[locale]} help={t.waiverHelp} reminder={t.checkFirst}>
+          <Pricing
+            locale={locale}
+            market={market}
+            foundersLeft={foundersLeft}
+            action={(plan, disabled) => (
+              <form action={choosePlan}>
+                <input type="hidden" name="plan" value={plan} />
+                <input type="hidden" name="pays" value={market} />
+                {disabled ? (
+                  <button type="button" className="btn-secondary w-full" disabled>
+                    {m.pricing.full}
+                  </button>
+                ) : (
+                  <GatedSubmit
+                    featured={plan === 'fondateur'}
+                    label={plan === 'fondateur' ? m.pricing.takeFounder : m.pricing.takeTagtout}
+                    pending={t.opening}
+                    hint={t.checkFirst}
+                  />
+                )}
+              </form>
+            )}
+          />
+        </WaiverGate>
         <p className="mt-6 text-center text-xs text-muted">
-          En t’abonnant, tu acceptes les{' '}
+          {t.accept}{' '}
           <Link href="/cgv" className="underline">
-            conditions générales de vente
+            {t.terms}
           </Link>{' '}
-          et la{' '}
+          {t.and}{' '}
           <Link href="/confidentialite" className="underline">
-            politique de confidentialité
+            {t.privacy}
           </Link>
           .
         </p>
         <p className="mt-2 text-center text-xs text-muted">
-          Connecté avec {viewer.user.email}. <Link href="/" className="underline">Retour à l’accueil</Link>
+          {t.loggedAs(viewer.user.email)}{' '}
+          <Link href="/" className="underline">
+            {t.backHome}
+          </Link>
         </p>
       </div>
     </main>

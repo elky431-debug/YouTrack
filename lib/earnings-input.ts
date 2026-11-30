@@ -18,6 +18,13 @@ export function linkEarning(catalog: Catalog, input: { product: string; video: s
   };
 }
 
+/** Modèle anglais (mêmes colonnes reconnues : date, product, video, merchant, commission, sales, quantity). */
+export const CSV_TEMPLATE_EN = [
+  'date;product;video;merchant;commission;sales;quantity',
+  '2026-11-12;6-quart air fryer;https://www.youtube.com/shorts/xxxxxxxxxxx;Amazon;4.20;139.98;2',
+  '2026-11-13;Cordless drill 20V;Drill test under $80;Amazon;2.40;79.90;1',
+].join('\n');
+
 export const CSV_TEMPLATE = [
   'date;produit;vidéo;marchand;commission;ventes;quantité',
   '12/11/2026;Friteuse sans huile 8 L;https://www.youtube.com/shorts/xxxxxxxxxxx;Amazon;4,20;139,98;2',

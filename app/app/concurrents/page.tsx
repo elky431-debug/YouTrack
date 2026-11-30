@@ -8,70 +8,73 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { SubmitButton } from '@/components/ui/submit-button';
+import { CardTitle, IconChip } from '@/components/ui/surface';
 import { ChannelAvatar, VideoThumb } from '@/components/ui/thumb';
-import { requireSubscriber } from '@/lib/auth/session';
+import { getViewer, requireSubscriber } from '@/lib/auth/session';
 import { getCatalog } from '@/lib/catalog';
 import { competitorNews, isNiche, NICHES, rankCompetitors, type CompetitorSort, type Niche } from '@/lib/competitors';
 import { getRepo } from '@/lib/db';
 import type { CompetitorProfile } from '@/lib/db/types';
-import { formatAgo, formatCompact, formatNumber } from '@/lib/format';
+import { messages, type Messages } from '@/lib/i18n';
+import { viewerContext } from '@/lib/viewer-i18n';
 import { forgetMyChannel, markNewsSeen, saveMyNiche } from './actions';
 
-export const metadata: Metadata = { title: 'Mes concurrents' };
+export async function generateMetadata(): Promise<Metadata> {
+  const viewer = await getViewer();
+  return { title: messages(viewer?.locale ?? 'fr').nav.competitors };
+}
 
-const SORTS: Array<{ id: CompetitorSort; label: string }> = [
-  { id: 'vues', label: 'Vues sur 30 jours' },
-  { id: 'progression', label: 'Progression' },
-];
-
-function NicheForm({ current }: { current: string | null }) {
+function NicheForm({ current, m }: { current: string | null; m: Messages }) {
+  const t = m.competitors;
   return (
     <form action={saveMyNiche} className="space-y-3">
       <label htmlFor="niche" className="label">
-        Ta niche
+        {t.niche}
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
         <select id="niche" name="niche" defaultValue={current ?? ''} className="field flex-1" required>
           <option value="" disabled>
-            Choisis ta niche
+            {t.chooseNiche}
           </option>
           {NICHES.map((n) => (
             <option key={n} value={n}>
-              {n}
+              {m.categories[n] ?? n}
             </option>
           ))}
         </select>
-        <SubmitButton pendingLabel="Enregistrement…" className="btn-secondary">
-          Voir mes concurrents
+        <SubmitButton pendingLabel="…" className="btn-secondary">
+          {t.seeCompetitors}
         </SubmitButton>
       </div>
     </form>
   );
 }
 
-function Setup({ profile, unknownNiche }: { profile: CompetitorProfile | null; unknownNiche: boolean }) {
+function Setup({ profile, unknownNiche, m }: { profile: CompetitorProfile | null; unknownNiche: boolean; m: Messages }) {
+  const t = m.competitors;
   return (
     <>
       {unknownNiche && (
-        <div className="mb-4">
-          <Notice tone="warn">
-            Ta chaîne ne donne pas encore assez d’indices (produits tagués, titres de vidéos) pour deviner ta niche : choisis-la dans la liste.
-          </Notice>
+        <div className="mb-5">
+          <Notice tone="warn">{t.unknownNiche}</Notice>
         </div>
       )}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="card p-5">
-          <h2 className="text-base font-semibold">Ta chaîne</h2>
-          <p className="mb-4 mt-1 text-sm text-muted">
-            Tagtout devine ta niche d’après les produits que tu tagues et les titres de tes vidéos, puis te montre ce que tes concurrents taguent et que
-            tu ne tagues pas encore.
-          </p>
-          <MyChannelForm defaultUrl={profile?.channel_url ?? ''} />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <section className="rounded-2xl border border-accent bg-bg p-6 ring-1 ring-accent">
+          <IconChip size="lg" className="mb-4">
+            <Target className="h-5 w-5" />
+          </IconChip>
+          <h2 className="text-lg font-bold">{t.myChannel}</h2>
+          <p className="mb-5 mt-1 text-sm leading-relaxed text-muted">{t.myChannelText}</p>
+          <MyChannelForm defaultUrl={profile?.channel_url ?? ''} labels={{ channelLink: t.channelLink, placeholder: t.channelPlaceholder, submit: t.findNiche, reading: t.reading }} />
         </section>
-        <section className="card p-5">
-          <h2 className="text-base font-semibold">Ou choisis ta niche</h2>
-          <p className="mb-4 mt-1 text-sm text-muted">Pas encore de chaîne, ou tu veux regarder une autre niche ? Choisis-la directement.</p>
-          <NicheForm current={profile?.niche ?? null} />
+        <section className="rounded-2xl border border-line bg-bg p-6">
+          <IconChip size="lg" tone="neutral" className="mb-4">
+            <Swords className="h-5 w-5" />
+          </IconChip>
+          <h2 className="text-lg font-bold">{t.orNiche}</h2>
+          <p className="mb-5 mt-1 text-sm leading-relaxed text-muted">{t.orNicheText}</p>
+          <NicheForm current={profile?.niche ?? null} m={m} />
         </section>
       </div>
     </>
@@ -80,28 +83,26 @@ function Setup({ profile, unknownNiche }: { profile: CompetitorProfile | null; u
 
 export default async function CompetitorsPage({ searchParams }: { searchParams: { tri?: string; modifier?: string; niche?: string } }) {
   const viewer = await requireSubscriber('/app/concurrents');
+  const { m, f, locale, market } = viewerContext(viewer);
+  const t = m.competitors;
   const repo = getRepo();
-  const [profile, watched, catalog] = await Promise.all([repo.getCompetitorProfile(viewer.user.id), repo.listWatchedCompetitors(viewer.user.id), getCatalog()]);
+  const [profile, watched, catalog] = await Promise.all([repo.getCompetitorProfile(viewer.user.id), repo.listWatchedCompetitors(viewer.user.id), getCatalog(market)]);
   const niche: Niche | null = isNiche(profile?.niche) ? profile.niche : null;
+  const nicheLabel = niche ? (m.categories[niche] ?? niche) : '';
   const editing = searchParams.modifier === '1' || !niche;
+  const watchLabels = { watch: t.watch, watchShort: t.watchShort, unwatch: t.unwatch, adding: t.adding, stopping: t.stopping };
 
-  const header = (
-    <PageHeader
-      eyebrow="Mes concurrents"
-      title="Ce que taguent les chaînes de ta niche"
-      description="Les chaînes qui taguent des produits dans ta niche, classées par les vues de leurs vidéos avec produits. Repère leurs produits que tu ne tagues pas encore."
-    />
-  );
+  const header = <PageHeader eyebrow={t.eyebrow} title={t.title} description={t.description} />;
 
   if (editing) {
     return (
       <>
         {header}
-        <Setup profile={profile} unknownNiche={searchParams.niche === 'inconnue'} />
+        <Setup profile={profile} unknownNiche={searchParams.niche === 'inconnue'} m={m} />
         {niche && (
-          <p className="mt-4 text-sm">
+          <p className="mt-5 text-sm">
             <Link href="/app/concurrents" className="text-muted underline hover:text-fg">
-              Revenir à mes concurrents ({niche})
+              {t.backTo(nicheLabel)}
             </Link>
           </p>
         )}
@@ -115,40 +116,36 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
   const news = competitorNews(catalog, watched, 8);
   const unseen = news.filter((n) => n.unseen).length;
   const scores = profile?.niche_scores ?? {};
+  const details = [scores._produits ? t.taggedProducts(scores._produits) : null, scores._titres ? t.titles(scores._titres) : null].filter(Boolean).join(', ');
 
   return (
     <>
       {header}
 
-      <section className="card mb-5 flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">
-          <Target className="h-5 w-5" aria-hidden="true" />
-        </span>
+      <section className="mb-6 flex flex-col gap-4 rounded-2xl border border-line bg-bg p-5 sm:flex-row sm:items-center">
+        <IconChip size="lg">
+          <Target className="h-5 w-5" />
+        </IconChip>
         <div className="min-w-0 flex-1">
           <p className="text-sm">
-            Ta niche : <strong>{niche}</strong>
+            {t.yourNiche} <strong className="text-base">{nicheLabel}</strong>
           </p>
           <p className="text-xs text-muted">
             {profile?.niche_source === 'chaine' && profile.channel_title
-              ? `Déduite de ta chaîne ${profile.channel_title} (${[
-                  scores._produits ? `${scores._produits} produit${scores._produits > 1 ? 's' : ''} tagué${scores._produits > 1 ? 's' : ''}` : null,
-                  scores._titres ? `${scores._titres} titre${scores._titres > 1 ? 's' : ''} de vidéo` : null,
-                ]
-                  .filter(Boolean)
-                  .join(', ')})`
+              ? t.fromChannel(profile.channel_title, details)
               : profile?.channel_title
-                ? `Choisie dans la liste · ta chaîne : ${profile.channel_title}`
-                : 'Choisie dans la liste · renseigne ta chaîne pour voir les produits que tu ne tagues pas encore'}
+                ? t.chosenWithChannel(profile.channel_title)
+                : t.chosenNoChannel}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/app/concurrents?modifier=1" className="btn-secondary btn-sm">
-            Changer
+            {t.change}
           </Link>
           {profile?.channel_id && (
             <form action={forgetMyChannel}>
-              <button type="submit" className="btn-ghost btn-sm text-muted">
-                Oublier ma chaîne
+              <button type="submit" className="btn-ghost btn-sm">
+                {t.forget}
               </button>
             </form>
           )}
@@ -156,21 +153,23 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
       </section>
 
       {watched.length > 0 && (
-        <section className="card mb-5 overflow-hidden" aria-labelledby="nouveautes">
-          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-            <h2 id="nouveautes" className="flex items-center gap-2 text-base font-semibold">
-              <Bell className="h-4 w-4 text-accent" aria-hidden="true" />
-              Nouveautés de tes concurrents surveillés
-              {unseen > 0 && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-on-accent">{unseen}</span>}
-            </h2>
-            {unseen > 0 && (
-              <form action={markNewsSeen}>
-                <button type="submit" className="btn-ghost btn-sm text-muted">
-                  Tout marquer comme vu
-                </button>
-              </form>
-            )}
-          </div>
+        <section className="mb-6 overflow-hidden rounded-2xl border border-line bg-bg" aria-labelledby="nouveautes">
+          <CardTitle
+            id="nouveautes"
+            icon={<Bell className="h-4 w-4 text-accent" aria-hidden="true" />}
+            action={
+              unseen > 0 ? (
+                <form action={markNewsSeen}>
+                  <button type="submit" className="btn-ghost btn-sm">
+                    {t.markSeen}
+                  </button>
+                </form>
+              ) : undefined
+            }
+          >
+            {t.newsTitle}
+            {unseen > 0 && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-on-accent">{unseen}</span>}
+          </CardTitle>
           {news.length ? (
             <ul className="divide-y divide-line">
               {news.map((n) => (
@@ -178,13 +177,13 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
                   <VideoThumb videoId={n.video.id} isShort={n.video.is_short} />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs text-muted">
-                      {n.unseen && <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-accent align-middle" aria-label="Nouveau" />}
-                      <Link href={`/app/concurrents/${encodeURIComponent(n.channel.id)}`} className="font-medium text-fg hover:underline">
+                      {n.unseen && <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-accent align-middle" aria-label={t.newDot} />}
+                      <Link href={`/app/concurrents/${encodeURIComponent(n.channel.id)}`} className="font-semibold text-fg hover:underline">
                         {n.channel.title}
                       </Link>{' '}
-                      · {formatAgo(n.video.published_at ?? n.foundAt)}
+                      · {f.ago(n.video.published_at ?? n.foundAt)}
                     </p>
-                    <a href={n.video.url} target="_blank" rel="noopener noreferrer" className="line-clamp-1 text-sm font-medium hover:underline">
+                    <a href={n.video.url} target="_blank" rel="noopener noreferrer" className="line-clamp-1 text-sm font-semibold hover:underline">
                       {n.video.title}
                     </a>
                     <p className="mt-1 flex flex-wrap gap-1.5">
@@ -200,74 +199,73 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
               ))}
             </ul>
           ) : (
-            <p className="px-5 py-4 text-sm text-muted">
-              Rien de nouveau pour l’instant. Dès qu’un concurrent surveillé publie une vidéo avec des produits tagués, elle apparaît ici.
-            </p>
+            <p className="px-5 py-4 text-sm text-muted">{t.noNews}</p>
           )}
-          <p className="border-t border-line px-5 py-2.5 text-xs text-muted">
-            Tu reçois aussi ces nouveautés par e-mail, une fois par jour au plus.{' '}
-            <Link href="/app/compte" className="underline">
-              Régler les alertes e-mail
+          <p className="border-t border-line bg-surface px-5 py-2.5 text-xs text-muted">
+            {t.emailNote}{' '}
+            <Link href="/app/compte" className="font-semibold text-fg underline">
+              {t.emailSettings}
             </Link>
           </p>
         </section>
       )}
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">
-          {rows.length ? `${formatNumber(rows.length)} chaîne${rows.length > 1 ? 's' : ''} dans ta niche` : 'Chaînes de ta niche'}
-        </h2>
-        <nav aria-label="Trier les concurrents" className="flex gap-1 rounded-xl border border-line p-1">
-          {SORTS.map((s) => (
+        <h2 className="text-lg font-bold">{rows.length ? t.countInNiche(f.number(rows.length), rows.length) : t.nicheChannels}</h2>
+        <nav aria-label={t.sort} className="inline-flex rounded-xl border border-line-strong p-1">
+          {(['vues', 'progression'] as const).map((id) => (
             <Link
-              key={s.id}
-              href={s.id === 'vues' ? '/app/concurrents' : `/app/concurrents?tri=${s.id}`}
-              aria-current={sort === s.id ? 'page' : undefined}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium ${sort === s.id ? 'bg-accent-soft text-accent-ink' : 'text-muted hover:text-fg'}`}
+              key={id}
+              href={id === 'vues' ? '/app/concurrents' : `/app/concurrents?tri=${id}`}
+              aria-current={sort === id ? 'page' : undefined}
+              className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${sort === id ? 'bg-fg text-bg' : 'text-muted hover:text-fg'}`}
             >
-              {s.label}
+              {t.sorts[id]}
             </Link>
           ))}
         </nav>
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState icon={Swords} title={`Pas encore de chaîne qui tague des produits ${niche}`}>
-          Tagtout cherche chaque jour de nouvelles chaînes françaises par mots-clés de niche. Elles apparaîtront ici dès qu’elles seront relevées. En attendant,
-          tu peux analyser une chaîne que tu connais avec l’<Link href="/app/espion" className="underline">espion de chaînes</Link>.
+        <EmptyState icon={Swords} title={t.emptyTitle(nicheLabel)}>
+          {t.emptyText}
+          <Link href="/app/espion" className="underline">
+            {t.spyLink}
+          </Link>
+          .
         </EmptyState>
       ) : (
-        <section className="card overflow-hidden">
+        <section className="overflow-hidden rounded-2xl border border-line bg-bg">
           <ol className="divide-y divide-line">
             {rows.map((r, i) => (
-              <li key={r.channel.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:px-5">
+              <li key={r.channel.id} className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-surface/60 sm:flex-row sm:items-center sm:px-5">
                 <Link href={`/app/concurrents/${encodeURIComponent(r.channel.id)}`} className="flex min-w-0 flex-1 items-center gap-3">
-                  <span className="w-6 shrink-0 text-center text-sm font-semibold tabular-nums text-muted">{i + 1}</span>
+                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-bold ${i < 3 ? 'bg-fg text-bg' : 'bg-surface text-muted'}`}>{i + 1}</span>
                   <ChannelAvatar src={r.channel.thumbnail_url} title={r.channel.title} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{r.channel.title}</span>
+                    <span className="block truncate text-sm font-bold">{r.channel.title}</span>
                     <span className="block truncate text-xs text-muted">
                       {[
-                        r.channel.subscribers !== null ? `${formatCompact(r.channel.subscribers)} abonnés` : r.channel.handle,
-                        `${r.nicheProducts} produit${r.nicheProducts > 1 ? 's' : ''} ${niche}`,
-                        `${r.videos} vidéo${r.videos > 1 ? 's' : ''} avec produits`,
-                        r.lastTaggedAt ? `dernière ${formatAgo(r.lastTaggedAt)}` : null,
+                        r.channel.subscribers !== null ? m.common.subscribers(f.compact(r.channel.subscribers)) : r.channel.handle,
+                        t.rowNiche(r.nicheProducts, nicheLabel),
+                        t.rowVideos(r.videos),
+                        r.lastTaggedAt ? t.last(f.ago(r.lastTaggedAt)) : null,
                       ]
                         .filter(Boolean)
                         .join(' · ')}
                     </span>
                   </span>
                 </Link>
-                <div className="flex items-center justify-between gap-4 pl-9 sm:justify-end sm:pl-0">
+                <div className="flex items-center justify-between gap-4 pl-10 sm:justify-end sm:pl-0">
                   <div className="text-right">
-                    <p className="text-sm font-semibold tabular-nums">{formatCompact(r.views30)}</p>
-                    <p className="text-xs text-muted">vues 30 j</p>
+                    <p className="text-sm font-bold tabular-nums">{f.compact(r.views30)}</p>
+                    <p className="text-[11px] text-muted">{t.views30}</p>
                   </div>
                   <div className="w-20 text-right">
-                    <Progression value={r.progression} />
+                    <Progression value={r.progression} locale={locale} newLabel={t.nouveau} />
                   </div>
-                  <WatchButton channelId={r.channel.id} watched={watchedIds.has(r.channel.id)} compact />
-                  <Link href={`/app/concurrents/${encodeURIComponent(r.channel.id)}`} className="hidden text-muted hover:text-fg sm:block" aria-label={`Voir ${r.channel.title}`}>
+                  <WatchButton channelId={r.channel.id} watched={watchedIds.has(r.channel.id)} compact labels={watchLabels} />
+                  <Link href={`/app/concurrents/${encodeURIComponent(r.channel.id)}`} className="hidden text-muted hover:text-fg sm:block" aria-label={t.see(r.channel.title)}>
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 </div>
@@ -276,10 +274,7 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
           </ol>
         </section>
       )}
-      <p className="mt-3 text-xs text-muted">
-        Vues 30 j : vues gagnées en 30 jours par les vidéos avec produits de la chaîne. Progression : vues par jour des 7 derniers jours comparées aux 23
-        jours d’avant.
-      </p>
+      <p className="mt-3 text-xs text-muted">{t.legend}</p>
     </>
   );
 }

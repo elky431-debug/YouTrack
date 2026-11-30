@@ -1,10 +1,15 @@
 import type { Metadata } from 'next';
 import { LegalPage, Todo } from '@/components/public/legal';
+import { getRequestLocale } from '@/lib/auth/session';
 import { BRAND } from '@/lib/brand';
+import { LegalNoticeEn } from './content-en';
 
-export const metadata: Metadata = { title: 'Mentions légales' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: getRequestLocale() === 'en' ? 'Legal notice' : 'Mentions légales' };
+}
 
 export default function MentionsLegalesPage() {
+  if (getRequestLocale() === 'en') return <LegalNoticeEn />;
   return (
     <LegalPage title="Mentions légales" updated="30 novembre 2026">
       <section>

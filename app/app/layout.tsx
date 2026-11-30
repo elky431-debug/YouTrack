@@ -3,18 +3,28 @@ import { AppShell } from '@/components/app/shell';
 import { requireSubscriber } from '@/lib/auth/session';
 import { getCatalog } from '@/lib/catalog';
 import { unseenNewsCount } from '@/lib/competitors';
-import { getRepo } from '@/lib/db';
 import { hasSampleData } from '@/lib/data/sample';
+import { getRepo } from '@/lib/db';
+import { messages } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const viewer = await requireSubscriber();
-  const [catalog, watched] = await Promise.all([getCatalog(), getRepo().listWatchedCompetitors(viewer.user.id)]);
+  const [catalog, watched] = await Promise.all([getCatalog(viewer.market), getRepo().listWatchedCompetitors(viewer.user.id)]);
   // Pastille « Mes concurrents » : nouvelles vidéos avec produits de ses concurrents surveillés, pas encore vues.
   const news = unseenNewsCount(catalog, watched);
+  const plans = messages(viewer.locale).nav.plan;
+  const plan = viewer.isAdmin ? plans.admin : viewer.freeAccess ? plans.free : viewer.profile.plan === 'fondateur' ? plans.fondateur : plans.tagtout;
   return (
-    <AppShell email={viewer.user.email} isAdmin={viewer.isAdmin} sample={hasSampleData(catalog)} badges={{ '/app/concurrents': news }}>
+    <AppShell
+      user={{ email: viewer.user.email, initial: (viewer.user.email[0] ?? '?').toUpperCase(), plan }}
+      isAdmin={viewer.isAdmin}
+      sample={hasSampleData(catalog)}
+      badges={{ '/app/concurrents': news }}
+      locale={viewer.locale}
+      market={viewer.market}
+    >
       {children}
     </AppShell>
   );

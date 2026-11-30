@@ -71,6 +71,16 @@ Page « Mes concurrents » sous Produits gagnants, mise en avant sur l'accueil a
 | Découverte de chaînes | 10 recherches YouTube par jour à 7 h (sur 20 permises), chaînes françaises d'au moins 500 abonnés. | `lib/jobs/discover.ts` |
 | Niches proposées | Les 12 catégories des produits (Cuisine, Maison, Bricolage, Jardin, Beauté, Santé, High-tech, Mode, Sport, Enfants, Animaux, Auto). | `lib/categories.ts` |
 
+## France + États-Unis et nouveau design (30 novembre 2026)
+
+- Chaque abonné choisit son pays (France ou États-Unis) à l'abonnement, modifiable dans le compte ; chaque page ne montre
+  que les chaînes, vidéos et produits de ce pays. Relevés, budgets Apify (1 $ par jour et par pays) et plafonds Nexscope
+  séparés, plafond de 30 $ par mois commun aux deux pays.
+- Site, appli et e-mail d'alerte en français ou en anglais (langue du navigateur, sélecteur FR | EN). Offres américaines :
+  29 $/mois et fondateur 17 $/mois (100 ventes).
+- Admin : tableau de comparaison France / États-Unis (inscriptions, abonnés, coûts).
+- Design de Tracktout en rouge, blanc et noir, partout (accueil, appli, admin, pages légales, e-mail).
+
 ## À faire avant le lancement (dans l'ordre du plan)
 
 1. **Tester l'actor Apify sur 10 chaînes** (`npm run apify:test`) : le format de sortie de `s-r/youtube-shopping-scraper`
@@ -92,4 +102,11 @@ Page « Mes concurrents » sous Produits gagnants, mise en avant sur l'accueil a
 | Classement | Par vues gagnées sur la période (pas par vues totales) : met en avant ce qui monte maintenant. | `lib/ranking.ts` |
 | Pack Tracktout + Tagtout (−30 %) | Pas dans le code : à créer comme offre groupée dans Whop. | Whop |
 | Affiliation des formateurs | Programme d'affiliation Whop à 30 % (et non les codes partenaires de Tracktout). | Whop |
+| Pays par défaut | Navigateur en anglais (ou autre langue que le français) ⇒ États-Unis proposé à l'abonnement ; français ⇒ France. Toujours modifiable. | `marketForLocale` (`lib/auth/session.ts`) |
+| Places fondateur aux États-Unis | 100 ventes à 17 $, comptées à part des 100 françaises. | `lib/plans.ts` |
+| Liste de départ US | 100 chaînes candidates américaines au plus, trouvées par les recherches en anglais ; l'admin choisit celles qui entrent dans le relevé. | `lib/jobs/discover.ts` |
+| Chiffres de l'accueil en anglais | Faits vrais du produit (2 pays, relevé quotidien, aucune connexion à la chaîne) : pas de chiffre du marché américain non vérifié. | `lib/i18n/messages/en.ts` |
+| Admin | Reste en français (usage interne). | — |
+| Menu « noir » | Menu à fond blanc, icônes et textes noirs, élément actif rouge ; le noir plein sert aux en-têtes de tableaux, badges forts et bandeaux de l'accueil (plus lisible qu'un menu entièrement noir). Facile à passer en fond noir si tu préfères. | `components/app/sidebar.tsx` |
+| Pages légales en anglais | Traduction de courtoisie, le français fait foi ; mêmes champs à compléter. | `app/*/content-en.tsx` |
 | Taux de commission | Chaque abonné voit son taux constaté (commission ÷ ventes). Le taux moyen par produit, tous abonnés confondus (« donnée exclusive »), est pour la version 2. | — |

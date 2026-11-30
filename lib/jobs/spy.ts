@@ -5,6 +5,7 @@ import type { Repo } from '@/lib/db';
 import type { Channel } from '@/lib/db/types';
 import { getProvider } from '@/lib/data/provider';
 import { isYoutubeConfigured, resolveChannel } from '@/lib/data/youtube';
+import { DEFAULT_MARKET, type Market } from '@/lib/markets';
 import { channelKey, parseChannelUrl } from '@/lib/youtube-urls';
 import { ingestTags } from './ingest';
 import { apifyBudgetLeft, applyVideoRun, detectNewVideos, startVideoRun, WORST_COST_PER_VIDEO_USD } from './video-scan';
@@ -19,8 +20,14 @@ export const SPY_MAX_VIDEOS = 10;
 const SPY_STALE_MS = 30 * 60_000;
 const maxKey = (runId: string) => `apify:plafond:${runId}`;
 
+/** Raisons d'un refus, traduites à l'écran (`messages.spy.errors`). */
+export type SpyErrorCode = 'adresse' | 'indisponible' | 'introuvable' | 'quota' | 'pause';
+
 export class SpyError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly code: SpyErrorCode = 'indisponible',
+  ) {
     super(message);
     this.name = 'SpyError';
   }
@@ -35,15 +42,15 @@ function isFresh(channel: Channel, now: Date): boolean {
  * base. Sinon : ses 10 dernières vidéos sont lues gratuitement (API YouTube Data) et seules celles jamais scannées
  * partent chez Apify, en un passage. Renvoie l'identifiant de la chaîne (la page de résultats suit l'analyse).
  */
-export async function requestChannelScan(repo: Repo, userId: string, input: string, now = new Date()): Promise<string> {
+export async function requestChannelScan(repo: Repo, userId: string, input: string, now = new Date(), market: Market = DEFAULT_MARKET): Promise<string> {
   const ref = parseChannelUrl(input);
-  if (!ref) throw new SpyError('Adresse de chaîne non reconnue. Colle un lien du type youtube.com/@pseudo ou youtube.com/channel/UC…');
+  if (!ref) throw new SpyError('Adresse de chaîne non reconnue. Colle un lien du type youtube.com/@pseudo ou youtube.com/channel/UC…', 'adresse');
   const provider = getProvider();
   const live = provider.name !== 'exemple';
-  if (live && !isYoutubeConfigured()) throw new SpyError('L’espion de chaînes est momentanément indisponible. Réessaie plus tard.');
+  if (live && !isYoutubeConfigured()) throw new SpyError('L’espion de chaînes est momentanément indisponible. Réessaie plus tard.', 'indisponible');
 
   const resolved = isYoutubeConfigured() ? await resolveChannel(ref).catch(() => null) : null;
-  if (isYoutubeConfigured() && !resolved) throw new SpyError('Chaîne introuvable sur YouTube. Vérifie le lien.');
+  if (isYoutubeConfigured() && !resolved) throw new SpyError('Chaîne introuvable sur YouTube. Vérifie le lien.', 'introuvable');
   const handle = resolved?.handle ?? (ref.kind === 'handle' ? ref.handle : null);
   let channel = (resolved ? await repo.getChannel(resolved.id) : null) ?? (handle ? await repo.findChannelByHandle(handle) : null) ?? (ref.kind === 'id' ? await repo.getChannel(ref.id) : null);
   if (!channel && ref.kind === 'legacy') channel = await repo.getChannel(channelKey(ref));
@@ -63,6 +70,7 @@ export async function requestChannelScan(repo: Repo, userId: string, input: stri
         thumbnail_url: resolved?.thumbnail ?? undefined,
         country: resolved?.country ?? undefined,
         source: 'utilisateur',
+        market,
         watched: false,
       },
     ]);
@@ -88,14 +96,14 @@ export async function requestChannelScan(repo: Repo, userId: string, input: stri
 
   const since = new Date(now.getTime() - 24 * 3_600_000).toISOString();
   if ((await repo.listChannelScans(userId, since)).length >= SPY_DAILY_LIMIT) {
-    throw new SpyError(`Tu as lancé ${SPY_DAILY_LIMIT} analyses de nouvelles chaînes ces dernières 24 heures. Réessaie plus tard (les chaînes déjà analysées restent consultables).`);
+    throw new SpyError(`Tu as lancé ${SPY_DAILY_LIMIT} analyses de nouvelles chaînes ces dernières 24 heures. Réessaie plus tard (les chaînes déjà analysées restent consultables).`, 'quota');
   }
-  const budget = await apifyBudgetLeft(repo, 'espion', now);
+  const budget = await apifyBudgetLeft(repo, 'espion', now, channel.market ?? market);
   if (budget < 0.01) {
-    throw new SpyError('Les analyses de nouvelles chaînes sont en pause jusqu’à demain. Les chaînes déjà analysées restent consultables.');
+    throw new SpyError('Les analyses de nouvelles chaînes sont en pause jusqu’à demain. Les chaînes déjà analysées restent consultables.', 'pause');
   }
   const maxCharge = Math.min(budget, todo.length * WORST_COST_PER_VIDEO_USD);
-  const runId = await startVideoRun(repo, todo.map((q) => q.video_id), maxCharge);
+  const runId = await startVideoRun(repo, todo.map((q) => q.video_id), maxCharge, channel.market ?? market);
   await repo.setSetting(maxKey(runId), maxCharge);
   await repo.updateChannel(channel.id, { last_run_id: runId, last_run_status: 'en_cours', last_run_started_at: now.toISOString() });
   await repo.addChannelScan(userId, channel.id);
@@ -123,12 +131,12 @@ export async function pollChannelScan(repo: Repo, channelId: string, now = new D
     if (state.status === 'echec') {
       const queued = await repo.listQueueByRun(runId);
       await repo.assignRun(queued.map((q) => q.video_id), null);
-      await recordApifyCost(repo, state.costUsd ?? 0, now);
+      await recordApifyCost(repo, state.costUsd ?? 0, now, channel.market ?? DEFAULT_MARKET);
       await repo.updateChannel(channel.id, { last_run_status: 'echec' });
       return repo.getChannel(channel.id);
     }
     const maxCharge = Number(await repo.getSetting(maxKey(runId))) || SPY_MAX_VIDEOS * WORST_COST_PER_VIDEO_USD;
-    await applyVideoRun(repo, { runId, state, maxChargeUsd: maxCharge, now, channelId: channel.id });
+    await applyVideoRun(repo, { runId, state, maxChargeUsd: maxCharge, now, channelId: channel.id, market: channel.market ?? DEFAULT_MARKET });
     await repo.updateChannel(channel.id, { last_run_status: 'termine', last_scraped_at: now.toISOString() });
     clearCatalogCache();
     return repo.getChannel(channel.id);
@@ -145,7 +153,7 @@ export async function pollChannelScan(repo: Repo, channelId: string, now = new D
     await repo.renameChannel(channel.id, realId);
     targetId = realId;
   }
-  await ingestTags(repo, state.tags, { today: parisDay(now), nowIso: now.toISOString(), channelId: targetId, newChannelSource: 'utilisateur' });
+  await ingestTags(repo, state.tags, { today: parisDay(now), nowIso: now.toISOString(), channelId: targetId, newChannelSource: 'utilisateur', market: channel.market ?? DEFAULT_MARKET });
   await repo.updateChannel(targetId, { last_run_status: 'termine', last_scraped_at: now.toISOString() });
   clearCatalogCache();
   return repo.getChannel(targetId);

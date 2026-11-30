@@ -1,6 +1,7 @@
 import { getRepo, type Repo } from '@/lib/db';
 import type { PaidPlanId, PlanId, Profile, Subscription } from '@/lib/db/types';
 import { isLocalLoginAllowed, isWhopConfigured } from '@/lib/env';
+import { DEFAULT_MARKET, type Market } from '@/lib/markets';
 import { PLANS } from '@/lib/plans';
 import { BillingUnavailableError, createWhopCheckout, whopManageUrl, WHOP_ORDERS_URL, type MembershipChange } from './whop';
 
@@ -10,19 +11,19 @@ const LIVE = ['active', 'trialing', 'past_due'];
 
 export class SeatsFullError extends Error {
   constructor() {
-    super('Les 100 places de l’offre fondateur sont prises.');
+    super('Les 100 places de l’offre fondateur de ce marché sont prises.');
     this.name = 'SeatsFullError';
   }
 }
 
 /**
- * Places restantes d'une offre limitée (null : illimitée). L'offre fondateur est limitée à 100 VENTES : un abonnement
- * résilié ne libère pas sa place.
+ * Places restantes d'une offre limitée (null : illimitée), par marché. L'offre fondateur est limitée à 100 VENTES dans
+ * chaque marché : un abonnement résilié ne libère pas sa place.
  */
-export async function remainingSeats(plan: PaidPlanId, repo: Repo = getRepo()): Promise<number | null> {
+export async function remainingSeats(plan: PaidPlanId, market: Market = DEFAULT_MARKET, repo: Repo = getRepo()): Promise<number | null> {
   const seats = PLANS[plan].seats;
   if (seats === null) return null;
-  return Math.max(0, seats - (await repo.countPlanSales(plan)));
+  return Math.max(0, seats - (await repo.countPlanSales(plan, market)));
 }
 
 /** Plan du compte d'après ses abonnements en cours : fondateur l'emporte (même accès, prix gardé). */
@@ -56,17 +57,25 @@ export async function applyMembershipChange(change: MembershipChange, repo: Repo
  * sinon, paiement indisponible. L'offre fondateur est refusée une fois les 100 places prises.
  */
 /** `waivedAt` : date de la renonciation au droit de rétractation (case cochée), obligatoire pour ouvrir un paiement. */
-export async function startCheckout(profile: Profile, plan: PaidPlanId, siteUrl: string, consent: { waivedAt: string }, repo: Repo = getRepo()): Promise<string> {
-  const left = await remainingSeats(plan, repo);
+export async function startCheckout(
+  profile: Profile,
+  plan: PaidPlanId,
+  siteUrl: string,
+  consent: { waivedAt: string },
+  market: Market = DEFAULT_MARKET,
+  repo: Repo = getRepo(),
+): Promise<string> {
+  const left = await remainingSeats(plan, market, repo);
   if (left !== null && left <= 0) throw new SeatsFullError();
-  if (isWhopConfigured()) return createWhopCheckout(profile, plan, siteUrl, consent.waivedAt);
+  if (isWhopConfigured()) return createWhopCheckout(profile, plan, market, siteUrl, consent.waivedAt);
   if (!isLocalLoginAllowed()) throw new BillingUnavailableError();
   const now = new Date();
   await applySubscription(
     {
-      id: `simule_${profile.id}_${plan}`,
+      id: `simule_${profile.id}_${plan}_${market}`,
       user_id: profile.id,
       plan,
+      market,
       status: 'active',
       provider: 'simule',
       current_period_end: new Date(now.getTime() + 30 * 86_400_000).toISOString(),

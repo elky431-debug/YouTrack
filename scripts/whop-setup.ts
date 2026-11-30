@@ -2,12 +2,14 @@ import './load-env';
 import { BRAND } from '@/lib/brand';
 import { toCents, whopAccountId, whopRequest, WHOP_API_VERSION, WHOP_WEBHOOK_EVENTS } from '@/lib/billing/whop';
 import { env, isWhopConfigured } from '@/lib/env';
-import { PAID_PLANS, PLANS } from '@/lib/plans';
+import { ALL_OFFERS } from '@/lib/plans';
 
 /**
- * Crée chez Whop, sans doublon, le produit « Tagtout » et ses deux offres mensuelles (sku tagtout_mensuel et
- * fondateur_mensuel, prix TTC), et avec --webhook=https://… le webhook des abonnements. Ne modifie jamais une offre
- * existante : un écart est signalé. L'affiliation à 30 % se règle dans le tableau de bord Whop.
+ * Crée chez Whop, sans doublon, le produit « Tagtout » et ses quatre offres mensuelles, prix TTC :
+ *  - France, en euros : tagtout_mensuel (24,90 €) et fondateur_mensuel (14,90 €) ;
+ *  - États-Unis, en dollars : tagtout_monthly_usd (29 $) et founder_monthly_usd (17 $).
+ * Avec --webhook=https://… : le webhook des abonnements. Ne modifie jamais une offre existante : un écart est signalé.
+ * L'affiliation à 30 % se règle dans le tableau de bord Whop.
  */
 type Loose = Record<string, unknown>;
 
@@ -27,30 +29,36 @@ async function main() {
 
   const list = await whopRequest<{ data?: Loose[] }>('GET', '/variants', { query: { account_id: accountId, billing_types: ['renewal'], first: 100 } });
   const existing = new Map((list.data ?? []).filter((v) => typeof v.sku === 'string').map((v) => [String(v.sku), v]));
-  for (const plan of PAID_PLANS) {
-    const info = PLANS[plan];
+  const TITLES: Record<string, string> = {
+    tagtout_mensuel: 'Tagtout',
+    fondateur_mensuel: 'Offre fondateur',
+    tagtout_monthly_usd: 'Tagtout (US)',
+    founder_monthly_usd: 'Founder offer (US)',
+  };
+  for (const info of ALL_OFFERS) {
+    const currency = info.currency.toLowerCase();
     let variant: Loose | undefined = existing.get(info.sku);
     if (!variant) {
       variant = await whopRequest('POST', '/variants', {
         body: {
           product_id: productId,
-          title: info.name,
+          title: TITLES[info.sku] ?? info.sku,
           sku: info.sku,
           billing_type: 'renewal',
           billing_period: 30,
-          currency: 'eur',
+          currency,
           initial_price: 0,
           renewal_price: info.priceCents / 100,
           override_tax_type: 'inclusive',
-          metadata: { plan },
+          metadata: { plan: info.plan, market: info.market },
         },
         idempotencyKey: `tagtout-variante-${info.sku}`,
       });
       console.log(`✓ ${info.sku} créée : ${String(variant!.id)}`);
     }
     const v = variant!;
-    const ok = toCents(v.renewal_price) === info.priceCents && String(v.currency) === 'eur';
-    console.log(`${ok ? '✓' : '✗'} ${info.sku} · ${String(v.renewal_price)} ${String(v.currency)}${ok ? '' : ` (attendu ${info.priceCents / 100} eur)`}`);
+    const ok = toCents(v.renewal_price) === info.priceCents && String(v.currency).toLowerCase() === currency;
+    console.log(`${ok ? '✓' : '✗'} ${info.sku} · ${String(v.renewal_price)} ${String(v.currency)}${ok ? '' : ` (attendu ${info.priceCents / 100} ${currency})`}`);
   }
 
   const webhookArg = process.argv.find((a) => a.startsWith('--webhook='));

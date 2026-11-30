@@ -60,6 +60,14 @@ describe('contenu de l’e-mail', () => {
     expect(mail.text).toContain('Ne plus recevoir ces alertes : https://tagtout.fr/desinscription?x=1');
     expect(renderCompetitorDigest(news().slice(0, 1), { siteUrl: 'https://x.fr', unsubscribe: 'https://x.fr/d' }).subject).toBe('Maison <script> : 1 nouvelle vidéo avec produits');
   });
+
+  it('en anglais pour un abonné américain', () => {
+    const mail = renderCompetitorDigest(news(), { siteUrl: 'https://tagtout.fr', unsubscribe: 'https://tagtout.fr/d' }, 'en');
+    expect(mail.subject).toBe('2 of your competitors: 2 new videos with products');
+    expect(mail.html).toContain('lang="en"');
+    expect(mail.html).not.toContain('Ne plus recevoir');
+    expect(mail.html).not.toMatch(/\bnull\b|undefined|—/);
+  });
 });
 
 describe('résumé quotidien des concurrents', () => {

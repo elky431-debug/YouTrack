@@ -30,6 +30,7 @@ Tout est sur la branche `claude/tagtout-youtube-shopping-1yc0bc`. Deux possibili
    4. `0004_cost_control.sql` (file des vidéos, renonciation au droit de rétractation)
    5. `0005_competitors.sql` (Mes concurrents, chaînes candidates)
    6. `0006_email_alerts.sql` (alertes e-mail des concurrents)
+   7. `0007_markets.sql` (France / États-Unis : pays des chaînes, produits, abonnements, pays et langue des abonnés)
 
    Chaque fichier peut être relancé sans risque : il ne recrée pas ce qui existe et ne supprime rien.
 
@@ -102,16 +103,19 @@ Tout est sur la branche `claude/tagtout-youtube-shopping-1yc0bc`. Deux possibili
 
    Il crée, sans doublon :
    - le produit « Tagtout » ;
-   - l'offre `tagtout_mensuel` : 24,90 €/mois ;
-   - l'offre `fondateur_mensuel` : 14,90 €/mois ;
+   - l'offre `tagtout_mensuel` : 24,90 €/mois (France) ;
+   - l'offre `fondateur_mensuel` : 14,90 €/mois (France) ;
+   - l'offre `tagtout_monthly_usd` : 29 $/mois (États-Unis) ;
+   - l'offre `founder_monthly_usd` : 17 $/mois (États-Unis) ;
    - le webhook `https://ton-domaine.fr/api/whop/webhook` (événements d'abonnement).
 
    Recopie le secret du webhook (Developer › Webhooks › le webhook › secret `ws_…`) dans `WHOP_WEBHOOK_SECRET`.
    Tant que le domaine n'est pas branché, tu peux mettre l'adresse `https://<ton-site>.netlify.app`, puis relancer la
    commande avec le domaine à l'étape 4.
-4. **Limiter l'offre fondateur à 100 ventes** : dans Whop, ouvre l'offre « Offre fondateur » et règle sa limite de
-   quantité / stock à **100**. Tagtout vérifie aussi de son côté : au-delà de 100 ventes (abonnements résiliés compris),
-   le bouton affiche « Complet » et le paiement est refusé.
+4. **Limiter les offres fondateur à 100 ventes chacune** : dans Whop, ouvre l'offre « Offre fondateur » (euros) puis
+   « Founder offer » (dollars) et règle pour chacune la limite de quantité / stock à **100**. Tagtout vérifie aussi de
+   son côté, pays par pays : au-delà de 100 ventes (abonnements résiliés compris), le bouton affiche « Complet » et le
+   paiement est refusé.
 5. **Affiliation 30 % récurrente** : Whop › Affiliates (programme d'affiliation) › active-le pour le produit Tagtout, avec
    une commission de **30 %** appliquée **à chaque paiement récurrent** (et pas seulement au premier), sur les deux offres.
    Invite ensuite Freudix, Ophely Lacla et Rom comme affiliés : chacun reçoit son lien.
@@ -165,10 +169,12 @@ e-mail par jour au plus par abonné, désinscription en un clic).
    | `FREE_ACCESS_EMAILS` | adresses des formateurs |
    | `CRON_SECRET` | une longue chaîne au hasard : `openssl rand -hex 32` (secret) |
    | `APIFY_TOKEN` | console Apify › Settings › API & Integrations (secret) |
-   | `APIFY_DAILY_BUDGET_USD` | `1` (budget Apify par jour, espion compris) |
+   | `APIFY_DAILY_BUDGET_USD_FR` | `1` (budget Apify par jour pour la France, espion compris) |
+   | `APIFY_DAILY_BUDGET_USD_US` | `1` (budget Apify par jour pour les États-Unis, espion compris) |
    | `YOUTUBE_API_KEY` | ta clé YouTube Data (secret) : **indispensable**, c'est elle qui détecte gratuitement les nouvelles vidéos |
    | `NEXSCOPE_API_KEY` | ta clé Nexscope (secret) |
-   | `NEXSCOPE_DAILY_CREDITS` | `300` (modifiable ensuite dans l'admin) |
+   | `NEXSCOPE_DAILY_CREDITS_FR` | `300` (amazon.fr, modifiable ensuite dans l'admin) |
+   | `NEXSCOPE_DAILY_CREDITS_US` | `300` (amazon.com, modifiable ensuite dans l'admin) |
    | `COST_MONTHLY_LIMIT_USD` | `30` (au-delà, plus aucun appel Apify ni Nexscope jusqu'au mois suivant) |
    | `YOUTUBE_SEARCH_DAILY_UNITS` | `2000` (part du quota YouTube gardée pour découvrir des chaînes : 20 recherches par jour) |
    | `WHOP_API_KEY` | étape 2.2 (secret) |

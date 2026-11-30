@@ -1,17 +1,28 @@
-import { CircleAlert, Info } from 'lucide-react';
+import { CircleAlert, CircleCheck, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+/**
+ * Encart (Callout de Tracktout) : neutre sur fond gris clair pour une information ou un avertissement (l'icône le
+ * signale), rouge clair pour une erreur, vert clair pour une confirmation. Pas d'autre couleur.
+ */
 export function Notice({ tone = 'info', children }: { tone?: 'info' | 'warn' | 'error' | 'success'; children: ReactNode }) {
   const styles = {
-    info: 'border-info/20 bg-info-soft text-info',
-    warn: 'border-warn/20 bg-warn-soft text-warn',
-    error: 'border-accent/25 bg-accent-soft text-accent-ink',
-    success: 'border-gain/20 bg-gain-soft text-gain',
+    info: 'border-line bg-surface text-fg',
+    warn: 'border-warn/25 bg-warn-soft text-fg',
+    error: 'border-accent/30 bg-accent-light text-fg',
+    success: 'border-gain/25 bg-gain-soft text-fg',
   }[tone];
-  const Icon = tone === 'info' || tone === 'success' ? Info : CircleAlert;
+  const icon = {
+    info: <Info className="h-4 w-4 text-muted" />,
+    warn: <CircleAlert className="h-4 w-4 text-warn" />,
+    error: <CircleAlert className="h-4 w-4 text-accent-dark" />,
+    success: <CircleCheck className="h-4 w-4 text-gain" />,
+  }[tone];
   return (
-    <div role={tone === 'error' ? 'alert' : 'status'} className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm ${styles}`}>
-      <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+    <div role={tone === 'error' ? 'alert' : 'status'} className={`flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm leading-relaxed ${styles}`}>
+      <span className="mt-0.5 shrink-0" aria-hidden="true">
+        {icon}
+      </span>
       <div className="min-w-0">{children}</div>
     </div>
   );

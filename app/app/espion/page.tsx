@@ -2,16 +2,22 @@ import { ChevronRight, Radar } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SpyForm } from '@/components/spy/spy-form';
-import { ChannelAvatar } from '@/components/ui/thumb';
 import { PageHeader } from '@/components/ui/page-header';
-import { requireSubscriber } from '@/lib/auth/session';
+import { CardTitle } from '@/components/ui/surface';
+import { ChannelAvatar } from '@/components/ui/thumb';
+import { getViewer, requireSubscriber } from '@/lib/auth/session';
 import { getCatalog } from '@/lib/catalog';
 import { getRepo } from '@/lib/db';
 import type { Catalog, Channel } from '@/lib/db/types';
-import { formatAgo, formatCompact } from '@/lib/format';
+import type { Formatters } from '@/lib/format';
+import { messages, type Messages } from '@/lib/i18n';
 import { SPY_DAILY_LIMIT } from '@/lib/jobs/spy';
+import { viewerContext } from '@/lib/viewer-i18n';
 
-export const metadata: Metadata = { title: 'Espion de chaînes' };
+export async function generateMetadata(): Promise<Metadata> {
+  const viewer = await getViewer();
+  return { title: messages(viewer?.locale ?? 'fr').nav.spy };
+}
 
 function productCounts(catalog: Catalog): Map<string, number> {
   const channelOf = new Map(catalog.videos.map((v) => [v.id, v.channel_id]));
@@ -26,15 +32,15 @@ function productCounts(catalog: Catalog): Map<string, number> {
   return new Map([...sets.entries()].map(([k, v]) => [k, v.size]));
 }
 
-function ChannelRow({ channel, products }: { channel: Channel; products: number }) {
+function ChannelRow({ channel, products, m, f }: { channel: Channel; products: number; m: Messages; f: Formatters }) {
   return (
     <li>
-      <Link href={`/app/espion/${encodeURIComponent(channel.id)}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface">
+      <Link href={`/app/espion/${encodeURIComponent(channel.id)}`} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-surface">
         <ChannelAvatar src={channel.thumbnail_url} title={channel.title} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{channel.title}</span>
+          <span className="block truncate text-sm font-semibold">{channel.title}</span>
           <span className="block truncate text-xs text-muted">
-            {[channel.handle, channel.subscribers !== null ? `${formatCompact(channel.subscribers)} abonnés` : null, `${products} produit${products > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}
+            {[channel.handle, channel.subscribers !== null ? m.common.subscribers(f.compact(channel.subscribers)) : null, m.spy.rowProducts(products)].filter(Boolean).join(' · ')}
           </span>
         </span>
         <ChevronRight className="h-4 w-4 text-muted" aria-hidden="true" />
@@ -45,11 +51,18 @@ function ChannelRow({ channel, products }: { channel: Channel; products: number 
 
 export default async function SpyPage() {
   const viewer = await requireSubscriber('/app/espion');
+  const { m, f, market } = viewerContext(viewer);
+  const t = m.spy;
   const repo = getRepo();
   const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
-  const [catalog, recentScans, allScans] = await Promise.all([getCatalog(), repo.listChannelScans(viewer.user.id, since), repo.listChannelScans(viewer.user.id, '1970-01-01')]);
+  const [catalog, recentScans, allScans, spiedChannels] = await Promise.all([
+    getCatalog(market),
+    repo.listChannelScans(viewer.user.id, since),
+    repo.listChannelScans(viewer.user.id, '1970-01-01'),
+    repo.listChannels(),
+  ]);
   const counts = productCounts(catalog);
-  const byId = new Map(catalog.channels.map((c) => [c.id, c]));
+  const byId = new Map(spiedChannels.map((c) => [c.id, c]));
   const mine = [...new Set([...allScans].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((s) => s.channel_id))]
     .map((id) => byId.get(id))
     .filter((c): c is Channel => Boolean(c))
@@ -59,49 +72,41 @@ export default async function SpyPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Espion de chaînes"
-        title="Ce que taguent tes concurrents"
-        description="Colle le lien d’une chaîne YouTube : tu vois tous les produits qu’elle tague, avec les vues de chaque vidéo."
-      />
-      <section className="card mb-6 p-5">
-        <SpyForm />
-        <p className="mt-3 text-xs text-muted">
-          Formats acceptés : youtube.com/@pseudo, youtube.com/channel/UC…, @pseudo. Une chaîne analysée dans les 7 derniers jours s’affiche tout de
-          suite. Nouvelles analyses restantes aujourd’hui : {left} sur {SPY_DAILY_LIMIT}.
-        </p>
+      <PageHeader eyebrow={t.eyebrow} title={t.title} description={t.description} />
+      <section className="mb-6 rounded-2xl border border-line bg-bg p-6">
+        <SpyForm labels={{ label: t.label, placeholder: t.placeholder, submit: t.submit, analysing: t.analysing }} />
+        <p className="mt-3 text-xs text-muted">{t.help(left, SPY_DAILY_LIMIT)}</p>
       </section>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="card overflow-hidden">
-          <h2 className="border-b border-line px-4 py-3 text-sm font-semibold">Tes dernières chaînes espionnées</h2>
+        <section className="overflow-hidden rounded-2xl border border-line bg-bg">
+          <CardTitle>{t.mine}</CardTitle>
           {mine.length ? (
             <ul className="divide-y divide-line">
               {mine.map((c) => (
-                <ChannelRow key={c.id} channel={c} products={counts.get(c.id) ?? 0} />
+                <ChannelRow key={c.id} channel={c} products={counts.get(c.id) ?? 0} m={m} f={f} />
               ))}
             </ul>
           ) : (
-            <p className="px-4 py-6 text-sm text-muted">Aucune pour l’instant. Colle le lien d’une chaîne concurrente ci-dessus.</p>
+            <p className="px-5 py-6 text-sm text-muted">{t.mineEmpty}</p>
           )}
         </section>
-        <section className="card overflow-hidden">
-          <h2 className="flex items-center gap-2 border-b border-line px-4 py-3 text-sm font-semibold">
-            <Radar className="h-4 w-4 text-accent" aria-hidden="true" />
-            Chaînes surveillées par Tagtout
-            <span className="ml-auto text-xs font-normal text-muted">{watched.length} chaînes</span>
-          </h2>
+        <section className="overflow-hidden rounded-2xl border border-line bg-bg">
+          <CardTitle icon={<Radar className="h-4 w-4 text-accent" aria-hidden="true" />} action={<span className="text-xs font-normal text-muted">{t.watchedCount(watched.length)}</span>}>
+            {t.watched}
+          </CardTitle>
           {watched.length ? (
             <ul className="max-h-[480px] divide-y divide-line overflow-y-auto">
               {watched.map((c) => (
-                <ChannelRow key={c.id} channel={c} products={counts.get(c.id) ?? 0} />
+                <ChannelRow key={c.id} channel={c} products={counts.get(c.id) ?? 0} m={m} f={f} />
               ))}
             </ul>
           ) : (
-            <p className="px-4 py-6 text-sm text-muted">La liste des chaînes surveillées est en cours de constitution.</p>
+            <p className="px-5 py-6 text-sm text-muted">{t.watchedEmpty}</p>
           )}
           {watched.length > 0 && (
-            <p className="border-t border-line px-4 py-2 text-xs text-muted">
-              Relevées chaque jour{watched[0].last_scraped_at ? ` · dernier relevé ${formatAgo(watched[0].last_scraped_at)}` : ''}
+            <p className="border-t border-line bg-surface px-5 py-2.5 text-xs text-muted">
+              {t.dailyRefresh}
+              {watched[0].last_scraped_at ? t.lastRefresh(f.ago(watched[0].last_scraped_at)) : ''}
             </p>
           )}
         </section>

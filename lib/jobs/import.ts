@@ -1,5 +1,6 @@
 import { clearCatalogCache } from '@/lib/catalog';
 import { parisDay } from '@/lib/dates';
+import { DEFAULT_MARKET, type Market } from '@/lib/markets';
 import type { Repo } from '@/lib/db';
 import { normalizeItems } from '@/lib/data/normalize';
 import { ingestTags } from './ingest';
@@ -18,6 +19,8 @@ export interface ImportOptions {
   enrich?: boolean;
   /** Nom du fichier, gardé dans l'historique des relevés. */
   source?: string;
+  /** Marché de l'export (geo de l'actor) : FR par défaut. */
+  market?: Market;
   now?: Date;
 }
 
@@ -95,7 +98,7 @@ export async function importApifyItems(repo: Repo, items: unknown[], options: Im
     const group = byDay.get(day)!;
     const read = normalizeItems(group.items);
     skipped += read.skipped;
-    const stats = await ingestTags(repo, read.tags, { today: day, nowIso: group.last, newChannelSource: 'admin' });
+    const stats = await ingestTags(repo, read.tags, { today: day, nowIso: group.last, newChannelSource: 'admin', market: options.market ?? DEFAULT_MARKET });
     skipped += stats.withoutChannel;
     tags += stats.tags;
     for (const t of read.tags) videoIds.add(t.video.id);
@@ -117,7 +120,7 @@ export async function importApifyItems(repo: Repo, items: unknown[], options: Im
   const productIds = new Set(catalog.tags.filter((t) => videoIds.has(t.video_id)).map((t) => t.product_id));
 
   await recomputeGains(repo, parisDay(now));
-  const enrich = options.enrich === false ? null : await enrichAmazonProducts(repo, { now }).catch((error: unknown) => ({ checked: 0, enriched: 0, notFound: 0, message: String(error) }));
+  const enrich = options.enrich === false ? null : await enrichAmazonProducts(repo, { now, market: options.market ?? DEFAULT_MARKET }).catch((error: unknown) => ({ checked: 0, enriched: 0, notFound: 0, message: String(error) }));
   clearCatalogCache();
   const result: ImportResult = {
     items: items.length,

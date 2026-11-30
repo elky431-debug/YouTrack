@@ -7,6 +7,7 @@ import { getProvider } from '@/lib/data/provider';
 import type { ScanState } from '@/lib/data/types';
 import { fetchRecentUploads, resolveChannel } from '@/lib/data/youtube';
 import { env } from '@/lib/env';
+import { DEFAULT_MARKET, MARKET_INFO, type Market } from '@/lib/markets';
 import { parseChannelUrl, videoUrl } from '@/lib/youtube-urls';
 import { ingestTags, type IngestStats } from './ingest';
 
@@ -91,10 +92,13 @@ export async function getCostPerVideo(repo: Repo): Promise<number> {
   return Number.isFinite(v) && v > 0 ? v : DEFAULT_COST_PER_VIDEO_USD;
 }
 
-/** Budget Apify encore disponible aujourd'hui pour `usage` (le relevé laisse la réserve de l'espion). */
-export async function apifyBudgetLeft(repo: Repo, usage: 'releve' | 'espion', now = new Date()): Promise<number> {
+/**
+ * Budget Apify encore disponible aujourd'hui pour `usage` dans un marché (budget du marché, moins la réserve de l'espion
+ * pour le relevé, moins ce qui est déjà dépensé), jamais au-delà de ce qui reste du plafond mensuel commun.
+ */
+export async function apifyBudgetLeft(repo: Repo, usage: 'releve' | 'espion', now = new Date(), market: Market = DEFAULT_MARKET): Promise<number> {
   const reserve = usage === 'releve' ? env.apifySpyReserveUsd : 0;
-  const today = Math.max(0, env.apifyDailyBudgetUsd - reserve - (await apifySpentToday(repo, now)));
+  const today = Math.max(0, env.apifyDailyBudgetUsdFor(market) - reserve - (await apifySpentToday(repo, now, market)));
   return Math.min(today, await monthlyBudgetLeft(repo, now));
 }
 
@@ -102,10 +106,14 @@ export async function apifyBudgetLeft(repo: Repo, usage: 'releve' | 'espion', no
 export const WORST_COST_PER_VIDEO_USD = APIFY_MAX_PRODUCTS_PER_INPUT * APIFY_PRICE_PER_PRODUCT_USD;
 
 /** Lance UN passage Apify sur ces vidéos (adresses de vidéos seulement) et les rattache à ce passage dans la file. */
-export async function startVideoRun(repo: Repo, videoIds: string[], maxChargeUsd: number): Promise<string> {
+export async function startVideoRun(repo: Repo, videoIds: string[], maxChargeUsd: number, market: Market = DEFAULT_MARKET): Promise<string> {
   const runId = await getProvider().startScan(
     videoIds.map((id) => videoUrl(id)),
-    { maxProductsPerInput: APIFY_MAX_PRODUCTS_PER_INPUT, maxChargeUsd: Math.max(0.01, Math.round(maxChargeUsd * 100) / 100) },
+    {
+      maxProductsPerInput: APIFY_MAX_PRODUCTS_PER_INPUT,
+      maxChargeUsd: Math.max(0.01, Math.round(maxChargeUsd * 100) / 100),
+      ...(market === DEFAULT_MARKET ? {} : { country: MARKET_INFO[market].geo }),
+    },
   );
   await repo.assignRun(videoIds, runId);
   return runId;
@@ -125,13 +133,14 @@ export interface AppliedRun {
  */
 export async function applyVideoRun(
   repo: Repo,
-  options: { runId: string; state: ScanState; maxChargeUsd: number; now: Date; channelId?: string },
+  options: { runId: string; state: ScanState; maxChargeUsd: number; now: Date; channelId?: string; market?: Market },
 ): Promise<AppliedRun> {
+  const market = options.market ?? DEFAULT_MARKET;
   const { runId, state, now } = options;
   const nowIso = now.toISOString();
   const queued = await repo.listQueueByRun(runId);
   const ids = queued.map((q) => q.video_id);
-  const stats = await ingestTags(repo, state.tags, { today: parisDay(now), nowIso, channelId: options.channelId });
+  const stats = await ingestTags(repo, state.tags, { today: parisDay(now), nowIso, channelId: options.channelId, market });
   const perVideo = new Map<string, Set<string>>();
   for (const t of state.tags) perVideo.set(t.video.id, (perVideo.get(t.video.id) ?? new Set()).add(`${t.product.merchant}|${t.product.url ?? t.product.title}`));
   const cost = state.costUsd ?? 0;
@@ -140,7 +149,7 @@ export async function applyVideoRun(
   const released = ids.filter((id) => !scannedIds.includes(id));
   await repo.markScanned(scannedIds.map((id) => ({ video_id: id, products_found: perVideo.get(id)?.size ?? 0 })), runId, nowIso);
   if (released.length) await repo.assignRun(released, null);
-  await recordApifyCost(repo, cost, now);
+  await recordApifyCost(repo, cost, now, market);
   if (scannedIds.length && state.costUsd !== null) {
     // Estimation lissée du coût d'une vidéo (moitié ancienne, moitié mesurée).
     const measured = cost / scannedIds.length;

@@ -5,6 +5,7 @@ import type { DailyView } from '@/lib/db/types';
 import { fetchChannels, fetchVideos, isYoutubeConfigured, shortFromDuration } from '@/lib/data/youtube';
 import type { ScrapedTag } from '@/lib/data/types';
 import { cleanProductUrl, merchantName, productKey } from '@/lib/merchants';
+import { DEFAULT_MARKET, marketKey, type Market } from '@/lib/markets';
 import { videoThumbnail } from '@/lib/youtube-urls';
 
 export interface IngestStats {
@@ -22,6 +23,8 @@ export interface IngestOptions {
   channelId?: string;
   /** Statut des chaînes découvertes (jamais modifié pour une chaîne déjà connue). */
   newChannelSource?: 'admin' | 'utilisateur';
+  /** Marché du relevé : les chaînes découvertes y sont rangées et les produits ont des clés propres au marché. */
+  market?: Market;
 }
 
 /**
@@ -31,6 +34,7 @@ export interface IngestOptions {
 export async function ingestTags(repo: Repo, tags: ScrapedTag[], options: IngestOptions): Promise<IngestStats> {
   const stats: IngestStats = { videos: 0, products: 0, tags: 0, withoutChannel: 0 };
   if (!tags.length) return stats;
+  const market = options.market ?? DEFAULT_MARKET;
 
   // 1. Compléments YouTube Data (vidéos puis chaînes).
   const videoIds = [...new Set(tags.map((t) => t.video.id))];
@@ -69,7 +73,7 @@ export async function ingestTags(repo: Repo, tags: ScrapedTag[], options: Ingest
         handle: c.handle ?? existing?.handle ?? undefined,
         subscribers: c.subscribers ?? undefined,
         thumbnail_url: c.thumbnail ?? undefined,
-        ...(existing ? {} : { source: options.newChannelSource ?? 'admin', watched: false }),
+        ...(existing ? {} : { source: options.newChannelSource ?? 'admin', watched: false, market }),
       });
     }
     const yt = ytVideos.get(t.video.id);
@@ -87,10 +91,11 @@ export async function ingestTags(repo: Repo, tags: ScrapedTag[], options: Ingest
       });
     }
     const merchant = merchantName(t.product.merchant, t.product.url);
-    const key = productKey({ merchant, url: t.product.url, externalId: t.product.externalId, title: t.product.title });
+    const key = marketKey(productKey({ merchant, url: t.product.url, externalId: t.product.externalId, title: t.product.title }), market);
     if (!productRows.has(key)) {
       productRows.set(key, {
         key,
+        market,
         title: t.product.title,
         merchant,
         category: categorize(t.product.title, { given: t.product.category, merchant }),

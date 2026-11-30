@@ -173,14 +173,14 @@ export interface SearchHit {
  * Vidéos françaises d'un mot-clé (search.list, 100 unités) : 50 au plus, publiées depuis `publishedAfter`, les plus vues
  * d'abord. Sert seulement à découvrir des chaînes candidates (jamais scannées sans l'accord de l'admin).
  */
-export async function searchVideos(q: string, options: { publishedAfter?: string; max?: number } = {}): Promise<SearchHit[]> {
+export async function searchVideos(q: string, options: { publishedAfter?: string; max?: number; regionCode?: string; relevanceLanguage?: string } = {}): Promise<SearchHit[]> {
   if (!isYoutubeConfigured()) return [];
   const data = await yt<{ items?: Array<{ id?: { videoId?: string }; snippet?: { channelId?: string; channelTitle?: string } }> }>('search', {
     part: 'snippet',
     type: 'video',
     q,
-    regionCode: 'FR',
-    relevanceLanguage: 'fr',
+    regionCode: options.regionCode ?? 'FR',
+    relevanceLanguage: options.relevanceLanguage ?? 'fr',
     order: 'viewCount',
     maxResults: String(Math.min(50, Math.max(1, options.max ?? 50))),
     ...(options.publishedAfter ? { publishedAfter: options.publishedAfter } : {}),

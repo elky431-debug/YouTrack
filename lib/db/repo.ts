@@ -23,12 +23,13 @@ import type {
   Video,
   WatchedCompetitor,
 } from './types';
+import type { Market } from '@/lib/markets';
 
 export type ChannelUpsert = Pick<Channel, 'id' | 'title' | 'url'> & Partial<Omit<Channel, 'id' | 'title' | 'url' | 'created_at'>>;
 export type VideoUpsert = Pick<Video, 'id' | 'channel_id' | 'title' | 'url'> &
   Partial<Pick<Video, 'published_at' | 'is_short' | 'thumbnail_url' | 'views'>>;
 export type ProductUpsert = Pick<Product, 'key' | 'title'> &
-  Partial<Pick<Product, 'merchant' | 'category' | 'price' | 'currency' | 'url' | 'image_url'>>;
+  Partial<Pick<Product, 'merchant' | 'category' | 'price' | 'currency' | 'url' | 'image_url' | 'market'>>;
 
 /**
  * Point d'accès unique aux données : Supabase (production) ou fichier JSON (mode local). Toutes les lectures
@@ -40,15 +41,20 @@ export interface Repo {
   getProfile(id: string): Promise<Profile | null>;
   findProfileByEmail(email: string): Promise<Profile | null>;
   setProfilePlan(id: string, plan: PlanId): Promise<void>;
+  /** Marché et langue choisis par l'abonné. */
+  setProfileSettings(id: string, patch: Partial<Pick<Profile, 'market' | 'locale'>>): Promise<void>;
+  /** Admin : tous les profils et tous les abonnements (comparaison des marchés). */
+  listProfiles(): Promise<Profile[]>;
+  listAllSubscriptions(): Promise<Subscription[]>;
   upsertSubscription(sub: Subscription): Promise<void>;
   listSubscriptions(userId: string): Promise<Subscription[]>;
   /** Ventes d'une offre : tous ses abonnements payés, en cours ou terminés (hors accès offerts), tous comptes confondus. */
-  countPlanSales(plan: PaidPlanId): Promise<number>;
+  countPlanSales(plan: PaidPlanId, market?: Market): Promise<number>;
   /** Enregistre un événement de paiement ; false s'il a déjà été traité (idempotence des webhooks). */
   recordBillingEvent(id: string, type: string): Promise<boolean>;
 
   // Chaînes
-  listChannels(options?: { watched?: boolean }): Promise<Channel[]>;
+  listChannels(options?: { watched?: boolean; market?: Market }): Promise<Channel[]>;
   getChannel(id: string): Promise<Channel | null>;
   findChannelByHandle(handle: string): Promise<Channel | null>;
   upsertChannels(rows: ChannelUpsert[]): Promise<void>;
@@ -92,7 +98,7 @@ export interface Repo {
   deleteVideos(ids: string[]): Promise<void>;
   deleteProducts(ids: string[]): Promise<void>;
   /** Catalogue : produits, tags, vidéos et chaînes. `channelIds` limite aux chaînes données. */
-  loadCatalog(options?: { channelIds?: string[] }): Promise<Catalog>;
+  loadCatalog(options?: { channelIds?: string[]; market?: Market }): Promise<Catalog>;
 
   // Données de l'utilisateur
   listSavedProducts(userId: string): Promise<SavedProduct[]>;
@@ -113,7 +119,7 @@ export interface Repo {
   setWatchedCompetitor(userId: string, channelId: string, watched: boolean): Promise<void>;
   /** Nouveautés vues : `seen_at` de tous ses concurrents surveillés (ou d'un seul). */
   markCompetitorsSeen(userId: string, atIso: string, channelId?: string): Promise<void>;
-  listCandidates(options?: { status?: CandidateStatus; limit?: number }): Promise<ChannelCandidate[]>;
+  listCandidates(options?: { status?: CandidateStatus; limit?: number; market?: Market }): Promise<ChannelCandidate[]>;
   /** Ajoute les candidates inconnues (une chaîne déjà candidate garde sa décision) ; renvoie le nombre ajouté. */
   addCandidates(rows: Array<Omit<ChannelCandidate, 'status' | 'found_at' | 'decided_at'>>, atIso: string): Promise<number>;
   setCandidateStatus(id: string, status: CandidateStatus, atIso: string): Promise<void>;

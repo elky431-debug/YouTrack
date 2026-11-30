@@ -109,7 +109,7 @@ describe('base locale : concurrents et candidates', () => {
     await repo.saveCompetitorProfile({ user_id: 'u2', channel_url: null, channel_id: null, channel_title: null, niche: 'Cuisine', niche_source: 'choix', niche_scores: {} });
     expect((await repo.countNiches()).get('Cuisine')).toBe(2);
 
-    const row = { id: 'UCnouvelle', title: 'Nouvelle', handle: '@nouvelle', url: 'https://www.youtube.com/@nouvelle', subscribers: 2000, thumbnail_url: null, country: 'FR', niche: 'Cuisine', keyword: 'test air fryer', origin: 'recherche' as const };
+    const row = { id: 'UCnouvelle', title: 'Nouvelle', handle: '@nouvelle', url: 'https://www.youtube.com/@nouvelle', subscribers: 2000, thumbnail_url: null, country: 'FR', niche: 'Cuisine', keyword: 'test air fryer', origin: 'recherche' as const, market: 'FR' as const };
     expect(await repo.addCandidates([row, row], '2026-11-30T07:00:00Z')).toBe(1);
     await repo.setCandidateStatus('UCnouvelle', 'ignoree', '2026-11-30T08:00:00Z');
     // Déjà candidate (même ignorée) : jamais reproposée.

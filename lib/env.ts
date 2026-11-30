@@ -54,7 +54,13 @@ export const env = {
    * il fixe le nombre de produits lus par chaîne et le plafond de chaque passage.
    */
   get apifyDailyBudgetUsd() {
-    const n = Number(read('APIFY_DAILY_BUDGET_USD'));
+    const n = Number(read('APIFY_DAILY_BUDGET_USD_FR') || read('APIFY_DAILY_BUDGET_USD'));
+    return Number.isFinite(n) && n > 0 ? n : 1;
+  },
+  /** Budget Apify par jour et par marché (APIFY_DAILY_BUDGET_USD_FR / _US, 1 $ chacun par défaut). */
+  apifyDailyBudgetUsdFor(market: 'FR' | 'US'): number {
+    if (market === 'FR') return this.apifyDailyBudgetUsd;
+    const n = Number(read('APIFY_DAILY_BUDGET_USD_US'));
     return Number.isFinite(n) && n > 0 ? n : 1;
   },
   /**
@@ -85,7 +91,11 @@ export const env = {
   },
   /** Plafond de crédits Nexscope par jour par défaut (modifiable ensuite dans l'admin). */
   get nexscopeDailyCredits() {
-    return positiveInt(read('NEXSCOPE_DAILY_CREDITS'), 300);
+    return positiveInt(read('NEXSCOPE_DAILY_CREDITS_FR') || read('NEXSCOPE_DAILY_CREDITS'), 300);
+  },
+  /** Plafond de crédits Nexscope par jour et par marché (NEXSCOPE_DAILY_CREDITS_FR / _US, 300 par défaut). */
+  nexscopeDailyCreditsFor(market: 'FR' | 'US'): number {
+    return market === 'FR' ? this.nexscopeDailyCredits : positiveInt(read('NEXSCOPE_DAILY_CREDITS_US'), 300);
   },
   /** Prix d'un crédit Nexscope en dollars (défaut : forfait mesuré par Tracktout, 19 $ pour 24 000 crédits). */
   get nexscopeUsdPerCredit() {

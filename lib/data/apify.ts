@@ -73,7 +73,7 @@ export function buildActorInput(
   max: number,
   template = env.apifyInputTemplate,
   country = env.apifyCountry,
-  options: { maxProductsPerInput?: number; maxVideosPerSearch?: number } = {},
+  options: { maxProductsPerInput?: number; maxVideosPerSearch?: number; language?: string } = {},
 ): Record<string, unknown> {
   if (template) {
     const filled = template
@@ -96,7 +96,7 @@ export function buildActorInput(
     include_shorts: true,
     include_description_links: false,
     geo: country,
-    language: 'fr',
+    language: options.language ?? (country === 'US' ? 'en' : 'fr'),
   };
 }
 
@@ -114,7 +114,7 @@ export class ApifyProvider implements ShoppingDataProvider {
 
   async startScan(channelUrls: string[], options: ScanOptions = {}): Promise<string> {
     const max = options.maxVideosPerChannel ?? env.apifyMaxVideosPerChannel;
-    const input = buildActorInput(channelUrls, max, env.apifyInputTemplate, env.apifyCountry, { maxProductsPerInput: options.maxProductsPerInput });
+    const input = buildActorInput(channelUrls, max, env.apifyInputTemplate, options.country ?? env.apifyCountry, { maxProductsPerInput: options.maxProductsPerInput });
     return this.startRun(input, { maxChargeUsd: options.maxChargeUsd ?? env.apifyMaxChargeUsd, timeoutSecs: 3600 });
   }
 

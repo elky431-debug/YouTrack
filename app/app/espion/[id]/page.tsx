@@ -7,22 +7,26 @@ import { SpyForm } from '@/components/spy/spy-form';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FormatBadge } from '@/components/ui/format-badge';
 import { Notice } from '@/components/ui/notice';
-import { Stat } from '@/components/ui/stat';
-import { ChannelAvatar, ProductThumb, VideoThumb } from '@/components/ui/thumb';
 import { Rating } from '@/components/ui/rating';
+import { Stat } from '@/components/ui/stat';
+import { CardTitle } from '@/components/ui/surface';
+import { ChannelAvatar, ProductThumb, VideoThumb } from '@/components/ui/thumb';
 import { requireSubscriber } from '@/lib/auth/session';
 import { getRepo } from '@/lib/db';
-import { formatAgo, formatCompact, formatDay, formatNumber, priceOrNull } from '@/lib/format';
 import { channelSummary } from '@/lib/ranking';
+import { viewerContext } from '@/lib/viewer-i18n';
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const channel = await getRepo().getChannel(decodeURIComponent(params.id));
-  return { title: channel ? `Espion · ${channel.title}` : 'Espion de chaînes' };
+  return { title: channel?.title ?? 'Tagtout' };
 }
 
 export default async function ChannelSpyPage({ params }: { params: { id: string } }) {
   const id = decodeURIComponent(params.id);
-  await requireSubscriber(`/app/espion/${params.id}`);
+  const viewer = await requireSubscriber(`/app/espion/${params.id}`);
+  const { m, f, locale } = viewerContext(viewer);
+  const t = m.spy;
+  const d = t.detail;
   const repo = getRepo();
   const channel = await repo.getChannel(id);
   if (!channel) {
@@ -35,113 +39,109 @@ export default async function ChannelSpyPage({ params }: { params: { id: string 
   const summary = channelSummary(catalog, channel.id);
   const running = channel.last_run_status === 'en_cours';
   const failed = channel.last_run_status === 'echec';
+  const fmt = { short: m.common.short, long: m.common.long };
 
   return (
     <>
-      <Link href="/app/espion" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg">
+      <Link href="/app/espion" className="-ml-2 mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-fg/5 hover:text-fg">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Espion de chaînes
+        {d.back}
       </Link>
-      <header className="card mb-5 flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+      <header className="mb-6 flex flex-col gap-4 rounded-2xl border border-line bg-bg p-6 sm:flex-row sm:items-center">
         <ChannelAvatar src={channel.thumbnail_url} title={channel.title} size="lg" />
         <div className="min-w-0 flex-1">
-          <p className="eyebrow mb-1">{channel.watched ? 'Chaîne surveillée chaque jour' : 'Chaîne espionnée'}</p>
-          <h1 className="truncate text-2xl font-bold">{channel.title}</h1>
+          <p className="eyebrow mb-1.5">{channel.watched ? d.watched : d.spied}</p>
+          <h1 className="truncate text-2xl font-bold tracking-tight">{channel.title}</h1>
           <p className="mt-0.5 text-sm text-muted">
-            {[channel.handle, channel.subscribers !== null ? `${formatNumber(channel.subscribers)} abonnés` : null, channel.last_scraped_at ? `analysée ${formatAgo(channel.last_scraped_at)}` : null]
+            {[channel.handle, channel.subscribers !== null ? m.common.subscribers(f.number(channel.subscribers)) : null, channel.last_scraped_at ? d.analysed(f.ago(channel.last_scraped_at)) : null]
               .filter(Boolean)
               .join(' · ')}
           </p>
         </div>
         <a href={channel.url} target="_blank" rel="noopener noreferrer" className="btn-secondary">
-          Ouvrir sur YouTube
+          {d.open}
           <ExternalLink className="h-4 w-4" aria-hidden="true" />
         </a>
       </header>
 
       {running && (
-        <div className="mb-5">
+        <div className="mb-6">
           <ScanPoller channelId={channel.id} />
-          <div className="card flex items-center gap-3 p-5" role="status">
+          <div className="flex items-center gap-3 rounded-2xl border border-line bg-bg p-5" role="status">
             <LoaderCircle className="h-5 w-5 animate-spin text-accent" aria-hidden="true" />
             <div>
-              <p className="font-medium">Analyse des vidéos en cours…</p>
-              <p className="text-sm text-muted">Tagtout lit les produits tagués sur les nouvelles vidéos parmi les 10 dernières. Ça prend en général une à trois minutes ; la page se met à jour toute seule.</p>
+              <p className="font-semibold">{d.running}</p>
+              <p className="text-sm text-muted">{d.runningText}</p>
             </div>
           </div>
         </div>
       )}
       {failed && (
-        <div className="mb-5 space-y-3">
-          <Notice tone="error">La dernière analyse de cette chaîne a échoué. Relance-la :</Notice>
-          <SpyForm defaultUrl={channel.url} label="Relancer l’analyse" />
+        <div className="mb-6 space-y-3">
+          <Notice tone="error">{d.failed}</Notice>
+          <SpyForm defaultUrl={channel.url} labels={{ label: t.label, placeholder: t.placeholder, submit: t.relaunch, analysing: t.analysing }} />
         </div>
       )}
 
-      <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Vidéos avec produits" value={formatNumber(summary.videos.length)} />
-        <Stat label="Produits tagués" value={formatNumber(summary.products.length)} />
-        <Stat label="Vues de ces vidéos" value={formatCompact(summary.totalViews)} />
-        <Stat label="Shorts" value={formatNumber(summary.videos.filter((v) => v.video.is_short).length)} hint={`sur ${summary.videos.length} vidéos`} />
+      <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label={d.videos} value={f.number(summary.videos.length)} />
+        <Stat label={d.products} value={f.number(summary.products.length)} />
+        <Stat label={d.views} value={f.compact(summary.totalViews)} />
+        <Stat label={d.shorts} value={f.number(summary.videos.filter((v) => v.video.is_short).length)} hint={d.shortsHint(summary.videos.length)} />
       </section>
 
       {summary.products.length === 0 ? (
         !running && (
-          <EmptyState icon={PackageSearch} title="Aucun produit tagué trouvé">
-            Cette chaîne ne tague pas de produits YouTube Shopping sur ses dernières vidéos, ou elle n’est pas encore dans le programme.
+          <EmptyState icon={PackageSearch} title={d.emptyTitle}>
+            {d.emptyText}
           </EmptyState>
         )
       ) : (
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-          <section className="card overflow-hidden">
-            <h2 className="border-b border-line px-5 py-4 text-base font-semibold">Produits tagués</h2>
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+          <section className="overflow-hidden rounded-2xl border border-line bg-bg">
+            <CardTitle>{d.productsTitle}</CardTitle>
             <ul className="divide-y divide-line">
               {summary.products.map((p) => (
                 <li key={p.product.id} className="flex items-center gap-3 px-5 py-3">
                   <ProductThumb src={p.product.image_url} merchant={p.product.merchant} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <Link href={`/app/produits/${p.product.id}`} className="line-clamp-2 text-sm font-medium hover:underline">
+                    <Link href={`/app/produits/${p.product.id}`} className="line-clamp-2 text-sm font-semibold hover:underline">
                       {p.product.title}
                     </Link>
                     <p className="mt-0.5 text-xs text-muted">
-                      {[
-                        p.product.merchant,
-                        priceOrNull(p.product.price, p.product.currency),
-                        `${p.videos.length} vidéo${p.videos.length > 1 ? 's' : ''}`,
-                        p.lastPublishedAt ? `dernière ${formatAgo(p.lastPublishedAt)}` : null,
-                      ]
+                      {[p.product.merchant, f.priceOrNull(p.product.price, p.product.currency), m.common.videos(p.videos.length), p.lastPublishedAt ? d.lastOne(f.ago(p.lastPublishedAt)) : null]
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
-                    <Rating value={p.product.rating} count={p.product.reviews_count} />
+                    <Rating value={p.product.rating} count={p.product.reviews_count} locale={locale} />
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-sm font-semibold">{formatCompact(p.totalViews)}</p>
-                    <p className="text-xs text-muted">vues</p>
+                    <p className="text-sm font-bold">{f.compact(p.totalViews)}</p>
+                    <p className="text-xs text-muted">{m.common.views}</p>
                   </div>
                 </li>
               ))}
             </ul>
           </section>
-          <section className="card overflow-hidden">
-            <h2 className="border-b border-line px-5 py-4 text-base font-semibold">Vidéos et leurs produits</h2>
+          <section className="overflow-hidden rounded-2xl border border-line bg-bg">
+            <CardTitle>{d.videosTitle}</CardTitle>
             <ul className="divide-y divide-line">
               {summary.videos.map(({ video, products }) => (
                 <li key={video.id} className="px-5 py-3">
                   <div className="flex items-start gap-3">
                     <VideoThumb videoId={video.id} isShort={video.is_short} />
                     <div className="min-w-0 flex-1">
-                      <a href={video.url} target="_blank" rel="noopener noreferrer" className="line-clamp-2 text-sm font-medium hover:underline">
+                      <a href={video.url} target="_blank" rel="noopener noreferrer" className="line-clamp-2 text-sm font-semibold hover:underline">
                         {video.title}
                       </a>
                       <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-                        {video.published_at && <span>{formatDay(video.published_at)}</span>}
-                        {video.views !== null && <span>{formatCompact(video.views)} vues</span>}
-                        <FormatBadge isShort={video.is_short} />
+                        {video.published_at && <span>{f.day(video.published_at)}</span>}
+                        {video.views !== null && <span>{m.product.viewsCount(f.compact(video.views))}</span>}
+                        <FormatBadge isShort={video.is_short} labels={fmt} />
                       </p>
                       <p className="mt-1.5 flex flex-wrap gap-1.5">
                         {products.map((p) => (
-                          <Link key={p.id} href={`/app/produits/${p.id}`} className="chip max-w-full truncate hover:border-line-strong hover:text-fg">
+                          <Link key={p.id} href={`/app/produits/${p.id}`} className="chip max-w-full truncate hover:text-fg">
                             {p.title}
                           </Link>
                         ))}

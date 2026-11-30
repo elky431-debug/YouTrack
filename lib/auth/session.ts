@@ -1,10 +1,12 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { getRepo } from '@/lib/db';
-import type { Profile } from '@/lib/db/types';
+import type { Locale, Profile } from '@/lib/db/types';
 import { hasFreeAccess, isAdminEmail, isLocalMode } from '@/lib/env';
 import { hasAccess } from '@/lib/plans';
+import { isLocale, LOCALE_COOKIE, pickLocale } from '@/lib/i18n/config';
+import { isMarket, type Market } from '@/lib/markets';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { LOCAL_SESSION_COOKIE } from './constants';
 import { verifyLocalSessionToken } from './local-session';
@@ -24,6 +26,22 @@ export interface Viewer {
   hasAccess: boolean;
   /** Accès offert sans abonnement. */
   freeAccess: boolean;
+  /** Langue de l'interface (cookie du sélecteur, sinon profil, sinon navigateur). */
+  locale: Locale;
+  /** Marché affiché : celui du profil, sinon déduit de la langue (anglais : États-Unis). */
+  market: Market;
+}
+
+/** Langue de la requête en cours : cookie du sélecteur, sinon langue du navigateur. */
+export const getRequestLocale = cache((): Locale => {
+  const chosen = cookies().get(LOCALE_COOKIE)?.value;
+  if (isLocale(chosen)) return chosen;
+  return pickLocale(headers().get('accept-language'));
+});
+
+/** Marché par défaut d'une langue : anglais = États-Unis, français = France. */
+export function marketForLocale(locale: Locale): Market {
+  return locale === 'en' ? 'US' : 'FR';
 }
 
 /**
@@ -54,7 +72,10 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const profile = await getRepo().ensureProfile({ id: user.id, email: user.email });
   const isAdmin = isAdminUser(user);
   const freeAccess = hasFreeAccess(user.email);
-  return { user, profile, isAdmin, freeAccess, hasAccess: isAdmin || freeAccess || hasAccess(profile.plan) };
+  const chosen = cookies().get(LOCALE_COOKIE)?.value;
+  const locale: Locale = isLocale(chosen) ? chosen : isLocale(profile.locale) ? profile.locale : getRequestLocale();
+  const market: Market = isMarket(profile.market) ? profile.market : marketForLocale(locale);
+  return { user, profile, isAdmin, freeAccess, hasAccess: isAdmin || freeAccess || hasAccess(profile.plan), locale, market };
 });
 
 export async function requireViewer(next = '/app'): Promise<Viewer> {

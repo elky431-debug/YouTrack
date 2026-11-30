@@ -4,8 +4,8 @@ Référence de travail. Produit frère de Tracktout (dépôt `elky431-debug/TikT
 
 ## Le produit
 
-Outil **en français** pour les affiliés **YouTube Shopping** (programme ouvert en France le 13 octobre 2026, dès 500
-abonnés) : **mes concurrents** (argument principal), espion de chaînes, produits gagnants (les plus tagués par les
+Outil **en français et en anglais** pour les affiliés **YouTube Shopping**, en **France** (marché principal, programme
+ouvert le 13 octobre 2026, dès 500 abonnés) et aux **États-Unis** (test à petit budget) : **mes concurrents** (argument principal), espion de chaînes, produits gagnants (les plus tagués par les
 créateurs français, classés par vues), suivi des gains. Message : « Vois ce que tes concurrents taguent sur YouTube et
 ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on n'a pas les ventes. Le nom vit dans
 **une seule constante** : `lib/brand.ts`.
@@ -17,8 +17,11 @@ ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on
 2. **Aucune promesse de gains**, pas de faux témoignages, pas de faux chiffres. Données d'exemple toujours signalées
    (bandeau `hasSampleData()`, reconnues à leurs adresses de produits) et jamais mélangées aux vraies : l'import les
    retire, et sans Apify ni le relevé ni l'espion n'ajoutent de vidéos d'exemple à une vraie chaîne.
-3. Tout en français, au tutoiement.
+3. Tout en français au tutoiement, et en anglais : aucun texte en dur dans les écrans, tout passe par les dictionnaires
+   `lib/i18n/messages/fr.ts` et `en.ts` (mêmes clés, testé). L'admin reste en français.
 4. Accès vérifié **côté serveur** (`requireSubscriber`, `subscribedApiViewer`) ; catalogue lu seulement côté serveur.
+5. **Un abonné = un marché** (`FR` ou `US`, `lib/markets.ts`) : chaque page ne lit que le catalogue de ce marché
+   (`getCatalog(market)`), jamais de mélange. Relevés, budgets et plafonds par marché, plafond mensuel commun.
 
 ## Stack
 
@@ -59,7 +62,15 @@ ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on
   `app_settings`) ; coût réel lu dans le journal d'usage de Nexscope (facturé par appel).
 - Paiement : case obligatoire de renonciation au droit de rétractation (`lib/withdrawal.ts`,
   `components/billing/checkout-offers.tsx`), vérifiée côté serveur, enregistrée (`user_consents`) et jointe au paiement Whop.
-- Accès offert (formateurs) : `FREE_ACCESS_EMAILS`. Offre fondateur : 100 ventes au total (`countPlanSales`).
+- Accès offert (formateurs) : `FREE_ACCESS_EMAILS`. Offre fondateur : 100 ventes par pays (`countPlanSales(plan, market)`).
+- **Multi-pays** (`DECISIONS.md` 51-57, migration 0007) : `market` sur chaînes, produits, candidates, abonnements, profils
+  (+ `locale`). Clés produit américaines préfixées `us:` (`marketKey`, `baseKey`). Budgets Apify
+  `APIFY_DAILY_BUDGET_USD_FR` / `_US`, plafonds Nexscope `NEXSCOPE_DAILY_CREDITS_FR` / `_US` (domaine `fr` / `us`),
+  registre des coûts par marché (suffixe `:US`), découverte US en anglais (100 candidates au plus). Offres
+  `OFFERS[market][plan]` : 24,90 € / 14,90 € et 29 $ / 17 $.
+- **Langue** : `getRequestLocale()` (cookie `tagtout_lang` par `/langue?l=en`, sinon langue du compte, sinon
+  `Accept-Language`) ; `i18n(locale)` → `{ m, f }` ; `viewerContext(viewer)` ajoute marché et devise ; les composants
+  client reçoivent leurs textes en props. Formats par `formatters(locale)` (`lib/format.ts`).
 - Pages légales : `/mentions-legales`, `/cgv`, `/confidentialite` (champs `<Todo>` à remplir). Mise en production :
   `docs/mise-en-production.md`.
 - Dans le conteneur Claude Code, Node n'utilise le proxy réseau qu'avec `NODE_USE_ENV_PROXY=1` (scripts qui appellent
@@ -69,7 +80,12 @@ ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on
 - Calculs purs et testés : `lib/gains.ts` (vues gagnées 7/30 j), `lib/ranking.ts` (classement, fiche, espion),
   `lib/csv.ts` (import des gains), `lib/earnings.ts`, `lib/merchants.ts`, `lib/categories.ts`.
 - Paiement : Whop (`lib/billing/whop.ts`, webhook `/api/whop/webhook`), offres dans `lib/plans.ts` ; simulé en local.
-- UI : Tailwind (tokens dans `app/globals.css`), police Sora, Recharts pour la courbe, icônes lucide-react.
+- UI : **design de Tracktout en rouge, blanc et noir** (`DECISIONS.md` 58-60) : Tailwind (tokens dans `app/globals.css`
+  et `tailwind.config.ts` : `accent` #E60000, `accent-dark` #B8000D, `fg` #0F0F0F, gris neutres, `gain` / `warn` pour les
+  statuts seulement), classes `.btn-primary`, `.btn-secondary`, `.btn-ink`, `.card`, `.feature-card`, `.icon-chip`,
+  `.eyebrow`, `.table-head`, `.field`. Coque `components/app/shell.tsx` (barre latérale 64 → 256 px au survol, tiroir et
+  barre du bas sur téléphone), `PageHeader`, `LinkButton`. Logo = étiquette de prix (`components/brand/logo.tsx`),
+  jamais le logo ni le bouton lecture de YouTube. Police Sora, Recharts pour la courbe, icônes lucide-react.
 
 ## Façon de travailler
 

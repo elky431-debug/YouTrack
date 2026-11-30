@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { env } from '@/lib/env';
 import { newChannel } from './local';
 import type { ChannelUpsert, ProductUpsert, Repo, VideoUpsert } from './repo';
+import type { Market } from '@/lib/markets';
 import type {
   CandidateStatus,
   Catalog,
@@ -53,7 +54,7 @@ const likeExact = (value: string) => value.trim().replace(/[\\%_]/g, (c) => `\\$
 const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
 function toChannel(row: Record<string, unknown>): Channel {
-  return { ...(row as unknown as Channel), subscribers: num(row.subscribers) };
+  return { ...(row as unknown as Channel), subscribers: num(row.subscribers), market: (row.market as Market | undefined) ?? 'FR' };
 }
 
 function toVideo(row: Record<string, unknown>): Video {
@@ -75,6 +76,7 @@ function toProduct(row: Record<string, unknown>): Product {
     marketplace_category: (row.marketplace_category as string | null | undefined) ?? null,
     enriched_at: (row.enriched_at as string | null | undefined) ?? null,
     enrich_requested_at: (row.enrich_requested_at as string | null | undefined) ?? null,
+    market: (row.market as Market | undefined) ?? 'FR',
   };
 }
 
@@ -155,6 +157,21 @@ export class SupabaseRepo implements Repo {
     fail('plan du profil', error);
   }
 
+  async setProfileSettings(id: string, patch: Partial<Pick<Profile, 'market' | 'locale'>>) {
+    const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+    if (!Object.keys(clean).length) return;
+    const { error } = await this.client.from('profiles').update(clean).eq('id', id);
+    fail('réglages du profil', error);
+  }
+
+  async listProfiles() {
+    return this.all<Profile>((from, to) => this.client.from('profiles').select('*').order('created_at').range(from, to), 'profils');
+  }
+
+  async listAllSubscriptions() {
+    return this.all<Subscription>((from, to) => this.client.from('subscriptions').select('*').order('created_at').range(from, to), 'abonnements');
+  }
+
   async upsertSubscription(sub: Subscription) {
     const { created_at: _created, ...rest } = sub;
     const { error } = await this.client.from('subscriptions').upsert(rest, { onConflict: 'id' });
@@ -167,12 +184,10 @@ export class SupabaseRepo implements Repo {
     return (data ?? []) as Subscription[];
   }
 
-  async countPlanSales(plan: PaidPlanId) {
-    const { count, error } = await this.client
-      .from('subscriptions')
-      .select('id', { count: 'exact', head: true })
-      .eq('plan', plan)
-      .neq('provider', 'admin');
+  async countPlanSales(plan: PaidPlanId, market?: Market) {
+    let q = this.client.from('subscriptions').select('id', { count: 'exact', head: true }).eq('plan', plan).neq('provider', 'admin');
+    if (market) q = q.eq('market', market);
+    const { count, error } = await q;
     fail('places de l’offre', error);
     return count ?? 0;
   }
@@ -185,10 +200,11 @@ export class SupabaseRepo implements Repo {
 
   // Chaînes ------------------------------------------------------------------------------------------------------
 
-  async listChannels(options: { watched?: boolean } = {}) {
+  async listChannels(options: { watched?: boolean; market?: Market } = {}) {
     const rows = await this.all<Record<string, unknown>>((from, to) => {
       let q = this.client.from('channels').select('*');
       if (options.watched !== undefined) q = q.eq('watched', options.watched);
+      if (options.market) q = q.eq('market', options.market);
       return q.order('created_at').range(from, to);
     }, 'chaînes');
     return rows.map(toChannel);
@@ -439,9 +455,15 @@ export class SupabaseRepo implements Repo {
     await this.deleteIn('products', ids);
   }
 
-  async loadCatalog(options: { channelIds?: string[] } = {}): Promise<Catalog> {
+  async loadCatalog(options: { channelIds?: string[]; market?: Market } = {}): Promise<Catalog> {
+    if (options.market && !options.channelIds) {
+      // Un marché : ses chaînes, puis seulement leurs vidéos, tags et produits.
+      const ids = (await this.listChannels({ market: options.market })).map((c) => c.id);
+      if (!ids.length) return { channels: [], videos: [], products: [], tags: [] };
+      return this.loadCatalog({ channelIds: ids, market: options.market });
+    }
     const channels = options.channelIds
-      ? (await this.byIds<Record<string, unknown>>('channels', 'id', options.channelIds)).map(toChannel)
+      ? (await this.byIds<Record<string, unknown>>('channels', 'id', options.channelIds)).map(toChannel).filter((c) => !options.market || c.market === options.market)
       : await this.listChannels();
     const videos = options.channelIds
       ? (await this.byIds<Record<string, unknown>>('videos', 'channel_id', options.channelIds)).map(toVideo)
@@ -563,9 +585,10 @@ export class SupabaseRepo implements Repo {
     fail('concurrents surveillés', error);
   }
 
-  async listCandidates(options: { status?: CandidateStatus; limit?: number } = {}) {
+  async listCandidates(options: { status?: CandidateStatus; limit?: number; market?: Market } = {}) {
     let q = this.client.from('channel_candidates').select('*');
     if (options.status) q = q.eq('status', options.status);
+    if (options.market) q = q.eq('market', options.market);
     const { data, error } = await q.order('found_at', { ascending: false }).limit(options.limit ?? 500);
     fail('chaînes candidates', error);
     return (data ?? []) as ChannelCandidate[];

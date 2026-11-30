@@ -3,45 +3,50 @@
 @tailwind utilities;
 
 /*
- * Tagtout : même charte que Tracktout (fond blanc, cartes bordées, police Sora, accent unique pour les éléments
- * actifs), avec le rouge de YouTube à la place du rose TikTok.
- * Contrastes sur blanc (WCAG AA) : texte #0F0F0F 19:1 ; secondaire #5F5F66 6,4:1 ; bouton #CC0000 + blanc 5,9:1 ;
- * rouge des textes #A80000 8:1 ; vert #0E7A43 5,5:1.
+ * Tagtout : l'esthétique de Tracktout (style EtSmart : fond blanc, cartes bordées, Sora, boutons arrondis 12 px qui
+ * montent au survol, étiquettes en capitales espacées, menu replié qui se déplie au survol), en rouge, blanc et noir.
+ *
+ * Contrastes (WCAG AA) : texte #0F0F0F 19:1 ; secondaire #5F5F5F 6,4:1 ; discret #6B6B6B 5,3:1 ;
+ * bouton rouge #E60000 + texte blanc 4,8:1 ; rouge foncé #B8000D sur rouge clair #FFF0F0 6,2:1 ;
+ * vert #0E7A43 5,4:1 ; orange #B45309 5:1.
  */
 @layer base {
   :root {
     color-scheme: light;
-    --border: #e8e8ec;
-    --border-strong: rgba(15, 15, 15, 0.2);
-    --chart-1: #cc0000;
+    --border: #e8e8e8;
+    --border-strong: rgba(15, 15, 15, 0.18);
+    --accent-hex: #e60000;
+    --glow-accent: 0 8px 28px rgba(230, 0, 0, 0.28);
+    --chart-1: #e60000;
     --chart-2: #0f0f0f;
 
     --bg: 255 255 255;
     --fg: 15 15 15;
-    --surface: 247 247 248;
+    --surface: 246 246 246;
     --raised: 255 255 255;
-    --muted: 95 95 102;
-    --accent: 204 0 0;
-    --accent-ink: 168 0 0;
-    --accent-soft: 255 238 238;
+    --muted: 95 95 95;
+    --subtle: 107 107 107;
+    --accent: 230 0 0;
+    --accent-light: 255 240 240;
+    --accent-dark: 184 0 13;
     --on-accent: 255 255 255;
     --gain: 14 122 67;
-    --gain-soft: 228 246 236;
-    --warn: 154 72 0;
-    --warn-soft: 254 243 199;
-    --info: 30 64 175;
-    --info-soft: 232 240 254;
+    --gain-soft: 230 245 236;
+    --warn: 180 83 9;
+    --warn-soft: 254 243 226;
   }
 
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+    scroll-padding-top: 5rem;
   }
 
   body {
     @apply bg-bg text-fg antialiased;
   }
 
+  /* Chiffres tabulaires partout */
   body,
   input,
   button,
@@ -50,10 +55,15 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Focus clavier toujours visible, jamais au clic souris */
   :focus-visible {
-    outline: 2px solid rgb(var(--accent));
+    outline: 2px solid var(--accent-hex);
     outline-offset: 2px;
     border-radius: 6px;
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.2);
   }
 
   h1,
@@ -69,45 +79,169 @@
 }
 
 @layer components {
+  /* Étiquette au-dessus d'un titre (« MES CONCURRENTS ») */
   .eyebrow {
-    @apply text-xs font-semibold uppercase tracking-[0.14em] text-accent-ink;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: rgb(var(--accent-dark));
   }
 
+  /* Carte : blanc bordé, arrondi 16 px, sans ombre (Tracktout) */
   .card {
-    @apply relative rounded-2xl border border-line bg-raised;
+    @apply relative rounded-2xl border border-line bg-bg;
   }
 
+  /*
+   * Carte de fonctionnalité : la bordure passe au rouge au survol, avec une légère montée (Tracktout).
+   */
+  .feature-card {
+    position: relative;
+    border-radius: 1rem;
+    border: 1px solid var(--border);
+    background: rgb(var(--bg));
+    transition:
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 200ms ease,
+      border-color 200ms ease;
+  }
+  .feature-card:hover,
+  .feature-card:focus-within {
+    transform: translateY(-2px);
+    border-color: rgb(var(--accent));
+    box-shadow: 0 10px 32px -18px rgba(230, 0, 0, 0.35);
+  }
+
+  /* Pastille d'icône (rouge à 8 %, bordure rouge à 20 %) */
+  .icon-chip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.75rem;
+    background: rgb(var(--accent) / 0.08);
+    border: 1px solid rgb(var(--accent) / 0.2);
+    color: rgb(var(--accent-dark));
+  }
+
+  /* Boutons (Tracktout) : arrondi 12 px, 44 px de haut ; le principal monte de 2 px et s'entoure d'un halo rouge. */
   .btn {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex h-11 select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl px-6 text-sm font-semibold transition-[transform,box-shadow,background-color,border-color,color,opacity] duration-200 ease-out disabled:pointer-events-none disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-accent text-on-accent hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(204,0,0,0.25)] active:translate-y-0;
+    @apply btn bg-accent text-on-accent hover:-translate-y-0.5 hover:shadow-[var(--glow-accent)] active:translate-y-0;
+  }
+  .btn-ink {
+    @apply btn bg-fg text-bg hover:-translate-y-0.5 hover:bg-fg/90;
   }
   .btn-secondary {
-    @apply btn border border-line-strong bg-raised text-fg hover:bg-surface;
+    @apply btn border border-line-strong bg-transparent text-fg hover:bg-surface;
   }
   .btn-ghost {
-    @apply btn text-fg hover:bg-surface;
+    @apply btn bg-transparent px-3 text-muted hover:bg-surface hover:text-fg;
   }
   .btn-sm {
-    @apply min-h-[36px] rounded-lg px-3 text-xs;
+    @apply h-9 rounded-lg px-4 text-sm;
+  }
+  .btn-lg {
+    @apply h-12 px-8;
   }
 
+  /* Champs (Tracktout) : bordure 18 %, arrondi 12 px, 44 px ; au focus, bordure et anneau rouges. */
   .field {
-    @apply block w-full min-h-[44px] rounded-xl border border-line-strong bg-raised px-3 text-sm text-fg placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20;
+    @apply block h-11 w-full rounded-xl border border-line-strong bg-bg px-4 text-sm text-fg transition-all duration-200 placeholder:text-subtle focus:border-accent/60 focus:outline-none focus:ring-1 focus:ring-accent/30;
+  }
+  textarea.field {
+    @apply h-auto py-3 leading-relaxed;
   }
   .label {
-    @apply mb-1.5 block text-xs font-semibold text-muted;
+    @apply mb-1.5 block text-sm font-semibold text-fg;
   }
 
+  /* Pastille (badge) */
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-0.5 text-xs font-medium text-muted;
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-line-strong bg-fg/[0.04] px-2.5 py-0.5 text-xs font-semibold text-fg/80;
   }
 
+  /* Tableaux : en-tête en capitales espacées sur fond gris très clair */
   .table-head {
-    @apply px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted;
+    @apply px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted;
   }
   .table-cell {
-    @apply px-3 py-3 align-middle text-sm;
+    @apply px-4 py-3 align-middle text-sm;
+  }
+}
+
+@layer utilities {
+  /* Partie du titre en rouge et en italique (titre de l'accueil, titres de section) */
+  .text-accent-title {
+    color: rgb(var(--accent));
+  }
+
+  /*
+   * Barre latérale de l'appli : barre de défilement invisible au repos, fine et grise au survol (Tracktout).
+   */
+  @supports selector(::-webkit-scrollbar) {
+    .sidebar-scroll::-webkit-scrollbar {
+      width: 4px;
+      height: 0;
+      background: transparent;
+    }
+    .sidebar-scroll::-webkit-scrollbar-thumb {
+      border-radius: 999px;
+      background: transparent;
+    }
+    .sidebar:hover .sidebar-scroll::-webkit-scrollbar-thumb,
+    .sidebar:focus-within .sidebar-scroll::-webkit-scrollbar-thumb {
+      background: rgb(var(--fg) / 0.18);
+    }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    .sidebar-scroll {
+      scrollbar-width: none;
+    }
+    .sidebar:hover .sidebar-scroll,
+    .sidebar:focus-within .sidebar-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: rgb(var(--fg) / 0.18) transparent;
+    }
+  }
+
+  /* Contenu de l'appli à côté du menu : le menu replié (64 px) réserve sa place ; déplié, il passe par-dessus. */
+  @media (min-width: 1024px) {
+    .menu-offset {
+      margin-left: 4rem;
+    }
+  }
+
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+.animate-pulse-dot {
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

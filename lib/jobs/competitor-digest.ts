@@ -70,7 +70,8 @@ export async function sendCompetitorDigests(repo: Repo, options: { now?: Date; p
     const sentAt = cutoff;
     const videoIds = news.map((n) => n.video.id);
     try {
-      const mail = renderCompetitorDigest(news, { siteUrl: env.siteUrl, unsubscribe: unsubscribeUrls(userId, DIGEST_KIND).page });
+      const locale = profile.locale === 'en' ? 'en' : 'fr';
+      const mail = renderCompetitorDigest(news, { siteUrl: env.siteUrl, unsubscribe: unsubscribeUrls(userId, DIGEST_KIND).page }, locale);
       const r = await sendEmail({
         to: profile.email,
         ...mail,

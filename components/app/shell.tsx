@@ -1,41 +1,63 @@
-import { LogOut } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { Logo } from '@/components/brand/logo';
-import { BottomNav, SideNav } from './nav-links';
+import { Suspense, type ReactNode } from 'react';
+import { LanguageToggle } from '@/components/public/language-toggle';
+import type { Locale } from '@/lib/db/types';
+import { messages } from '@/lib/i18n';
+import type { Market } from '@/lib/markets';
+import type { NavItem } from './nav';
+import { AppSidebar, BottomNav, MobileHeader, type ShellUser } from './sidebar';
 
-/** Coque de l'appli : menu latéral sur ordinateur, barre du bas sur téléphone, pleine largeur à côté du menu. */
-export function AppShell({ children, email, isAdmin, sample, badges }: { children: ReactNode; email: string; isAdmin: boolean; sample: boolean; badges?: Record<string, number> }) {
+/**
+ * Coque de l'appli (Tracktout) : menu latéral replié à gauche, barre haute de 44 px (pays et langue), pleine largeur à
+ * côté du menu (marges 16 / 24 / 32 px) ; en-tête, tiroir et barre du bas sur téléphone.
+ */
+export function AppShell({
+  children,
+  user,
+  isAdmin,
+  sample,
+  badges = {},
+  locale,
+  market,
+}: {
+  children: ReactNode;
+  user: ShellUser;
+  isAdmin: boolean;
+  sample: boolean;
+  badges?: Record<string, number>;
+  locale: Locale;
+  market: Market;
+}) {
+  const m = messages(locale);
+  const items: NavItem[] = [
+    { href: '/app/produits', icon: 'products', label: m.nav.products, short: m.nav.short.products, bottom: true },
+    { href: '/app/concurrents', icon: 'competitors', label: m.nav.competitors, short: m.nav.short.competitors, bottom: true, badge: badges['/app/concurrents'] },
+    { href: '/app/espion', icon: 'spy', label: m.nav.spy, short: m.nav.short.spy, bottom: true },
+    { href: '/app/gains', icon: 'earnings', label: m.nav.earnings, short: m.nav.short.earnings, bottom: true },
+    { href: '/app/enregistres', icon: 'saved', label: m.nav.saved, short: m.nav.saved },
+    { href: '/app/compte', icon: 'account', label: m.nav.account, short: m.nav.short.account, bottom: !isAdmin },
+    ...(isAdmin ? [{ href: '/admin', icon: 'admin' as const, label: m.nav.admin, short: m.nav.short.admin, admin: true, bottom: true }] : []),
+  ];
+  const marketBadge = (
+    <a href="/app/compte#pays" className="inline-flex items-center gap-1.5 rounded-full border border-line-strong px-2.5 py-1 text-xs font-semibold text-fg/80 hover:bg-surface" title={m.market.label}>
+      <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+      {m.market.data(m.market[market])}
+    </a>
+  );
   return (
-    <div className="min-h-dvh lg:pl-64">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-bg px-4 py-5 lg:flex">
-        <div className="mb-8 px-2">
-          <Logo href="/app/produits" />
+    <div className="flex min-h-dvh bg-bg">
+      <AppSidebar items={items} user={user} labels={{ appNav: m.nav.appNav, logout: m.common.logout, news: items.map((i) => (i.badge ? m.nav.news(i.badge) : '')) }} />
+      <MobileHeader items={items} labels={{ menu: m.nav.menu, logout: m.common.logout, appNav: m.nav.appNav }} right={<span className="hidden min-[400px]:inline">{marketBadge}</span>} />
+      <main id="contenu" className="menu-offset flex min-h-0 min-w-0 flex-1 flex-col bg-bg pb-16 pt-16 lg:pb-0 lg:pt-0">
+        <div className="z-30 hidden h-11 shrink-0 items-center justify-end gap-3 border-b border-line-strong bg-bg/95 px-4 backdrop-blur-sm lg:flex lg:px-8">
+          {marketBadge}
+          <Suspense fallback={null}>
+            <LanguageToggle locale={locale} labels={m.lang} />
+          </Suspense>
         </div>
-        <SideNav isAdmin={isAdmin} badges={badges} />
-        <div className="mt-auto border-t border-line pt-4">
-          <p className="truncate px-2 text-xs text-muted" title={email}>
-            {email}
-          </p>
-          <form action="/auth/deconnexion" method="post">
-            <button type="submit" className="btn-ghost btn-sm mt-2 w-full justify-start text-muted">
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              Me déconnecter
-            </button>
-          </form>
-        </div>
-      </aside>
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-bg/95 px-4 backdrop-blur lg:hidden">
-        <Logo href="/app/produits" />
-      </header>
-      {sample && (
-        <div className="border-b border-warn/20 bg-warn-soft px-4 py-2 text-center text-xs font-medium text-warn sm:px-6 lg:px-8">
-          Données d’exemple : la base contient des chaînes, vidéos et produits fictifs (npm run seed ou espion sans Apify).
-        </div>
-      )}
-      <main id="contenu" className="px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-12">
-        {children}
+        {sample && <div className="border-b border-warn/20 bg-warn-soft px-4 py-2 text-center text-xs font-medium text-fg sm:px-6 lg:px-8">{m.common.sampleBanner}</div>}
+        <div className="w-full flex-1 px-4 py-6 text-[15px] md:px-6 md:py-8 lg:px-8 lg:py-10">{children}</div>
       </main>
-      <BottomNav isAdmin={isAdmin} badges={badges} />
+      <BottomNav items={items} label={m.nav.shortcuts} />
     </div>
   );
 }

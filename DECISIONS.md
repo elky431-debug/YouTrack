@@ -170,3 +170,53 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
     Réglage aussi dans le compte. Pas de pixel de suivi ni de suivi des clics.
 50. **Webhook Resend** `/api/resend/webhook` (signature Svix, `RESEND_WEBHOOK_SECRET`) : rebond définitif = alertes en
     pause pour cette adresse ; plainte pour spam = désinscription.
+
+## Multi-pays : France et États-Unis (30 novembre 2026)
+
+51. **Marché par abonné** (`lib/markets.ts`) : `FR` (principal) ou `US` (test à petit budget), choisi à l'abonnement
+    (par défaut d'après la langue : anglais ⇒ États-Unis) et modifiable dans le compte (`profiles.market`). Chaînes,
+    produits, candidates et abonnements portent leur marché (migration 0007, `market text default 'FR'` : tout
+    l'existant reste français). Chaque page lit le catalogue du marché de l'abonné (`getCatalog(market)`, cache par
+    marché) : jamais de mélange. Un même ASIN est deux produits (`us:` devant la clé américaine, clés françaises
+    inchangées).
+52. **Relevés et budgets séparés** : un passage Apify par marché et par jour (`geo` FR / US, langue fr / en), budgets
+    `APIFY_DAILY_BUDGET_USD_FR` et `APIFY_DAILY_BUDGET_USD_US` (1 $ chacun ; `APIFY_DAILY_BUDGET_USD` reste lu pour la
+    France), réserve de l'espion prise sur le budget du marché de la chaîne. Registre des coûts par marché (clés
+    françaises inchangées, suffixe `:US`) ; **plafond mensuel commun** `COST_MONTHLY_LIMIT_USD` (30 $, FR + US cumulés) :
+    au-delà, plus aucun appel payant dans aucun des deux pays.
+53. **Nexscope par marché** : domaine `fr` pour amazon.fr, `us` pour amazon.com ; mêmes règles d'économie (produits
+    ouverts ou enregistrés + top 50 jamais enrichis, mise à jour mensuelle du top 30, lots de 5) ; plafond de crédits
+    par jour séparé (`NEXSCOPE_DAILY_CREDITS_FR` / `_US`, 300 par défaut, réglables dans `/admin`).
+54. **Découverte américaine** : recherches YouTube en anglais (`regionCode=US`, `relevanceLanguage=en`) : d'abord
+    « amazon finds », « amazon must haves », « product review », « best air fryer », « tech gadgets », puis les niches
+    en anglais. 4 recherches par jour pour les États-Unis (6 pour la France) sur le même quota YouTube. Chaînes
+    américaines ou sans pays, 500 abonnés au moins, **100 candidates américaines au plus** ; toujours validées par l'admin
+    avant tout relevé payant.
+55. **Offres en dollars** : 29 $/mois (`tagtout_monthly_usd`) et fondateur 17 $/mois (`founder_monthly_usd`), 100
+    ventes au plus **par pays** (`countPlanSales(plan, market)`). `npm run whop:setup` crée les quatre offres sans
+    doublon ; le marché part dans les métadonnées du paiement et revient par le webhook (sinon : offre, puis montant et
+    devise).
+56. **Langue** : français ou anglais, sans changer d'adresse. Ordre : cookie `tagtout_lang` (sélecteur, un an), sinon
+    langue enregistrée dans le compte, sinon `Accept-Language` (français ⇒ fr, anglais ou autre langue ⇒ en, rien ⇒ fr).
+    Dictionnaires typés `lib/i18n/messages/fr.ts` et `en.ts` (mêmes clés, vérifié par un test), formats de nombres,
+    dates et prix selon la langue (`formatters(locale)`). E-mail d'alerte dans la langue de l'abonné. L'admin reste en
+    français (usage interne). Pages légales en anglais : traduction de courtoisie, le français fait foi.
+57. **Admin comparé** : tableau France / États-Unis / Total (inscriptions sur 30 jours et en tout, abonnés payants,
+    fondateurs, chaînes surveillées, coûts Apify et Nexscope du mois), puis onglets par pays pour les réglages, ajouts
+    de chaînes et candidates.
+
+## Design : celui de Tracktout en rouge, blanc et noir (30 novembre 2026)
+
+58. **Même structure que Tracktout** : barre latérale repliée à 64 px d'icônes, dépliée à 256 px au survol par-dessus le
+    contenu, en-tête et tiroir + barre du bas sur téléphone ; `PageHeader` à étiquette de section, cartes bordées
+    `rounded-2xl` sans ombre, tableaux à en-têtes en petites capitales, boutons arrondis 12 px (principal avec flèche
+    qui glisse, halo au survol), police Sora, chiffres tabulaires. Accueil : pastille d'annonce, grand titre serré avec
+    la fin en italique, fenêtre d'appli d'exemple (« Données d'exemple »), bandeau de faits vrais, blocs, prix, appel
+    final.
+59. **Couleurs** : rouge `#E60000` (boutons, liens, éléments actifs, courbes ; 4,8:1 sur blanc, AA), rouge foncé
+    `#B8000D` pour le texte sur fond rouge pâle, blanc pour les fonds et cartes, noir `#0F0F0F` pour les textes, titres,
+    étiquettes, badges forts et bandeaux, gris neutres pour les bordures et textes secondaires, vert `#0E7A43` et orange
+    `#B45309` discrets pour les statuts. Menu : fond blanc, icônes et textes noirs, élément actif en rouge. Tokens dans
+    `app/globals.css` et `tailwind.config.ts`.
+60. **Logo** : étiquette de prix rouge à œillet blanc + « Tag » noir et « tout » rouge. Aucun logo ni bouton lecture
+    de YouTube (la vignette d'une vidéo sans image affiche une icône neutre).

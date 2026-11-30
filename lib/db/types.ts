@@ -1,12 +1,20 @@
 /** Types des tables (voir supabase/migrations/0001_init.sql). Champ inconnu = null, jamais inventé. */
 
+import type { Market } from '@/lib/markets';
+
 export type PlanId = 'aucun' | 'tagtout' | 'fondateur';
 export type PaidPlanId = Exclude<PlanId, 'aucun'>;
+
+export type Locale = 'fr' | 'en';
 
 export interface Profile {
   id: string;
   email: string;
   plan: PlanId;
+  /** Marché choisi par l'abonné (null : pas encore choisi, déduit de la langue). */
+  market?: Market | null;
+  /** Langue de l'interface et des e-mails (null : langue du navigateur). */
+  locale?: Locale | null;
   created_at: string;
 }
 
@@ -17,6 +25,8 @@ export interface Subscription {
   plan: PaidPlanId;
   status: string;
   provider: 'whop' | 'simule' | 'admin';
+  /** Marché de l'offre payée (prix en euros ou en dollars). */
+  market: Market;
   current_period_end: string | null;
   cancel_at_period_end: boolean;
   created_at: string;
@@ -35,6 +45,8 @@ export interface Channel {
   subscribers: number | null;
   thumbnail_url: string | null;
   country: string | null;
+  /** Marché où la chaîne est suivie (FR ou US) : ses vidéos et produits n'apparaissent que dans ce marché. */
+  market: Market;
   /** Chaîne de la liste surveillée chaque jour (elle compte dans les produits gagnants). */
   watched: boolean;
   source: ChannelSource;
@@ -87,6 +99,8 @@ export interface Product {
   enrich_requested_at: string | null;
   first_seen_at: string;
   updated_at: string;
+  /** Marché du produit (amazon.fr ou amazon.com…). */
+  market: Market;
 }
 
 /** Ce que l'enrichissement écrit sur un produit (champ absent : inchangé). */
@@ -203,6 +217,7 @@ export interface ChannelCandidate {
   niche: string | null;
   keyword: string | null;
   origin: 'recherche' | 'abonne';
+  market: Market;
   status: CandidateStatus;
   found_at: string;
   decided_at: string | null;

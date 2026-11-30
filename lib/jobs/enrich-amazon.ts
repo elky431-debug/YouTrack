@@ -6,6 +6,7 @@ import type { Repo } from '@/lib/db';
 import type { Catalog, Product, ProductEnrichment } from '@/lib/db/types';
 import { AMAZON_BATCH, fetchAmazonDetails, isNexscopeConfigured, NexscopeError, readChargedCredits } from '@/lib/data/nexscope';
 import { addSpent, affordableCalls, getCreditsPerCall, getDailyCap, getSpentToday, setCreditsPerCall } from '@/lib/nexscope-budget';
+import { baseKey, DEFAULT_MARKET, MARKET_INFO, MARKETS, type Market } from '@/lib/markets';
 import { rankProducts } from '@/lib/ranking';
 
 /**
@@ -36,7 +37,7 @@ export interface EnrichResult {
 
 /** ASIN d'un produit Amazon : clé `amazon:<asin>`, sinon son adresse /dp/<asin>. */
 export function asinOf(product: Pick<Product, 'key' | 'url'>): string | null {
-  const fromKey = product.key.match(/^amazon:([a-z0-9]{10})$/i);
+  const fromKey = baseKey(product.key).match(/^amazon:([a-z0-9]{10})$/i);
   if (fromKey) return fromKey[1].toUpperCase();
   const fromUrl = product.url?.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})(?:[/?#]|$)/i);
   return fromUrl ? fromUrl[1].toUpperCase() : null;
@@ -78,21 +79,41 @@ function toRow(product: Product, nowIso: string, d: Awaited<ReturnType<typeof fe
 }
 
 /**
- * Un passage d'enrichissement. `immediate` : ne pas attendre qu'un lot de 5 se forme (bouton admin, commande).
- * `only` : seulement ces produits (s'ils sont Amazon et jamais enrichis).
+ * Enrichissement de tous les marchés (France puis États-Unis), chacun avec son marché Amazon et son plafond du jour.
+ */
+export async function enrichAllMarkets(repo: Repo, options: { now?: Date; immediate?: boolean } = {}): Promise<EnrichResult> {
+  const total: EnrichResult = { checked: 0, enriched: 0, notFound: 0, calls: 0, credits: 0 };
+  const messages: string[] = [];
+  for (const market of MARKETS) {
+    const r = await enrichAmazonProducts(repo, { ...options, market });
+    total.checked += r.checked;
+    total.enriched += r.enriched;
+    total.notFound += r.notFound;
+    total.calls = (total.calls ?? 0) + (r.calls ?? 0);
+    total.credits = (total.credits ?? 0) + (r.credits ?? 0);
+    if (r.message) messages.push(`${market} : ${r.message}`);
+  }
+  if (messages.length) total.message = messages.join(' · ');
+  return total;
+}
+
+/**
+ * Un passage d'enrichissement pour un marché. `immediate` : ne pas attendre qu'un lot de 5 se forme (bouton admin,
+ * commande). `only` : seulement ces produits (s'ils sont Amazon et jamais enrichis).
  */
 export async function enrichAmazonProducts(
   repo: Repo,
-  options: { now?: Date; immediate?: boolean; only?: string[]; catalog?: Catalog } = {},
+  options: { now?: Date; immediate?: boolean; only?: string[]; catalog?: Catalog; market?: Market } = {},
 ): Promise<EnrichResult> {
   if (!isNexscopeConfigured()) return { checked: 0, enriched: 0, notFound: 0, message: 'NEXSCOPE_API_KEY absent : pas d’enrichissement Amazon.' };
   const now = options.now ?? new Date();
-  const catalog = options.catalog ?? (await repo.loadCatalog());
+  const market = options.market ?? DEFAULT_MARKET;
+  const catalog = options.catalog ?? (await repo.loadCatalog({ market }));
   const plan = planEnrichment(catalog, now);
   let queue: Product[] = [...plan.requested, ...plan.top, ...plan.refresh];
   if (options.only) {
     const only = new Set(options.only);
-    queue = catalog.products.filter((p) => only.has(p.id) && p.merchant === 'Amazon' && asinOf(p) && !p.enriched_at);
+    queue = catalog.products.filter((p) => only.has(p.id) && p.merchant === 'Amazon' && asinOf(p) && !p.enriched_at && (p.market ?? DEFAULT_MARKET) === market);
   }
   if (!queue.length) return { checked: 0, enriched: 0, notFound: 0 };
 
@@ -106,7 +127,7 @@ export async function enrichAmazonProducts(
   if ((await monthlyBudgetLeft(repo, now)) <= 0) {
     return { checked: 0, enriched: 0, notFound: 0, message: 'Plafond mensuel des coûts atteint : aucun appel payant jusqu’au mois prochain.' };
   }
-  const [cap, spent, perCall] = await Promise.all([getDailyCap(repo), getSpentToday(repo, now), getCreditsPerCall(repo)]);
+  const [cap, spent, perCall] = await Promise.all([getDailyCap(repo, market), getSpentToday(repo, now, market), getCreditsPerCall(repo)]);
   const calls = Math.min(affordableCalls(cap, spent, perCall), Math.ceil(queue.length / AMAZON_BATCH));
   if (calls <= 0) return { checked: 0, enriched: 0, notFound: 0, message: `Plafond Nexscope du jour atteint (${spent} / ${cap} crédits) : reprise demain.` };
 
@@ -119,7 +140,7 @@ export async function enrichAmazonProducts(
     const callStart = Date.now() - 2000;
     let details;
     try {
-      details = await fetchAmazonDetails(batch.map((x) => x.asin));
+      details = await fetchAmazonDetails(batch.map((x) => x.asin), MARKET_INFO[market].amazon.nexscope);
     } catch (error) {
       // Une erreur arrête le passage (un seul appel raté par passage au plus) ; la suite est reprise plus tard.
       result.message = error instanceof Error ? error.message : String(error);
@@ -133,7 +154,7 @@ export async function enrichAmazonProducts(
       charged = await readChargedCredits(callStart).catch(() => null);
     }
     const cost = charged || perCall;
-    await addSpent(repo, cost, now);
+    await addSpent(repo, cost, now, market);
     if (charged) await setCreditsPerCall(repo, charged);
     result.calls = (result.calls ?? 0) + 1;
     result.credits = (result.credits ?? 0) + cost;

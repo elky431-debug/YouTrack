@@ -2,12 +2,17 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegalPage, Todo } from '@/components/public/legal';
 import { BRAND } from '@/lib/brand';
+import { getRequestLocale } from '@/lib/auth/session';
 import { formatPlanPrice, PLANS } from '@/lib/plans';
 import { WAIVER_TEXT } from '@/lib/withdrawal';
+import { TermsEn } from './content-en';
 
-export const metadata: Metadata = { title: 'Conditions générales de vente' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: getRequestLocale() === 'en' ? 'Terms of sale' : 'Conditions générales de vente' };
+}
 
 export default function CgvPage() {
+  if (getRequestLocale() === 'en') return <TermsEn />;
   return (
     <LegalPage title="Conditions générales de vente et d’utilisation" updated="30 novembre 2026">
       <p>
@@ -26,9 +31,10 @@ export default function CgvPage() {
       <section>
         <h2>2. Le service</h2>
         <p>
-          {BRAND} aide les créateurs affiliés au programme YouTube Shopping à choisir les produits à taguer : classement des produits
-          tagués par les chaînes françaises suivies (« produits gagnants »), fiche de chaque produit, analyse des produits tagués par
-          une chaîne (« espion de chaînes ») et suivi des commissions saisies ou importées par l’utilisateur.
+          {BRAND} aide les créateurs affiliés au programme YouTube Shopping à choisir les produits à taguer : chaînes de leur niche et
+          produits qu’elles taguent (« mes concurrents »), classement des produits tagués par les chaînes suivies du pays choisi
+          (« produits gagnants »), fiche de chaque produit, analyse des produits tagués par une chaîne (« espion de chaînes »),
+          alertes et suivi des commissions saisies ou importées par l’utilisateur.
         </p>
         <p>
           Les vues, classements, prix, notes et rangs de vente affichés viennent de <strong>sources tierces et publiques</strong>{' '}
@@ -43,16 +49,20 @@ export default function CgvPage() {
         <h2>3. Offres et prix</h2>
         <ul>
           <li>
-            <strong>{PLANS.tagtout.name}</strong> : {formatPlanPrice('tagtout')} par mois, toutes les fonctionnalités.
+            <strong>Tagtout</strong> : {formatPlanPrice('tagtout', 'FR')} par mois (France) ou {formatPlanPrice('tagtout', 'US')} par mois
+            (États-Unis), toutes les fonctionnalités.
           </li>
           <li>
-            <strong>{PLANS.fondateur.name}</strong> : {formatPlanPrice('fondateur')} par mois, les mêmes fonctionnalités, réservée aux{' '}
-            {PLANS.fondateur.seats} premières souscriptions. Le prix fondateur est garanti tant que l’abonnement n’est pas résilié ;
-            après une résiliation, un nouvel abonnement se fait au prix de l’offre {PLANS.tagtout.name} en vigueur.
+            <strong>Offre fondateur</strong> : {formatPlanPrice('fondateur', 'FR')} par mois (France) ou {formatPlanPrice('fondateur', 'US')}{' '}
+            par mois (États-Unis), les mêmes fonctionnalités, réservée aux {PLANS.fondateur.seats} premières souscriptions de chaque
+            pays. Le prix fondateur est garanti tant que l’abonnement n’est pas résilié ; après une résiliation, un nouvel abonnement
+            se fait au prix de l’offre Tagtout en vigueur.
           </li>
         </ul>
         <p>
-          Prix en euros, <Todo>« TVA non applicable, article 293 B du CGI » si tu es en franchise en base de TVA, sinon « toutes taxes comprises »</Todo>.
+          Le pays choisi à la souscription fixe la devise de l’offre et les données affichées (chaînes, vidéos et produits de ce
+          pays) ; il peut être changé ensuite dans le compte. Prix en euros pour la France, en dollars américains pour les
+          États-Unis, <Todo>« TVA non applicable, article 293 B du CGI » si tu es en franchise en base de TVA, sinon « toutes taxes comprises »</Todo>.
           Le paiement est encaissé par Whop, plateforme de paiement : {BRAND} n’a jamais accès aux numéros de carte. Les reçus et
           factures sont disponibles dans l’espace Whop de l’utilisateur.
         </p>

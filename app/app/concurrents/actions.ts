@@ -6,6 +6,7 @@ import { requireSubscriber } from '@/lib/auth/session';
 import { isNiche } from '@/lib/competitors';
 import { getRepo } from '@/lib/db';
 import { CompetitorError, nicheFromChannel } from '@/lib/jobs/competitor-profile';
+import { messages } from '@/lib/i18n';
 
 export interface ChannelFormState {
   error?: string;
@@ -16,15 +17,16 @@ export interface ChannelFormState {
 export async function saveMyChannel(_prev: ChannelFormState, formData: FormData): Promise<ChannelFormState> {
   const viewer = await requireSubscriber('/app/concurrents');
   const url = String(formData.get('url') ?? '').trim();
-  if (!url) return { error: 'Colle le lien de ta chaîne YouTube.', url };
+  const t = messages(viewer.locale).competitors.errors;
+  if (!url) return { error: t.url, url };
   const repo = getRepo();
   let found;
   try {
     found = await nicheFromChannel(repo, url);
   } catch (error) {
-    if (error instanceof CompetitorError) return { error: error.message, url };
+    if (error instanceof CompetitorError) return { error: t[error.code], url };
     console.error('[concurrents]', error instanceof Error ? error.message : error);
-    return { error: 'La chaîne n’a pas pu être lue. Réessaie dans un instant, ou choisis ta niche dans la liste.', url };
+    return { error: t.failed, url };
   }
   const previous = await repo.getCompetitorProfile(viewer.user.id);
   await repo.saveCompetitorProfile({
@@ -97,6 +99,7 @@ export async function toggleCompetitor(formData: FormData) {
           niche: (await repo.getCompetitorProfile(viewer.user.id))?.niche ?? null,
           keyword: null,
           origin: 'abonne',
+          market: channel.market,
         },
       ],
       new Date().toISOString(),

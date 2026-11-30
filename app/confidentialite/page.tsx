@@ -1,10 +1,15 @@
 import type { Metadata } from 'next';
 import { LegalPage, Todo } from '@/components/public/legal';
+import { getRequestLocale } from '@/lib/auth/session';
 import { BRAND } from '@/lib/brand';
+import { PrivacyEn } from './content-en';
 
-export const metadata: Metadata = { title: 'Politique de confidentialité' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: getRequestLocale() === 'en' ? 'Privacy policy' : 'Politique de confidentialité' };
+}
 
 export default function ConfidentialitePage() {
+  if (getRequestLocale() === 'en') return <PrivacyEn />;
   return (
     <LegalPage title="Politique de confidentialité" updated="30 novembre 2026">
       <section>
@@ -31,7 +36,8 @@ export default function ConfidentialitePage() {
           <li>
             <strong>Utilisation</strong> : produits enregistrés, chaînes que tu analyses avec l’espion (et leur date, pour appliquer
             la limite quotidienne), commissions que tu saisis ou importes (produit, vidéo, montants, marchand), ta chaîne et ta niche
-            (« Mes concurrents ») et les concurrents que tu surveilles. Pour te fournir le service (exécution du contrat).
+            (« Mes concurrents ») et les concurrents que tu surveilles, ton pays (France ou États-Unis) et ta langue. Pour te fournir le
+            service (exécution du contrat).
           </li>
           <li>
             <strong>Alertes e-mail</strong> : un e-mail par jour au plus quand tes concurrents surveillés publient des vidéos avec
@@ -102,8 +108,8 @@ export default function ConfidentialitePage() {
       <section>
         <h2>Cookies</h2>
         <p>
-          {BRAND} utilise uniquement des cookies strictement nécessaires : ta session de connexion et, pendant une heure au plus,
-          la page à rouvrir après le lien de connexion. Aucun cookie publicitaire, aucun outil de mesure d’audience, aucun pixel :
+          {BRAND} utilise uniquement des cookies strictement nécessaires : ta session de connexion, pendant une heure au plus la
+          page à rouvrir après le lien de connexion, et la langue que tu as choisie avec le sélecteur (un an). Aucun cookie publicitaire, aucun outil de mesure d’audience, aucun pixel :
           aucun bandeau de consentement n’est donc nécessaire.
         </p>
       </section>

@@ -30,6 +30,7 @@ async function main() {
     plan: 'fondateur',
     status: 'active',
     provider: 'simule',
+      market: 'FR',
     current_period_end: new Date(Date.now() + 20 * 86_400_000).toISOString(),
     cancel_at_period_end: false,
     created_at: now,

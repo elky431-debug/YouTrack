@@ -26,6 +26,7 @@ import type {
   Video,
   WatchedCompetitor,
 } from './types';
+import type { Market } from '@/lib/markets';
 import { randomId, randomToken } from '@/lib/utils';
 
 /**
@@ -133,7 +134,11 @@ export class LocalRepo implements Repo {
       try {
         data = { ...emptyLocalData(), ...(JSON.parse(fs.readFileSync(this.file, 'utf8')) as Partial<LocalData>) };
         const blank = { rating: null, reviews_count: null, marketplace_category: null, sales_rank: null, enriched_at: null, enrich_requested_at: null };
-        data.products = data.products.map((p) => ({ ...blank, ...p }) as Product);
+        data.products = data.products.map((p) => ({ ...blank, ...p, market: p.market ?? 'FR' }) as Product);
+        // Fichiers d'avant le multi-pays : tout est français.
+        data.channels = data.channels.map((c) => ({ ...c, market: c.market ?? 'FR' }));
+        data.subscriptions = data.subscriptions.map((s) => ({ ...s, market: s.market ?? 'FR' }));
+        data.channel_candidates = data.channel_candidates.map((c) => ({ ...c, market: c.market ?? 'FR' }));
       } catch {
         data = emptyLocalData();
       }
@@ -232,6 +237,21 @@ export class LocalRepo implements Repo {
     });
   }
 
+  async setProfileSettings(id: string, patch: Partial<Pick<Profile, 'market' | 'locale'>>) {
+    this.write((d) => {
+      const p = d.profiles.find((x) => x.id === id);
+      if (p) Object.assign(p, stripUndefined(patch));
+    });
+  }
+
+  async listProfiles() {
+    return this.read((d) => d.profiles);
+  }
+
+  async listAllSubscriptions() {
+    return this.read((d) => d.subscriptions);
+  }
+
   async upsertSubscription(sub: Subscription) {
     this.write((d) => {
       const i = d.subscriptions.findIndex((s) => s.id === sub.id);
@@ -244,8 +264,8 @@ export class LocalRepo implements Repo {
     return this.read((d) => d.subscriptions.filter((s) => s.user_id === userId));
   }
 
-  async countPlanSales(plan: PaidPlanId) {
-    return this.read((d) => d.subscriptions.filter((s) => s.plan === plan && s.provider !== 'admin').length);
+  async countPlanSales(plan: PaidPlanId, market?: Market) {
+    return this.read((d) => d.subscriptions.filter((s) => s.plan === plan && s.provider !== 'admin' && (!market || (s.market ?? 'FR') === market)).length);
   }
 
   async recordBillingEvent(id: string, type: string) {
@@ -260,8 +280,8 @@ export class LocalRepo implements Repo {
   // Chaînes
   // ---------------------------------------------------------------------------------------------------------------
 
-  async listChannels(options: { watched?: boolean } = {}) {
-    return this.read((d) => d.channels.filter((c) => options.watched === undefined || c.watched === options.watched));
+  async listChannels(options: { watched?: boolean; market?: Market } = {}) {
+    return this.read((d) => d.channels.filter((c) => (options.watched === undefined || c.watched === options.watched) && (!options.market || c.market === options.market)));
   }
 
   async getChannel(id: string) {
@@ -368,6 +388,7 @@ export class LocalRepo implements Repo {
               sales_rank: null,
               enriched_at: null,
               enrich_requested_at: null,
+              market: 'FR',
               ...stripUndefined(row),
               first_seen_at: seenAt,
               updated_at: seenAt,
@@ -558,11 +579,12 @@ export class LocalRepo implements Repo {
     });
   }
 
-  async loadCatalog(options: { channelIds?: string[] } = {}): Promise<Catalog> {
+  async loadCatalog(options: { channelIds?: string[]; market?: Market } = {}): Promise<Catalog> {
     return this.read((d) => {
       const channelIds = options.channelIds ? new Set(options.channelIds) : null;
-      const channels = channelIds ? d.channels.filter((c) => channelIds.has(c.id)) : d.channels;
-      const videos = channelIds ? d.videos.filter((v) => channelIds.has(v.channel_id)) : d.videos;
+      const channels = d.channels.filter((c) => (!channelIds || channelIds.has(c.id)) && (!options.market || c.market === options.market));
+      const kept = new Set(channels.map((c) => c.id));
+      const videos = channelIds || options.market ? d.videos.filter((v) => kept.has(v.channel_id)) : d.videos;
       const videoIds = new Set(videos.map((v) => v.id));
       const tags = d.product_tags.filter((t) => videoIds.has(t.video_id));
       const productIds = new Set(tags.map((t) => t.product_id));
@@ -669,10 +691,10 @@ export class LocalRepo implements Repo {
     });
   }
 
-  async listCandidates(options: { status?: CandidateStatus; limit?: number } = {}) {
+  async listCandidates(options: { status?: CandidateStatus; limit?: number; market?: Market } = {}) {
     return this.read((d) =>
       d.channel_candidates
-        .filter((c) => !options.status || c.status === options.status)
+        .filter((c) => (!options.status || c.status === options.status) && (!options.market || c.market === options.market))
         .sort((a, b) => b.found_at.localeCompare(a.found_at))
         .slice(0, options.limit ?? 500),
     );
@@ -799,6 +821,7 @@ export function newChannel(row: ChannelUpsert): Channel {
     subscribers: null,
     thumbnail_url: null,
     country: null,
+    market: 'FR',
     watched: false,
     source: 'admin',
     last_scraped_at: null,

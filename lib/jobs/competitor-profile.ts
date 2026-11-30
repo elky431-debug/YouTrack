@@ -5,7 +5,10 @@ import { fetchRecentUploads, fetchVideos, isYoutubeConfigured, resolveChannel } 
 import { parseChannelUrl } from '@/lib/youtube-urls';
 
 export class CompetitorError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly code: 'adresse' | 'introuvable' | 'indisponible' = 'indisponible',
+  ) {
     super(message);
     this.name = 'CompetitorError';
   }
@@ -27,18 +30,18 @@ export interface ChannelNiche {
  */
 export async function nicheFromChannel(repo: Repo, input: string): Promise<ChannelNiche> {
   const ref = parseChannelUrl(input);
-  if (!ref) throw new CompetitorError('Adresse de chaîne non reconnue. Colle un lien du type youtube.com/@pseudo.');
+  if (!ref) throw new CompetitorError('Adresse de chaîne non reconnue. Colle un lien du type youtube.com/@pseudo.', 'adresse');
   let channel: Channel | null = null;
   let resolved: Awaited<ReturnType<typeof resolveChannel>> = null;
   if (isYoutubeConfigured()) {
     resolved = await resolveChannel(ref).catch(() => null);
-    if (!resolved) throw new CompetitorError('Chaîne introuvable sur YouTube. Vérifie le lien.');
+    if (!resolved) throw new CompetitorError('Chaîne introuvable sur YouTube. Vérifie le lien.', 'introuvable');
     channel = await repo.getChannel(resolved.id);
   }
   if (!channel && ref.kind === 'handle') channel = await repo.findChannelByHandle(ref.handle);
   if (!channel && ref.kind === 'id') channel = await repo.getChannel(ref.id);
   const channelId = resolved?.id ?? channel?.id;
-  if (!channelId) throw new CompetitorError('Impossible de lire cette chaîne pour l’instant : choisis ta niche dans la liste.');
+  if (!channelId) throw new CompetitorError('Impossible de lire cette chaîne pour l’instant : choisis ta niche dans la liste.', 'indisponible');
 
   const catalog = channel ? await repo.loadCatalog({ channelIds: [channel.id] }) : null;
   const productCategories = catalog ? catalog.products.map((p) => p.category) : [];

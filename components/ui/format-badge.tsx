@@ -1,5 +1,5 @@
 /** Short ou vidéo longue ; rien si le format est inconnu. */
-export function FormatBadge({ isShort }: { isShort: boolean | null }) {
+export function FormatBadge({ isShort, labels = { short: 'Short', long: 'Vidéo' } }: { isShort: boolean | null; labels?: { short: string; long: string } }) {
   if (isShort === null) return null;
-  return isShort ? <span className="chip border-accent/20 bg-accent-soft text-accent-ink">Short</span> : <span className="chip">Vidéo</span>;
+  return isShort ? <span className="chip border-accent/25 bg-accent/10 text-accent-dark">{labels.short}</span> : <span className="chip">{labels.long}</span>;
 }

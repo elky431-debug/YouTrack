@@ -1,3 +1,4 @@
+import { DEFAULT_MARKET, type Market } from '@/lib/markets';
 import type { Repo } from '@/lib/db';
 import { isYoutubeConfigured, resolveChannel } from '@/lib/data/youtube';
 import { channelKey, parseChannelUrl } from '@/lib/youtube-urls';
@@ -12,7 +13,7 @@ export interface AddChannelsResult {
  * Ajoute des chaînes à la liste surveillée (admin ou script). Avec la clé YouTube Data, chaque chaîne est retrouvée
  * (identifiant UC…, nom, abonnés) ; sans, elle est enregistrée sous son @pseudo et prendra son identifiant au relevé.
  */
-export async function addWatchedChannels(repo: Repo, lines: string[]): Promise<AddChannelsResult> {
+export async function addWatchedChannels(repo: Repo, lines: string[], market: Market = DEFAULT_MARKET): Promise<AddChannelsResult> {
   const result: AddChannelsResult = { added: 0, already: 0, invalid: [] };
   const seen = new Set<string>();
   for (const raw of lines) {
@@ -36,7 +37,7 @@ export async function addWatchedChannels(repo: Repo, lines: string[]): Promise<A
     if (existing) {
       if (existing.watched) result.already += 1;
       else {
-        await repo.updateChannel(existing.id, { watched: true });
+        await repo.updateChannel(existing.id, { watched: true, market });
         result.added += 1;
       }
       continue;
@@ -50,6 +51,7 @@ export async function addWatchedChannels(repo: Repo, lines: string[]): Promise<A
         subscribers: resolved?.subscribers ?? undefined,
         thumbnail_url: resolved?.thumbnail ?? undefined,
         country: resolved?.country ?? undefined,
+        market,
         watched: true,
         source: 'admin',
       },

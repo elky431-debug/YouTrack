@@ -6,8 +6,9 @@ import { clearCatalogCache } from '@/lib/catalog';
 import { addWatchedChannels } from '@/lib/channels';
 import { getRepo } from '@/lib/db';
 import { isNiche } from '@/lib/competitors';
+import { toMarket } from '@/lib/markets';
 import { discoverChannels } from '@/lib/jobs/discover';
-import { enrichAmazonProducts } from '@/lib/jobs/enrich-amazon';
+import { enrichAllMarkets } from '@/lib/jobs/enrich-amazon';
 import { tick } from '@/lib/jobs/refresh';
 import { setDailyCap } from '@/lib/nexscope-budget';
 
@@ -19,8 +20,9 @@ export interface AdminState {
 export async function addChannels(_prev: AdminState, formData: FormData): Promise<AdminState> {
   await requireAdmin();
   const lines = String(formData.get('channels') ?? '').split(/\r?\n/).slice(0, 1000);
+  const market = toMarket(formData.get('pays'));
   try {
-    const r = await addWatchedChannels(getRepo(), lines);
+    const r = await addWatchedChannels(getRepo(), lines, market);
     clearCatalogCache();
     revalidatePath('/admin');
     return {
@@ -58,7 +60,7 @@ export async function pollRefresh(): Promise<void> {
 export async function saveNexscopeCap(formData: FormData) {
   await requireAdmin();
   const value = Number(String(formData.get('cap') ?? '').replace(/\s/g, ''));
-  if (Number.isFinite(value) && value >= 0) await setDailyCap(getRepo(), value);
+  if (Number.isFinite(value) && value >= 0) await setDailyCap(getRepo(), value, toMarket(formData.get('pays')));
   revalidatePath('/admin');
 }
 
@@ -73,7 +75,7 @@ export async function decideCandidate(formData: FormData) {
   const now = new Date().toISOString();
   if (decision === 'ajoutee') {
     const existing = await repo.getChannel(candidate.id);
-    if (existing) await repo.updateChannel(candidate.id, { watched: true, source: 'admin' });
+    if (existing) await repo.updateChannel(candidate.id, { watched: true, source: 'admin', market: candidate.market });
     else {
       await repo.upsertChannels([
         {
@@ -85,6 +87,7 @@ export async function decideCandidate(formData: FormData) {
           thumbnail_url: candidate.thumbnail_url ?? undefined,
           country: candidate.country ?? undefined,
           source: 'admin',
+          market: candidate.market,
           watched: true,
         },
       ]);
@@ -99,13 +102,13 @@ export async function decideCandidate(formData: FormData) {
 export async function runDiscovery(formData: FormData) {
   await requireAdmin();
   const niche = formData.get('niche');
-  await discoverChannels(getRepo(), { niche: isNiche(niche) ? niche : undefined, maxSearches: 5 });
+  await discoverChannels(getRepo(), { niche: isNiche(niche) ? niche : undefined, maxSearches: 5, market: toMarket(formData.get('pays')) });
   revalidatePath('/admin');
 }
 
 export async function runEnrichment() {
   await requireAdmin();
-  await enrichAmazonProducts(getRepo(), { immediate: true });
+  await enrichAllMarkets(getRepo(), { immediate: true });
   clearCatalogCache();
   revalidatePath('/admin');
 }

@@ -2,36 +2,39 @@ import { RefreshCw } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AddChannelsForm } from '@/components/admin-forms';
-import { PageHeader } from '@/components/ui/page-header';
 import { Missing } from '@/components/ui/missing';
-import { Stat } from '@/components/ui/stat';
+import { Notice } from '@/components/ui/notice';
+import { PageHeader } from '@/components/ui/page-header';
 import { SubmitButton } from '@/components/ui/submit-button';
+import { Badge, CardTitle } from '@/components/ui/surface';
+import { ChannelAvatar } from '@/components/ui/thumb';
+import { NICHES } from '@/lib/competitors';
+import { costSummary } from '@/lib/costs';
 import { getRepo } from '@/lib/db';
 import type { Channel } from '@/lib/db/types';
+import { AMAZON_BATCH, isNexscopeConfigured, readNexscopeBalance } from '@/lib/data/nexscope';
 import { getProvider } from '@/lib/data/provider';
-import { isNexscopeConfigured } from '@/lib/data/nexscope';
 import { isYoutubeConfigured } from '@/lib/data/youtube';
-import { env, isResendConfigured, isWhopConfigured, isSupabaseConfigured } from '@/lib/env';
-import { formatAgo, formatCompact, formatNumber } from '@/lib/format';
+import { env, hasFreeAccess, isAdminEmail, isResendConfigured, isSupabaseConfigured, isWhopConfigured } from '@/lib/env';
+import { formatAgo, formatCompact, formatNumber, formatPrice } from '@/lib/format';
 import { IMPORT_JOB, type ImportResult } from '@/lib/jobs/import';
+import { searchesLeft, US_CANDIDATES_MAX } from '@/lib/jobs/discover';
 import { DAILY_JOB, type DailyDetails } from '@/lib/jobs/refresh';
-import { decideCandidate, pollRefresh, runDiscovery, runEnrichment, runRefresh, saveNexscopeCap, setWatched } from './actions';
-import { NICHES } from '@/lib/competitors';
-import { searchesLeft } from '@/lib/jobs/discover';
-import { ChannelAvatar } from '@/components/ui/thumb';
-import { affordableCalls, getCreditsPerCall, getDailyCap, getSpentToday } from '@/lib/nexscope-budget';
-import { costSummary } from '@/lib/costs';
-import { AMAZON_BATCH } from '@/lib/data/nexscope';
 import { getCostPerVideo } from '@/lib/jobs/video-scan';
-import { formatPrice } from '@/lib/format';
-import { readNexscopeBalance } from '@/lib/data/nexscope';
+import { isMarket, MARKETS, type Market } from '@/lib/markets';
+import { affordableCalls, getCreditsPerCall, getDailyCap, getSpentToday } from '@/lib/nexscope-budget';
+import { hasAccess } from '@/lib/plans';
+import { decideCandidate, pollRefresh, runDiscovery, runEnrichment, runRefresh, saveNexscopeCap, setWatched } from './actions';
 
 export const metadata: Metadata = { title: 'Admin' };
 
 const RUN_STATUS = { en_cours: 'En cours', ok: 'Terminé', echec: 'Échec' } as const;
+const MARKET_NAME: Record<Market, string> = { FR: 'France', US: 'États-Unis' };
+const usd = (n: number) => formatPrice(n, 'USD');
+const card = 'mb-6 rounded-2xl border border-line bg-bg';
 
 function ChannelTable({ channels, counts, watched }: { channels: Channel[]; counts: Map<string, { videos: number; products: number }>; watched: boolean }) {
-  if (!channels.length) return <p className="px-5 py-6 text-sm text-muted">{watched ? 'Aucune chaîne surveillée : ajoute-les ci-dessus.' : 'Aucune chaîne espionnée par les abonnés.'}</p>;
+  if (!channels.length) return <p className="px-5 py-6 text-sm text-muted">{watched ? 'Aucune chaîne surveillée dans ce marché : ajoute-les ci-dessus.' : 'Aucune chaîne espionnée par les abonnés dans ce marché.'}</p>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[640px]">
@@ -51,7 +54,7 @@ function ChannelTable({ channels, counts, watched }: { channels: Channel[]; coun
             return (
               <tr key={c.id}>
                 <td className="table-cell">
-                  <Link href={`/app/espion/${encodeURIComponent(c.id)}`} className="font-medium hover:underline">
+                  <Link href={`/app/espion/${encodeURIComponent(c.id)}`} className="font-semibold hover:underline">
                     {c.title}
                   </Link>
                   <span className="block text-xs text-muted">{c.handle ?? c.id}</span>
@@ -61,13 +64,13 @@ function ChannelTable({ channels, counts, watched }: { channels: Channel[]; coun
                 <td className="table-cell text-right">{n.products}</td>
                 <td className="table-cell text-muted">
                   {c.last_scraped_at ? formatAgo(c.last_scraped_at) : 'Pas encore'}
-                  {c.last_run_status === 'echec' && <span className="ml-1 text-accent-ink">(échec)</span>}
+                  {c.last_run_status === 'echec' && <span className="ml-1 font-semibold text-accent-dark">(échec)</span>}
                 </td>
                 <td className="table-cell text-right">
                   <form action={setWatched}>
                     <input type="hidden" name="id" value={c.id} />
                     <input type="hidden" name="watched" value={watched ? '0' : '1'} />
-                    <button className="btn-ghost btn-sm text-muted">{watched ? 'Ne plus surveiller' : 'Surveiller'}</button>
+                    <button className="btn-ghost btn-sm">{watched ? 'Ne plus surveiller' : 'Surveiller'}</button>
                   </form>
                 </td>
               </tr>
@@ -79,9 +82,52 @@ function ChannelTable({ channels, counts, watched }: { channels: Channel[]; coun
   );
 }
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: { searchParams: { pays?: string } }) {
+  const asked = searchParams.pays?.toUpperCase();
+  const market: Market = isMarket(asked) ? asked : 'FR';
   const repo = getRepo();
-  const [catalog, runs] = await Promise.all([repo.loadCatalog(), repo.listCronRuns(15)]);
+  const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const [catalog, runs, profiles, subscriptions, costs, queue, costPerVideo, searches, digests, balance] = await Promise.all([
+    repo.loadCatalog({ market }),
+    repo.listCronRuns(15),
+    repo.listProfiles(),
+    repo.listAllSubscriptions(),
+    costSummary(repo),
+    repo.countQueue(),
+    getCostPerVideo(repo),
+    searchesLeft(repo),
+    repo.listDigests({ sinceDay: new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10) }),
+    isNexscopeConfigured() ? readNexscopeBalance().catch(() => null) : Promise.resolve(null),
+  ]);
+  const [cap, spent, perCall, candidates, allCandidates, channelsByMarket] = await Promise.all([
+    getDailyCap(repo, market),
+    getSpentToday(repo, new Date(), market),
+    getCreditsPerCall(repo),
+    repo.listCandidates({ status: 'nouvelle', limit: 100, market }),
+    repo.listCandidates({ market, limit: 1000 }),
+    Promise.all(MARKETS.map(async (mk) => [mk, await repo.listChannels({ watched: true, market: mk })] as const)),
+  ]);
+
+  // Comparaison France / États-Unis : inscriptions, abonnés, coûts, chaînes.
+  const LIVE = ['active', 'trialing', 'past_due'];
+  const profileMarket = (p: { market?: string | null; locale?: string | null }): Market => (isMarket(p.market) ? p.market : p.locale === 'en' ? 'US' : 'FR');
+  const compare = MARKETS.map((mk) => {
+    const ps = profiles.filter((p) => profileMarket(p) === mk);
+    const live = subscriptions.filter((s) => (s.market ?? 'FR') === mk && LIVE.includes(s.status) && s.provider !== 'admin');
+    const paying = new Set(live.map((s) => s.user_id));
+    const free = ps.filter((p) => !hasAccess(p.plan) && (hasFreeAccess(p.email) || isAdminEmail(p.email))).length;
+    return {
+      market: mk,
+      signups30: ps.filter((p) => p.created_at >= since30).length,
+      signups: ps.length,
+      subscribers: paying.size,
+      founders: live.filter((s) => s.plan === 'fondateur').length,
+      free,
+      watched: channelsByMarket.find(([k]) => k === mk)?.[1].length ?? 0,
+      cost: costs.byMarket[mk],
+    };
+  });
+
   const daily = runs.filter((r) => r.job === DAILY_JOB);
   const history = runs.filter((r) => r.job === DAILY_JOB || r.job === IMPORT_JOB);
   const counts = new Map<string, { videos: number; products: Set<string> }>();
@@ -99,28 +145,16 @@ export default async function AdminPage() {
   const provider = getProvider().name;
   const amazonProducts = catalog.products.filter((p) => p.merchant === 'Amazon');
   const amazon = { total: amazonProducts.length, enriched: amazonProducts.filter((p) => p.enriched_at).length };
-  const [cap, spent, perCall, balance, costs, queue, costPerVideo, candidates, searches, digests] = await Promise.all([
-    getDailyCap(repo),
-    getSpentToday(repo),
-    getCreditsPerCall(repo),
-    isNexscopeConfigured() ? readNexscopeBalance().catch(() => null) : Promise.resolve(null),
-    costSummary(repo),
-    repo.countQueue(),
-    getCostPerVideo(repo),
-    repo.listCandidates({ status: 'nouvelle', limit: 100 }),
-    searchesLeft(repo),
-    repo.listDigests({ sinceDay: new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10) }),
-  ]);
-  const digestCount = (status: string) => digests.filter((d) => d.status === status).length;
-  const usd = (n: number) => formatPrice(n, 'USD');
   const lastDaily = (daily[0]?.details ?? {}) as Partial<DailyDetails>;
+  const lastMarket = lastDaily.markets?.[market];
+  const digestCount = (status: string) => digests.filter((d) => d.status === status).length;
 
   return (
     <>
       <PageHeader
         eyebrow="Admin"
-        title="Chaînes surveillées et relevés"
-        description="Le relevé part chaque jour à 5 h (Paris) sur les chaînes surveillées. Les chaînes espionnées par les abonnés ne comptent pas dans les produits gagnants tant que tu ne les surveilles pas."
+        title="Pilotage France / États-Unis"
+        description="Inscriptions, abonnés et coûts par pays, puis les chaînes, relevés et candidates du pays choisi. Le relevé part chaque jour à 5 h (Paris), un passage Apify par pays."
         actions={
           <>
             {running && (
@@ -139,98 +173,133 @@ export default async function AdminPage() {
           </>
         }
       />
-      <section className={`card mb-5 p-5 ${costs.alert ? 'border-accent ring-1 ring-accent' : ''}`}>
-        <h2 className="mb-3 text-base font-semibold">Coûts des services payants</h2>
-        {costs.blocked ? (
-          <p role="alert" className="mb-3 rounded-xl border border-accent/25 bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-accent-ink">
-            Plafond du mois atteint ({usd(costs.limit)}) : plus aucun appel Apify ni Nexscope jusqu’au mois prochain.
-          </p>
-        ) : costs.alert ? (
-          <p role="alert" className="mb-3 rounded-xl border border-accent/25 bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-accent-ink">
-            Alerte : la projection de fin de mois ({usd(costs.projectedMonth)}) dépasse {usd(costs.limit)}.
-          </p>
-        ) : null}
+
+      {/* Comparaison des deux marchés */}
+      <section className={`${card} overflow-hidden ${costs.alert ? 'border-accent ring-1 ring-accent' : ''}`}>
+        <CardTitle action={<span className="text-xs text-muted">plafond commun : {usd(costs.limit)} par mois</span>}>Comparaison des marchés</CardTitle>
+        {(costs.blocked || costs.alert) && (
+          <div className="px-5 pt-4">
+            <Notice tone="error">
+              {costs.blocked
+                ? `Plafond du mois atteint (${usd(costs.limit)}) : plus aucun appel Apify ni Nexscope jusqu’au mois prochain.`
+                : `Alerte : la projection de fin de mois (${usd(costs.projectedMonth)}, FR + US) dépasse ${usd(costs.limit)}.`}
+            </Notice>
+          </div>
+        )}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] text-sm">
+          <table className="w-full min-w-[620px] text-sm">
             <thead className="bg-surface">
               <tr>
                 <th className="table-head" />
-                <th className="table-head text-right">Aujourd’hui</th>
-                <th className="table-head text-right">Ce mois-ci</th>
+                {compare.map((c) => (
+                  <th key={c.market} className="table-head text-right">
+                    {MARKET_NAME[c.market]}
+                  </th>
+                ))}
+                <th className="table-head text-right">Total</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              <tr>
-                <td className="table-cell">Apify</td>
-                <td className="table-cell text-right">{usd(costs.apifyToday)}</td>
-                <td className="table-cell text-right">{usd(costs.apifyMonth)}</td>
-              </tr>
-              <tr>
-                <td className="table-cell">Nexscope</td>
-                <td className="table-cell text-right">
-                  {formatNumber(Math.round(costs.nexscopeCreditsToday))} crédits · {usd(costs.nexscopeUsdToday)}
-                </td>
-                <td className="table-cell text-right">
-                  {formatNumber(Math.round(costs.nexscopeCreditsMonth))} crédits · {usd(costs.nexscopeUsdMonth)}
-                </td>
-              </tr>
-              <tr className="font-semibold">
-                <td className="table-cell">Total</td>
-                <td className="table-cell text-right">{usd(costs.totalToday)}</td>
-                <td className="table-cell text-right">{usd(costs.totalMonth)}</td>
-              </tr>
+              {(
+                [
+                  ['Inscriptions (30 jours)', (c: (typeof compare)[number]) => c.signups30, (n: number) => formatNumber(n)],
+                  ['Inscriptions (total)', (c: (typeof compare)[number]) => c.signups, (n: number) => formatNumber(n)],
+                  ['Abonnés payants', (c: (typeof compare)[number]) => c.subscribers, (n: number) => formatNumber(n)],
+                  ['dont fondateurs', (c: (typeof compare)[number]) => c.founders, (n: number) => formatNumber(n)],
+                  ['Chaînes surveillées', (c: (typeof compare)[number]) => c.watched, (n: number) => formatNumber(n)],
+                  ['Apify aujourd’hui', (c: (typeof compare)[number]) => c.cost.apifyToday, usd],
+                  ['Apify ce mois-ci', (c: (typeof compare)[number]) => c.cost.apifyMonth, usd],
+                  ['Nexscope aujourd’hui (crédits)', (c: (typeof compare)[number]) => c.cost.nexscopeCreditsToday, (n: number) => formatNumber(Math.round(n))],
+                  ['Nexscope ce mois-ci', (c: (typeof compare)[number]) => c.cost.nexscopeUsdMonth, usd],
+                  ['Total ce mois-ci', (c: (typeof compare)[number]) => c.cost.totalMonth, usd],
+                ] as const
+              ).map(([label, get, fmt]) => {
+                const values = compare.map(get);
+                return (
+                  <tr key={label} className={label.startsWith('Total') ? 'font-bold' : ''}>
+                    <td className="table-cell">{label}</td>
+                    {values.map((v, i) => (
+                      <td key={i} className="table-cell text-right tabular-nums">
+                        {fmt(v)}
+                      </td>
+                    ))}
+                    <td className="table-cell text-right font-semibold tabular-nums">{fmt(values.reduce((s, v) => s + v, 0))}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
-        <ul className="mt-3 grid gap-1.5 text-sm sm:grid-cols-2">
+        <ul className="grid gap-1.5 border-t border-line px-5 py-4 text-sm sm:grid-cols-2">
           <li>
-            Estimation de fin de mois : <strong className={costs.alert ? 'text-accent-ink' : ''}>{usd(costs.projectedMonth)}</strong> (plafond {usd(costs.limit)})
+            Estimation de fin de mois (FR + US) : <strong className={costs.alert ? 'text-accent-dark' : ''}>{usd(costs.projectedMonth)}</strong> (plafond {usd(costs.limit)})
           </li>
-          <li>Budget Apify par jour : {usd(env.apifyDailyBudgetUsd)} (dont {usd(env.apifySpyReserveUsd)} gardés pour l’espion)</li>
+          <li>
+            Budget Apify par jour : France {usd(env.apifyDailyBudgetUsdFor('FR'))}, États-Unis {usd(env.apifyDailyBudgetUsdFor('US'))} (dont {usd(env.apifySpyReserveUsd)} par pays pour l’espion)
+          </li>
           <li>
             Vidéos en attente de scan : {formatNumber(queue.todo)} · déjà scannées : {formatNumber(queue.done)} · coût estimé par vidéo : {usd(costPerVideo)}
           </li>
-          {lastDaily.activeChannels !== undefined && (
-            <li>
-              Dernier relevé : {lastDaily.detected ?? 0} nouvelle(s) vidéo(s) sur {lastDaily.activeChannels} chaîne(s) active(s) · {lastDaily.inactiveChannels ?? 0} inactive(s) depuis 60 jours
-            </li>
-          )}
+          <li>
+            Nexscope converti au tarif de {usd(env.nexscopeUsdPerCredit * 1000)} pour 1 000 crédits{balance !== null ? ` · solde : ${formatNumber(balance)} crédits` : ''}
+          </li>
         </ul>
-        <p className="mt-2 text-xs text-muted">
-          Nexscope converti au tarif de {usd(env.nexscopeUsdPerCredit * 1000)} pour 1 000 crédits (NEXSCOPE_USD_PER_CREDIT). Apify : coût réel de chaque passage.
-        </p>
       </section>
-      <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Chaînes surveillées" value={formatNumber(watched.length)} hint={`${spied.length} espionnées par les abonnés`} />
-        <Stat label="Vidéos avec produits" value={formatNumber(catalog.videos.length)} />
-        <Stat label="Produits" value={formatNumber(catalog.products.length)} />
-        <Stat label="Dernier relevé" value={daily[0] ? RUN_STATUS[daily[0].status] : 'Jamais'} hint={daily[0] ? formatAgo(daily[0].started_at) : undefined} />
+
+      {/* Onglets du marché */}
+      <nav aria-label="Marché" className="mb-6 flex gap-1 border-b border-line">
+        {MARKETS.map((mk) => (
+          <Link
+            key={mk}
+            href={`/admin?pays=${mk}`}
+            aria-current={mk === market ? 'page' : undefined}
+            className={`relative inline-flex h-11 items-center px-3 text-sm font-semibold transition-colors ${mk === market ? 'text-fg after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent' : 'text-muted hover:text-fg'}`}
+          >
+            {MARKET_NAME[mk]}
+          </Link>
+        ))}
+      </nav>
+
+      <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          ['Chaînes surveillées', formatNumber(watched.length), `${spied.length} espionnées par les abonnés`],
+          ['Vidéos avec produits', formatNumber(catalog.videos.length), null],
+          ['Produits', formatNumber(catalog.products.length), null],
+          ['Dernier relevé', daily[0] ? RUN_STATUS[daily[0].status] : 'Jamais', lastMarket ? `${lastMarket.detected} nouvelle(s) vidéo(s) · ${lastMarket.activeChannels} chaîne(s) active(s)` : daily[0] ? formatAgo(daily[0].started_at) : null],
+        ].map(([label, value, hint]) => (
+          <div key={label} className="rounded-2xl border border-line bg-bg p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</p>
+            <p className="mt-2 text-[1.75rem] font-bold leading-none tracking-tight">{value}</p>
+            {hint && <p className="mt-2 text-xs text-muted">{hint}</p>}
+          </div>
+        ))}
       </section>
-      <section className="card mb-5 p-5 text-sm">
-        <h2 className="mb-3 text-base font-semibold">Branchements</h2>
+
+      <section className={`${card} p-6 text-sm`}>
+        <h2 className="mb-3 text-lg font-bold">Branchements</h2>
         <ul className="grid gap-2 sm:grid-cols-2">
-          <li>Données : {provider === 'apify' ? `Apify (${env.apifyActorId}, pays ${env.apifyCountry})` : 'données d’exemple (APIFY_TOKEN absent)'}</li>
+          <li>Données : {provider === 'apify' ? `Apify (${env.apifyActorId}, geo ${market})` : 'données d’exemple (APIFY_TOKEN absent)'}</li>
           <li>API YouTube Data : {isYoutubeConfigured() ? 'branchée' : 'absente (YOUTUBE_API_KEY)'}</li>
           <li>Base : {isSupabaseConfigured() ? 'Supabase' : 'fichier local'}</li>
-          <li>Paiement : {isWhopConfigured() ? 'Whop' : 'simulé (WHOP_API_KEY absent)'}</li>
+          <li>Paiement : {isWhopConfigured() ? 'Whop (euros et dollars)' : 'simulé (WHOP_API_KEY absent)'}</li>
           <li>
-            Amazon (Nexscope) : {isNexscopeConfigured() ? 'branché' : 'absent (NEXSCOPE_API_KEY)'} · {amazon.enriched} produits enrichis sur {amazon.total}
+            Amazon (Nexscope, {market === 'US' ? 'amazon.com' : 'amazon.fr'}) : {isNexscopeConfigured() ? 'branché' : 'absent (NEXSCOPE_API_KEY)'} · {amazon.enriched} produits enrichis sur {amazon.total}
           </li>
           <li>
-            Alertes e-mail (Resend) : {isResendConfigured() ? 'branchées' : 'absentes (RESEND_API_KEY, EMAIL_FROM)'} · 7 derniers jours : {digestCount('envoye')} envoyée
-            {digestCount('envoye') > 1 ? 's' : ''}
-            {digestCount('simule') ? `, ${digestCount('simule')} simulée${digestCount('simule') > 1 ? 's' : ''}` : ''}
+            Alertes e-mail (Resend) : {isResendConfigured() ? 'branchées' : 'absentes (RESEND_API_KEY, EMAIL_FROM)'} · 7 derniers jours : {digestCount('envoye')} envoyée(s)
+            {digestCount('simule') ? `, ${digestCount('simule')} simulée(s)` : ''}
             {digestCount('echec') ? `, ${digestCount('echec')} en échec` : ''}
           </li>
         </ul>
       </section>
-      <section className="card mb-5 p-5">
+
+      <section className={`${card} p-6`}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">Nexscope : enrichissement Amazon</h2>
+          <h2 className="text-lg font-bold">Nexscope : enrichissement Amazon ({MARKET_NAME[market]})</h2>
           {isNexscopeConfigured() && (
             <form action={runEnrichment}>
               <SubmitButton className="btn-secondary btn-sm" pendingLabel="Enrichissement…">
-                Enrichir maintenant
+                Enrichir maintenant (FR + US)
               </SubmitButton>
             </form>
           )}
@@ -245,42 +314,47 @@ export default async function AdminPage() {
           <li>
             Produits Amazon enrichis : {amazon.enriched} sur {amazon.total} · appels encore possibles aujourd’hui : {affordableCalls(cap, spent, perCall)}
           </li>
-          {balance !== null && <li>Solde Nexscope : {formatNumber(balance)} crédits</li>}
         </ul>
         <form action={saveNexscopeCap} className="mt-4 flex flex-wrap items-end gap-2">
+          <input type="hidden" name="pays" value={market} />
           <div>
             <label htmlFor="cap" className="label">
-              Plafond de crédits par jour
+              Plafond de crédits par jour ({market})
             </label>
             <input id="cap" name="cap" inputMode="numeric" defaultValue={cap} className="field w-40" />
           </div>
           <SubmitButton className="btn-secondary">Enregistrer le plafond</SubmitButton>
         </form>
         <p className="mt-2 text-xs text-muted">
-          Enrichis : les produits ouverts ou enregistrés par un abonné et le top 50 des produits gagnants, une seule fois chacun ; mise à jour une fois
-          par mois pour le top 30. Les autres attendent.
+          Enrichis : les produits ouverts ou enregistrés par un abonné et le top 50 des produits gagnants du marché, une seule fois chacun ; mise à jour une fois par
+          mois pour le top 30. Les autres attendent.
         </p>
       </section>
-      <section className="card mb-5 p-5">
-        <h2 className="mb-3 text-base font-semibold">Ajouter des chaînes à surveiller</h2>
-        <AddChannelsForm />
+
+      <section className={`${card} p-6`}>
+        <h2 className="mb-3 text-lg font-bold">Ajouter des chaînes à surveiller ({MARKET_NAME[market]})</h2>
+        <AddChannelsForm market={market} />
       </section>
-      <section className="card mb-5 overflow-hidden">
+
+      <section className={`${card} overflow-hidden`}>
         <div className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold">Chaînes candidates ({candidates.length})</h2>
+            <h2 className="text-base font-semibold">
+              Chaînes candidates ({candidates.length}){market === 'US' && <span className="ml-2 text-xs font-normal text-muted">{allCandidates.length} / {US_CANDIDATES_MAX} au plus pour la liste de départ US</span>}
+            </h2>
             <p className="mt-0.5 text-xs text-muted">
-              Trouvées par recherche YouTube (gratuite) ou demandées par un abonné qui les surveille. Elles n’entrent dans le relevé payant que si tu les
-              ajoutes. Recherches encore possibles aujourd’hui : {searches}.
+              Trouvées par recherche YouTube (gratuite{market === 'US' ? ', en anglais' : ''}) ou demandées par un abonné. Elles n’entrent dans le relevé payant que si tu les ajoutes.
+              Recherches encore possibles aujourd’hui (FR + US) : {searches}.
             </p>
           </div>
           {isYoutubeConfigured() && (
             <form action={runDiscovery} className="flex gap-2">
+              <input type="hidden" name="pays" value={market} />
               <label htmlFor="niche-decouverte" className="sr-only">
                 Niche
               </label>
-              <select id="niche-decouverte" name="niche" className="field h-9 min-h-0 py-1 text-sm" defaultValue="">
-                <option value="">Niches des abonnés</option>
+              <select id="niche-decouverte" name="niche" className="field h-9 py-1 text-sm" defaultValue="">
+                <option value="">{market === 'US' ? 'Recherches de départ et niches' : 'Niches des abonnés'}</option>
                 {NICHES.map((n) => (
                   <option key={n} value={n}>
                     {n}
@@ -300,21 +374,16 @@ export default async function AdminPage() {
                 <a href={c.url} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-1 items-center gap-3">
                   <ChannelAvatar src={c.thumbnail_url} title={c.title} />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{c.title}</span>
+                    <span className="block truncate text-sm font-semibold">{c.title}</span>
                     <span className="block truncate text-xs text-muted">
-                      {[
-                        c.handle,
-                        c.subscribers !== null ? `${formatCompact(c.subscribers)} abonnés` : null,
-                        c.niche,
-                        c.origin === 'abonne' ? 'surveillée par un abonné' : c.keyword ? `« ${c.keyword} »` : null,
-                        formatAgo(c.found_at),
-                      ]
+                      {[c.handle, c.subscribers !== null ? `${formatCompact(c.subscribers)} abonnés` : null, c.niche, c.origin === 'abonne' ? 'surveillée par un abonné' : c.keyword ? `« ${c.keyword} »` : null, formatAgo(c.found_at)]
                         .filter(Boolean)
                         .join(' · ')}
                     </span>
                   </span>
                 </a>
                 <div className="flex gap-2">
+                  {c.origin === 'abonne' && <Badge tone="accent">abonné</Badge>}
                   <form action={decideCandidate}>
                     <input type="hidden" name="id" value={c.id} />
                     <input type="hidden" name="decision" value="ajouter" />
@@ -325,7 +394,7 @@ export default async function AdminPage() {
                   <form action={decideCandidate}>
                     <input type="hidden" name="id" value={c.id} />
                     <input type="hidden" name="decision" value="ignorer" />
-                    <SubmitButton className="btn-ghost btn-sm text-muted" pendingLabel="…">
+                    <SubmitButton className="btn-ghost btn-sm" pendingLabel="…">
                       Ignorer
                     </SubmitButton>
                   </form>
@@ -339,21 +408,22 @@ export default async function AdminPage() {
           </p>
         )}
       </section>
-      <section className="card mb-5 overflow-hidden">
-        <h2 className="border-b border-line px-5 py-4 text-base font-semibold">Chaînes surveillées ({watched.length})</h2>
+
+      <section className={`${card} overflow-hidden`}>
+        <CardTitle>Chaînes surveillées ({watched.length})</CardTitle>
         <ChannelTable channels={watched} counts={flat} watched />
       </section>
-      <section className="card mb-5 overflow-hidden">
-        <h2 className="border-b border-line px-5 py-4 text-base font-semibold">Chaînes espionnées par les abonnés ({spied.length})</h2>
+      <section className={`${card} overflow-hidden`}>
+        <CardTitle>Chaînes espionnées par les abonnés ({spied.length})</CardTitle>
         <ChannelTable channels={spied.slice(0, 100)} counts={flat} watched={false} />
       </section>
-      <section className="card overflow-hidden">
-        <h2 className="border-b border-line px-5 py-4 text-base font-semibold">Derniers relevés et imports</h2>
+      <section className={`${card} overflow-hidden`}>
+        <CardTitle>Derniers relevés et imports</CardTitle>
         {history.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-muted">Aucun relevé ni import pour l’instant.</p>
+          <p className="px-5 py-6 text-sm text-muted">Aucun relevé pour l’instant.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px]">
+            <table className="w-full min-w-[720px]">
               <thead className="bg-surface">
                 <tr>
                   <th className="table-head">Début</th>
@@ -376,7 +446,7 @@ export default async function AdminPage() {
                         <td className="table-cell text-muted">import</td>
                         <td className="table-cell text-right">1 fichier</td>
                         <td className="table-cell text-right">{formatNumber(d.tags ?? 0)}</td>
-                        <td className="table-cell text-right text-muted">payé chez Apify</td>
+                        <td className="table-cell text-right">payé chez Apify</td>
                         <td className="table-cell max-w-[280px] truncate text-xs text-muted" title={d.source ?? ''}>
                           {d.source ?? 'fichier'} · {d.products ?? 0} produits, {d.channels?.total ?? 0} chaînes
                         </td>
@@ -388,16 +458,20 @@ export default async function AdminPage() {
                   const tags = entries.reduce((s, e) => s + (e.stats?.tags ?? 0), 0);
                   const cost = entries.reduce((s, e) => s + (e.costUsd ?? 0), 0);
                   const message = d.message ?? entries.find((e) => e.message)?.message ?? '';
+                  const marketsOf = [...new Set(entries.map((e) => e.market ?? 'FR'))].join(' + ');
                   return (
                     <tr key={r.id}>
                       <td className="table-cell whitespace-nowrap">{new Date(r.started_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' })}</td>
                       <td className="table-cell">{RUN_STATUS[r.status]}</td>
-                      <td className="table-cell text-muted">{d.provider ?? <Missing />}</td>
+                      <td className="table-cell text-muted">
+                        {d.provider ?? <Missing />}
+                        {marketsOf ? ` · ${marketsOf}` : ''}
+                      </td>
                       <td className="table-cell text-right">
                         {entries.filter((e) => e.status === 'termine').length}/{entries.length}
                       </td>
                       <td className="table-cell text-right">{formatNumber(tags)}</td>
-                      <td className="table-cell text-right">{cost ? `${cost.toFixed(2)} $` : d.provider === 'exemple' ? 'gratuit' : <Missing label="Coût non renvoyé par Apify" />}</td>
+                      <td className="table-cell text-right">{cost ? usd(cost) : d.provider === 'exemple' ? 'gratuit' : <Missing label="Coût non renvoyé par Apify" />}</td>
                       <td className="table-cell max-w-[280px] truncate text-xs text-muted" title={message}>
                         {message || (r.status === 'ok' ? 'RAS' : r.status === 'en_cours' ? 'En cours…' : 'Échec sans message')}
                       </td>

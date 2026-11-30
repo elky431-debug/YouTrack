@@ -9,43 +9,47 @@ import { FormatBadge } from '@/components/ui/format-badge';
 import { Notice } from '@/components/ui/notice';
 import { Rating } from '@/components/ui/rating';
 import { Stat } from '@/components/ui/stat';
+import { CardTitle } from '@/components/ui/surface';
 import { ChannelAvatar, ProductThumb, VideoThumb } from '@/components/ui/thumb';
 import { requireSubscriber } from '@/lib/auth/session';
 import { competitorDetail, isNiche, type CompetitorProduct } from '@/lib/competitors';
 import { getRepo } from '@/lib/db';
-import { formatAgo, formatCompact, formatDay, formatNumber, priceOrNull } from '@/lib/format';
+import type { Formatters } from '@/lib/format';
+import type { Messages } from '@/lib/i18n';
+import type { Locale } from '@/lib/db/types';
+import { viewerContext } from '@/lib/viewer-i18n';
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const channel = await getRepo().getChannel(decodeURIComponent(params.id));
-  return { title: channel ? `Concurrent · ${channel.title}` : 'Mes concurrents' };
+  return { title: channel?.title ?? 'Tagtout' };
 }
 
-function ProductList({ items }: { items: CompetitorProduct[] }) {
+function ProductList({ items, m, f, locale }: { items: CompetitorProduct[]; m: Messages; f: Formatters; locale: Locale }) {
   return (
     <ul className="divide-y divide-line">
       {items.map((p) => (
         <li key={p.product.id} className="flex items-center gap-3 px-5 py-3">
           <ProductThumb src={p.product.image_url} merchant={p.product.merchant} size="sm" />
           <div className="min-w-0 flex-1">
-            <Link href={`/app/produits/${p.product.id}`} className="line-clamp-2 text-sm font-medium hover:underline">
+            <Link href={`/app/produits/${p.product.id}`} className="line-clamp-2 text-sm font-semibold hover:underline">
               {p.product.title}
             </Link>
             <p className="mt-0.5 text-xs text-muted">
               {[
                 p.product.merchant,
-                p.product.category,
-                priceOrNull(p.product.price, p.product.currency),
-                `${p.videos} vidéo${p.videos > 1 ? 's' : ''}`,
-                p.lastPublishedAt ? `dernière ${formatAgo(p.lastPublishedAt)}` : null,
+                p.product.category ? (m.categories[p.product.category] ?? p.product.category) : null,
+                f.priceOrNull(p.product.price, p.product.currency),
+                m.common.videos(p.videos),
+                p.lastPublishedAt ? m.spy.detail.lastOne(f.ago(p.lastPublishedAt)) : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
-            <Rating value={p.product.rating} count={p.product.reviews_count} />
+            <Rating value={p.product.rating} count={p.product.reviews_count} locale={locale} />
           </div>
           <div className="shrink-0 text-right">
-            <p className="text-sm font-semibold tabular-nums">{formatCompact(p.views)}</p>
-            <p className="text-xs text-muted">vues</p>
+            <p className="text-sm font-bold">{f.compact(p.views)}</p>
+            <p className="text-xs text-muted">{m.common.views}</p>
           </div>
         </li>
       ))}
@@ -56,6 +60,9 @@ function ProductList({ items }: { items: CompetitorProduct[] }) {
 export default async function CompetitorPage({ params }: { params: { id: string } }) {
   const id = decodeURIComponent(params.id);
   const viewer = await requireSubscriber(`/app/concurrents/${params.id}`);
+  const { m, f, locale } = viewerContext(viewer);
+  const t = m.competitors;
+  const d = t.detail;
   const repo = getRepo();
   const channel = await repo.getChannel(id);
   if (!channel) {
@@ -65,6 +72,7 @@ export default async function CompetitorPage({ params }: { params: { id: string 
   }
   const [profile, watchedList] = await Promise.all([repo.getCompetitorProfile(viewer.user.id), repo.listWatchedCompetitors(viewer.user.id)]);
   const niche = isNiche(profile?.niche) ? profile.niche : null;
+  const nicheLabel = niche ? (m.categories[niche] ?? niche) : '';
   const myChannelId = profile?.channel_id ?? null;
   const catalog = await repo.loadCatalog({ channelIds: myChannelId && myChannelId !== channel.id ? [channel.id, myChannelId] : [channel.id] });
   const detail = competitorDetail(catalog, channel.id, { niche, myChannelId: myChannelId === channel.id ? null : myChannelId });
@@ -72,105 +80,102 @@ export default async function CompetitorPage({ params }: { params: { id: string 
   // Nouveautés de ce concurrent vues en ouvrant sa fiche.
   if (watched) await repo.markCompetitorsSeen(viewer.user.id, new Date().toISOString(), channel.id);
   const nicheCount = detail.products.filter((p) => p.inNiche).length;
+  const videoCount = catalog.videos.filter((v) => v.channel_id === channel.id && catalog.tags.some((tg) => tg.video_id === v.id)).length;
+  const watchLabels = { watch: t.watch, watchShort: t.watchShort, unwatch: t.unwatch, adding: t.adding, stopping: t.stopping };
+  const fmt = { short: m.common.short, long: m.common.long };
 
   return (
     <>
-      <Link href="/app/concurrents" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg">
+      <Link href="/app/concurrents" className="-ml-2 mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-fg/5 hover:text-fg">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Mes concurrents
+        {d.back}
       </Link>
-      <header className="card mb-5 flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+      <header className="mb-6 flex flex-col gap-4 rounded-2xl border border-line bg-bg p-6 sm:flex-row sm:items-center">
         <ChannelAvatar src={channel.thumbnail_url} title={channel.title} size="lg" />
         <div className="min-w-0 flex-1">
-          <p className="eyebrow mb-1">{niche ? `Concurrent · ${niche}` : 'Concurrent'}</p>
-          <h1 className="truncate text-2xl font-bold">{channel.title}</h1>
-          <p className="mt-0.5 text-sm text-muted">
-            {[channel.handle, channel.subscribers !== null ? `${formatNumber(channel.subscribers)} abonnés` : null].filter(Boolean).join(' · ')}
-          </p>
+          <p className="eyebrow mb-1.5">{niche ? `${d.eyebrow} · ${nicheLabel}` : d.eyebrow}</p>
+          <h1 className="truncate text-2xl font-bold tracking-tight">{channel.title}</h1>
+          <p className="mt-0.5 text-sm text-muted">{[channel.handle, channel.subscribers !== null ? m.common.subscribers(f.number(channel.subscribers)) : null].filter(Boolean).join(' · ')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <WatchButton channelId={channel.id} watched={watched} />
+          <WatchButton channelId={channel.id} watched={watched} labels={watchLabels} />
           <a href={channel.url} target="_blank" rel="noopener noreferrer" className="btn-secondary">
-            YouTube
+            {m.common.youtube}
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
           </a>
         </div>
       </header>
 
       {watched && !channel.watched && (
-        <div className="mb-5">
-          <Notice tone="info">
-            Tagtout ne relève pas encore cette chaîne chaque jour : ta demande a été transmise. Les alertes arrivent dès qu’elle est relevée, ou quand
-            quelqu’un l’analyse avec l’espion.
-          </Notice>
+        <div className="mb-6">
+          <Notice tone="info">{d.notTracked}</Notice>
         </div>
       )}
 
-      <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Vues sur 30 jours" value={formatCompact(detail.views30)} hint="vidéos avec produits" />
-        <Stat label="Progression" value={detail.progression === null ? null : <Progression value={detail.progression} />} hint="7 derniers jours" />
-        <Stat label="Produits tagués" value={formatNumber(detail.products.length)} hint={niche ? `dont ${nicheCount} ${niche}` : undefined} />
-        <Stat label="Vidéos avec produits" value={formatNumber(catalog.videos.filter((v) => v.channel_id === channel.id && catalog.tags.some((t) => t.video_id === v.id)).length)} />
+      <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label={d.views30} value={f.compact(detail.views30)} hint={d.views30Hint} />
+        <Stat label={d.progression} value={detail.progression === null ? null : <Progression value={detail.progression} locale={locale} newLabel={t.nouveau} />} hint={d.progressionHint} />
+        <Stat label={d.products} value={f.number(detail.products.length)} hint={niche ? d.productsHint(nicheCount, nicheLabel) : undefined} />
+        <Stat label={d.videos} value={f.number(videoCount)} />
       </section>
 
       {detail.products.length === 0 ? (
-        <EmptyState icon={PackageSearch} title="Aucun produit tagué dans la base">
-          Cette chaîne n’a pas encore de vidéo avec produits relevée par Tagtout.
+        <EmptyState icon={PackageSearch} title={d.emptyTitle}>
+          {d.emptyText}
         </EmptyState>
       ) : (
         <>
-          <section className="card mb-5 overflow-hidden border-accent/30" aria-labelledby="manquants">
-            <div className="border-b border-line bg-accent-soft/40 px-5 py-4">
-              <h2 id="manquants" className="flex items-center gap-2 text-base font-semibold">
+          <section className="mb-6 overflow-hidden rounded-2xl border border-accent bg-bg ring-1 ring-accent" aria-labelledby="manquants">
+            <div className="border-b border-line bg-accent-light/60 px-5 py-4">
+              <h2 id="manquants" className="flex items-center gap-2 text-base font-bold">
                 <PackagePlus className="h-5 w-5 text-accent" aria-hidden="true" />
-                Produits qu’il tague et que tu ne tagues pas encore
+                {d.missingTitle}
               </h2>
               {detail.missing === null && (
-                <p className="mt-1 text-sm text-muted">
+                <p className="mt-1 text-sm text-fg/80">
                   {myChannelId ? (
                     <>
-                      Ta chaîne n’est pas encore dans la base : analyse-la avec l’
-                      <Link href="/app/espion" className="underline">
-                        espion de chaînes
-                      </Link>{' '}
-                      pour retirer de cette liste les produits que tu tagues déjà.
+                      {d.notInBase}
+                      <Link href="/app/espion" className="font-semibold underline">
+                        {t.spyLink}
+                      </Link>
+                      {d.notInBaseEnd}
                     </>
                   ) : (
                     <>
-                      <Link href="/app/concurrents?modifier=1" className="underline">
-                        Renseigne ta chaîne
-                      </Link>{' '}
-                      pour retirer de cette liste les produits que tu tagues déjà.
+                      <Link href="/app/concurrents?modifier=1" className="font-semibold underline">
+                        {d.giveChannel}
+                      </Link>
+                      {d.giveChannelEnd}
                     </>
                   )}
                 </p>
               )}
             </div>
             {(detail.missing ?? detail.products).length ? (
-              <ProductList items={detail.missing ?? detail.products} />
+              <ProductList items={detail.missing ?? detail.products} m={m} f={f} locale={locale} />
             ) : (
-              <p className="px-5 py-4 text-sm text-muted">Tu tagues déjà tous ses produits.</p>
+              <p className="px-5 py-4 text-sm text-muted">{d.allTagged}</p>
             )}
           </section>
 
-          <section className="card mb-5 overflow-hidden" aria-labelledby="top-videos">
-            <h2 id="top-videos" className="flex items-center gap-2 border-b border-line px-5 py-4 text-base font-semibold">
-              <PlaySquare className="h-5 w-5 text-muted" aria-hidden="true" />
-              Ses meilleures vidéos avec produits
-            </h2>
+          <section className="mb-6 overflow-hidden rounded-2xl border border-line bg-bg" aria-labelledby="top-videos">
+            <CardTitle id="top-videos" icon={<PlaySquare className="h-5 w-5 text-muted" aria-hidden="true" />}>
+              {d.topVideos}
+            </CardTitle>
             <ul className="divide-y divide-line">
               {detail.topVideos.map(({ video, products }) => (
                 <li key={video.id} className="flex items-start gap-3 px-5 py-3">
                   <VideoThumb videoId={video.id} isShort={video.is_short} />
                   <div className="min-w-0 flex-1">
-                    <a href={video.url} target="_blank" rel="noopener noreferrer" className="line-clamp-2 text-sm font-medium hover:underline">
+                    <a href={video.url} target="_blank" rel="noopener noreferrer" className="line-clamp-2 text-sm font-semibold hover:underline">
                       {video.title}
                     </a>
                     <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-                      {video.published_at && <span>{formatDay(video.published_at)}</span>}
-                      {video.views !== null && <span>{formatCompact(video.views)} vues</span>}
-                      {(video.views_gain_30d ?? 0) > 0 && <span>+{formatCompact(video.views_gain_30d)} en 30 j</span>}
-                      <FormatBadge isShort={video.is_short} />
+                      {video.published_at && <span>{f.day(video.published_at)}</span>}
+                      {video.views !== null && <span>{m.product.viewsCount(f.compact(video.views))}</span>}
+                      {(video.views_gain_30d ?? 0) > 0 && <span>{d.in30(f.compact(video.views_gain_30d))}</span>}
+                      <FormatBadge isShort={video.is_short} labels={fmt} />
                     </p>
                     <p className="mt-1.5 flex flex-wrap gap-1.5">
                       {products.map((p) => (
@@ -186,11 +191,9 @@ export default async function CompetitorPage({ params }: { params: { id: string 
           </section>
 
           {detail.missing !== null && detail.missing.length < detail.products.length && (
-            <section className="card overflow-hidden" aria-labelledby="tous">
-              <h2 id="tous" className="border-b border-line px-5 py-4 text-base font-semibold">
-                Tous ses produits tagués ({detail.products.length})
-              </h2>
-              <ProductList items={detail.products} />
+            <section className="overflow-hidden rounded-2xl border border-line bg-bg" aria-labelledby="tous">
+              <CardTitle id="tous">{d.allProducts(detail.products.length)}</CardTitle>
+              <ProductList items={detail.products} m={m} f={f} locale={locale} />
             </section>
           )}
         </>

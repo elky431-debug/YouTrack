@@ -57,6 +57,8 @@ export interface ScanOptions {
   maxProductsPerInput?: number;
   /** Plafond de dépense du passage, en dollars. */
   maxChargeUsd?: number;
+  /** Pays du passage (geo Apify) : FR ou US. */
+  country?: string;
 }
 
 /**
