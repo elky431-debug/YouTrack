@@ -1,0 +1,15 @@
+# Netlify, comme Tracktout. Next.js 14 est pris en charge par l'adaptateur OpenNext de Netlify. Node : version de .nvmrc.
+# Les variables d'environnement se règlent dans l'interface de Netlify, pas ici.
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+# Plugin Next.js de Netlify (adaptateur OpenNext) : construit les pages, les routes serveur, le middleware et les images.
+# Déclaré sans version : Netlify installe et met à jour lui-même la dernière version compatible à chaque build.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+[functions]
+  # Relevé quotidien planifié (daily-refresh) et son exécution en arrière-plan (jusqu'à 15 min).
+  directory = "netlify/functions"

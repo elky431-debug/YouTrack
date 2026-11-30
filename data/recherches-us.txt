@@ -1,0 +1,11 @@
+# Recherches de départ du marché US (relevé « découverte » : npm run releve:recherches -- --pays=US)
+amazon finds
+amazon must haves
+product review
+best air fryer
+tech gadgets
+amazon home finds
+kitchen gadgets review
+best robot vacuum
+amazon favorites
+gift ideas amazon

@@ -1,0 +1,17 @@
+/** Entrées du menu de l'appli : produits gagnants, mes concurrents juste en dessous, espion, gains, enregistrés, compte. */
+export type NavIcon = 'products' | 'competitors' | 'spy' | 'earnings' | 'saved' | 'account' | 'admin';
+
+export interface NavItem {
+  href: string;
+  icon: NavIcon;
+  label: string;
+  short: string;
+  badge?: number;
+  admin?: boolean;
+  /** Présente dans la barre du bas (téléphone). */
+  bottom?: boolean;
+}
+
+export function isActivePath(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
