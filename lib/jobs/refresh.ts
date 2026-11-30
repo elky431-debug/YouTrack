@@ -15,6 +15,7 @@ import { recordApifyCost } from '@/lib/costs';
 import { ingestTags, type IngestStats } from './ingest';
 import { apifyBudgetLeft, applyVideoRun, detectNewVideos, getCostPerVideo, isActiveChannel, lastTagByChannel, resolveProvisionalChannel, startVideoRun } from './video-scan';
 import { pollPendingScans } from './spy';
+import { dailyMaintenance, type PruneResult } from '@/lib/jobs/maintenance';
 
 export const DAILY_JOB = 'releve-quotidien';
 /** Le relevé du jour part à partir de 5 h (Paris). */
@@ -238,6 +239,8 @@ export interface TickResult {
   enrich?: EnrichResult;
   /** Dates de publication rattrapées par l'API YouTube Data. */
   dates?: number;
+  /** Nettoyage quotidien de l'historique de vues (plus de 90 jours). */
+  maintenance?: PruneResult | null;
 }
 
 async function dailyStep(repo: Repo, now: Date, force: boolean): Promise<TickResult['daily']> {
@@ -269,7 +272,9 @@ export async function tick(options: { now?: Date; force?: boolean } = {}): Promi
   const discovery = await dailyDiscovery(repo, now).catch(() => null);
   // Après le relevé du jour (5 h) : les vidéos qu'il apporte partent dans le résumé ; s'il traîne, au suivant.
   const digests = await dailyCompetitorDigests(repo, now).catch((error: unknown) => ({ users: 0, sent: 0, simulated: 0, skipped: 0, failed: 0, message: String(error) }));
-  return { daily, scans, enrich, dates, discovery, digests };
+  // Forfait gratuit de Supabase : historique de vues de plus de 90 jours supprimé, une fois par jour.
+  const maintenance = await dailyMaintenance(repo, now).catch(() => null);
+  return { daily, scans, enrich, dates, discovery, digests, maintenance };
 }
 
 /**

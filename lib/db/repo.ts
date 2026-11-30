@@ -9,6 +9,7 @@ import type {
   ChannelScan,
   CronRun,
   DailyView,
+  DatabaseSize,
   Earning,
   EarningInput,
   PaidPlanId,
@@ -72,6 +73,10 @@ export interface Repo {
   updateVideoGains(rows: Array<Pick<Video, 'id' | 'views_gain_7d' | 'views_gain_30d'>>): Promise<void>;
   /** Premier jour de relevé des vues (null : aucun relevé). */
   getTrackingStart(): Promise<string | null>;
+  /** Supprime l'historique de vues quotidien antérieur à `day` (exclu) ; renvoie le nombre de lignes supprimées. */
+  deleteDailyViewsBefore(day: string): Promise<number>;
+  /** Taille de la base ; null si elle n'est pas lisible (migration 0009 pas encore lancée). */
+  getDatabaseSize(): Promise<DatabaseSize | null>;
   getProduct(id: string): Promise<Product | null>;
   /** Produits à enrichir : jamais enrichis, ou enrichis avant `olderThanIso` (les jamais enrichis d'abord). */
   listProductsToEnrich(options: { merchant: string; olderThanIso: string; limit: number }): Promise<Product[]>;

@@ -14,6 +14,7 @@ import type {
   EmailPreferences,
   CronRun,
   DailyView,
+  DatabaseSize,
   Earning,
   EarningInput,
   PaidPlanId,
@@ -323,6 +324,25 @@ export class SupabaseRepo implements Repo {
       ? await this.byIds<Record<string, unknown>>('daily_views', 'video_id', options.videoIds, '*', extra)
       : await this.all<Record<string, unknown>>((from, to) => extra(this.client.from('daily_views').select('*')).order('day').range(from, to), 'vues du jour');
     return rows.map((r) => ({ video_id: String(r.video_id), day: String(r.day), views: Number(r.views) }));
+  }
+
+  async deleteDailyViewsBefore(day: string) {
+    const { count, error } = await this.client.from('daily_views').delete({ count: 'exact' }).lt('day', day);
+    fail('nettoyage des vues', error);
+    return count ?? 0;
+  }
+
+  async getDatabaseSize(): Promise<DatabaseSize | null> {
+    // Fonction de la migration 0009 (exécutable par la clé serveur seulement).
+    const { data, error } = await this.client.rpc('tagtout_database_size');
+    if (error || !data || typeof data !== 'object') return null;
+    const raw = data as { total?: unknown; tables?: unknown };
+    const bytes = Number(raw.total);
+    if (!Number.isFinite(bytes)) return null;
+    const tables = Array.isArray(raw.tables)
+      ? raw.tables.map((t: { name?: unknown; bytes?: unknown }) => ({ name: String(t.name ?? ''), bytes: Number(t.bytes) || 0 })).filter((t) => t.name)
+      : [];
+    return { bytes, tables };
   }
 
   async updateVideoGains(rows: Array<Pick<Video, 'id' | 'views_gain_7d' | 'views_gain_30d'>>) {

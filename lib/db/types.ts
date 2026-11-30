@@ -157,6 +157,13 @@ export interface ChannelScan {
   created_at: string;
 }
 
+/** Taille de la base (Supabase : `pg_database_size` ; mode local : taille du fichier JSON). */
+export interface DatabaseSize {
+  bytes: number;
+  /** Tables les plus lourdes, index compris. */
+  tables: Array<{ name: string; bytes: number }>;
+}
+
 export interface CronRun {
   id: string;
   job: string;

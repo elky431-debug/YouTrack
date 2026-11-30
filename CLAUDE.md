@@ -27,7 +27,11 @@ ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on
 
 - Next.js 14 App Router, TypeScript strict, Server Actions. Déploiement Netlify (`netlify.toml`, `netlify/functions/`).
 - Supabase (Postgres + Auth lien magique), migrations dans `supabase/migrations/`. Accès aux données uniquement via
-  `getRepo()` (`lib/db`) : `SupabaseRepo` (clé service_role) ou `LocalRepo` (fichier JSON, mode local sans clés).
+  `getRepo()` (`lib/db`) : `SupabaseRepo` (clé serveur) ou `LocalRepo` (fichier JSON, mode local sans clés). Nouvelles
+  clés Supabase (`DECISIONS.md` 69) : `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`, anciens noms
+  (`…ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) lus en secours. Projet Supabase propre à Tagtout, forfait gratuit :
+  `lib/jobs/maintenance.ts` (historique de vues > 90 jours supprimé chaque jour, taille de la base dans l'admin via la
+  fonction `tagtout_database_size` de la migration 0009, alerte au-delà de `DB_SIZE_ALERT_MB` 400).
 - Données : `lib/data/apify.ts` (actor réglable : `APIFY_ACTOR_ID`, `APIFY_INPUT_JSON`), lecture tolérante
   `lib/data/normalize.ts`, `lib/data/youtube.ts` (API YouTube Data), `lib/data/sample.ts` (données d'exemple).
 - **Règle des coûts** (30 novembre 2026) : Apify + Nexscope < 30 $ par mois au démarrage, chaque appel payant justifié.

@@ -17,11 +17,13 @@ export const env = {
   get supabaseUrl() {
     return read('NEXT_PUBLIC_SUPABASE_URL');
   },
+  /** Clé publique : nouvelle clé « publishable » (sb_publishable_…), sinon ancienne clé « anon ». */
   get supabaseAnonKey() {
-    return read('NEXT_PUBLIC_SUPABASE_ANON_KEY');
+    return read('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY') || read('NEXT_PUBLIC_SUPABASE_ANON_KEY');
   },
+  /** Clé serveur : nouvelle clé « secret » (sb_secret_…), sinon ancienne clé « service_role ». Jamais dans le navigateur. */
   get supabaseServiceKey() {
-    return read('SUPABASE_SERVICE_ROLE_KEY');
+    return read('SUPABASE_SECRET_KEY') || read('SUPABASE_SERVICE_ROLE_KEY');
   },
   /** Jeton Apify (serveur seulement). Absent : données d'exemple. */
   get apifyToken() {
@@ -103,6 +105,17 @@ export const env = {
     return Number.isFinite(n) && n > 0 ? n : 19 / 24_000;
   },
   /** Plafond total des services payants (Apify + Nexscope) par mois, en dollars. */
+  /** Jours d'historique de vues quotidien gardés (35 au moins : les vues gagnées sur 30 jours en ont besoin). */
+  get dailyViewsRetentionDays() {
+    return Math.max(35, positiveInt(read('DAILY_VIEWS_RETENTION_DAYS'), 90));
+  },
+  /** Taille de la base au-delà de laquelle l'admin affiche une alerte, en Mo (forfait gratuit de Supabase : 500 Mo). */
+  get dbSizeAlertMb() {
+    return positiveInt(read('DB_SIZE_ALERT_MB'), 400);
+  },
+  get dbSizeLimitMb() {
+    return positiveInt(read('DB_SIZE_LIMIT_MB'), 500);
+  },
   get costMonthlyLimitUsd() {
     const n = Number(read('COST_MONTHLY_LIMIT_USD'));
     return Number.isFinite(n) && n > 0 ? n : 30;

@@ -12,6 +12,7 @@ import type {
   EmailPreferences,
   CronRun,
   DailyView,
+  DatabaseSize,
   Earning,
   EarningInput,
   PaidPlanId,
@@ -431,6 +432,25 @@ export class LocalRepo implements Repo {
   async listDailyViews(options: { videoIds?: string[]; sinceDay?: string }) {
     const ids = options.videoIds ? new Set(options.videoIds) : null;
     return this.read((d) => d.daily_views.filter((r) => (!ids || ids.has(r.video_id)) && (!options.sinceDay || r.day >= options.sinceDay)));
+  }
+
+  async deleteDailyViewsBefore(day: string) {
+    return this.write((d) => {
+      const before = d.daily_views.length;
+      d.daily_views = d.daily_views.filter((r) => r.day >= day);
+      return before - d.daily_views.length;
+    });
+  }
+
+  async getDatabaseSize(): Promise<DatabaseSize> {
+    const data = this.read((d) => d);
+    const tables = Object.entries(data)
+      .filter(([, rows]) => Array.isArray(rows))
+      .map(([name, rows]) => ({ name, bytes: Buffer.byteLength(JSON.stringify(rows)) }))
+      .sort((a, b) => b.bytes - a.bytes)
+      .slice(0, 8);
+    const bytes = this.file && fs.existsSync(this.file) ? fs.statSync(this.file).size : Buffer.byteLength(JSON.stringify(data));
+    return { bytes, tables };
   }
 
   async updateVideoGains(rows: Array<Pick<Video, 'id' | 'views_gain_7d' | 'views_gain_30d'>>) {

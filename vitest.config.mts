@@ -12,7 +12,9 @@ export default defineConfig({
       // Les tests tournent toujours en mode local, sans aucune clé.
       NEXT_PUBLIC_SUPABASE_URL: '',
       NEXT_PUBLIC_SUPABASE_ANON_KEY: '',
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: '',
       SUPABASE_SERVICE_ROLE_KEY: '',
+      SUPABASE_SECRET_KEY: '',
       APIFY_TOKEN: '',
       YOUTUBE_API_KEY: '',
       WHOP_API_KEY: '',

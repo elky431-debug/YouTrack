@@ -2,8 +2,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { LOCAL_SESSION_COOKIE, PROTECTED_PREFIXES } from '@/lib/auth/constants';
 import { updateSupabaseSession } from '@/lib/supabase/middleware';
 
-/** Le middleware tourne en Edge : il ne lit que les deux variables publiques, recopiées au moment du build. */
-const supabaseConfigured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+/**
+ * Le middleware tourne en Edge : il ne lit que les variables publiques, recopiées au moment du build (nouvelle clé
+ * « publishable », sinon ancienne clé « anon »).
+ */
+const supabaseConfigured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY));
 
 function isProtected(pathname: string): boolean {
   return PROTECTED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));

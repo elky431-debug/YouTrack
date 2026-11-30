@@ -26,6 +26,7 @@ import { affordableCalls, getCreditsPerCall, getDailyCap, getSpentToday } from '
 import { CATEGORIES } from '@/lib/categories';
 import { getCommissionRates, SPECIAL_RATES, type RateKey } from '@/lib/commission';
 import { formatSensitiveRules, getProhibitedRules, getSensitiveRules } from '@/lib/sensitive';
+import { databaseStatus, LAST_PRUNE_KEY, type PruneResult } from '@/lib/jobs/maintenance';
 import { hasAccess } from '@/lib/plans';
 import { decideCandidate, pollRefresh, runDiscovery, runEnrichment, runRefresh, saveCommissionRates, saveNexscopeCap, saveSensitiveRules, setWatched } from './actions';
 
@@ -102,7 +103,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { pays
     repo.listDigests({ sinceDay: new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10) }),
     isNexscopeConfigured() ? readNexscopeBalance().catch(() => null) : Promise.resolve(null),
   ]);
-  const [cap, spent, perCall, candidates, allCandidates, channelsByMarket, rates, sensitiveRules, prohibitedRules] = await Promise.all([
+  const [cap, spent, perCall, candidates, allCandidates, channelsByMarket, rates, sensitiveRules, prohibitedRules, dbSize, lastPrune] = await Promise.all([
     getDailyCap(repo, market),
     getSpentToday(repo, new Date(), market),
     getCreditsPerCall(repo),
@@ -112,7 +113,11 @@ export default async function AdminPage({ searchParams }: { searchParams: { pays
     getCommissionRates(repo, market),
     getSensitiveRules(repo),
     getProhibitedRules(repo),
+    repo.getDatabaseSize().catch(() => null),
+    repo.getSetting(LAST_PRUNE_KEY) as Promise<PruneResult | null>,
   ]);
+  const db = dbSize ? databaseStatus(dbSize) : null;
+  const mo = (n: number) => (n < 1 ? `${formatNumber(Math.max(1, Math.round(n * 1024)))} Ko` : `${formatNumber(Math.round(n * 10) / 10)} Mo`);
   const rateField = (key: RateKey, i: number) => (
     <div key={key}>
       <label htmlFor={`taux-${i}`} className="label">
@@ -187,6 +192,45 @@ export default async function AdminPage({ searchParams }: { searchParams: { pays
           </>
         }
       />
+
+      {/* Base de données : forfait gratuit de Supabase (500 Mo) */}
+      <section className={`${card} p-6 ${db?.alert ? 'border-accent ring-1 ring-accent' : ''}`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold">Base de données</h2>
+          <span className="text-xs text-muted">forfait gratuit Supabase : {mo(env.dbSizeLimitMb)} · alerte au-delà de {mo(env.dbSizeAlertMb)}</span>
+        </div>
+        {db ? (
+          <>
+            {db.alert && (
+              <div className="mt-3">
+                <Notice tone="error">
+                  La base pèse {mo(db.mb)}, au-delà de {mo(db.alertMb)} sur les {mo(db.limitMb)} du forfait gratuit. Réduis l’historique
+                  (DAILY_VIEWS_RETENTION_DAYS), retire des chaînes inactives ou passe au forfait Pro de Supabase.
+                </Notice>
+              </div>
+            )}
+            <p className="mt-3 text-sm">
+              <strong className={`text-2xl tracking-tight ${db.alert ? 'text-accent-dark' : ''}`}>{mo(db.mb)}</strong>{' '}
+              <span className="text-muted">sur {mo(db.limitMb)} ({formatNumber(Math.round(db.ratio * 100))} %)</span>
+            </p>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-fg/10" role="img" aria-label={`Base utilisée à ${Math.round(db.ratio * 100)} %`}>
+              <span className={`block h-full rounded-full ${db.alert ? 'bg-accent' : 'bg-fg'}`} style={{ width: `${Math.min(100, Math.max(1, db.ratio * 100))}%` }} />
+            </div>
+            {db.tables.length > 0 && (
+              <p className="mt-3 text-xs text-muted">
+                Tables les plus lourdes : {db.tables.slice(0, 5).map((t) => `${t.name} ${mo(t.mb)}`).join(' · ')}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="mt-3 text-sm text-muted">Taille pas encore lisible : lance la migration 0009 dans Supabase (SQL Editor).</p>
+        )}
+        <p className="mt-2 text-xs text-muted">
+          Historique de vues quotidien gardé {env.dailyViewsRetentionDays} jours (le total des vues de chaque vidéo reste),
+          nettoyé une fois par jour
+          {lastPrune ? ` · dernier nettoyage ${formatAgo(lastPrune.at)} : ${formatNumber(lastPrune.deleted)} ligne${lastPrune.deleted > 1 ? 's' : ''} supprimée${lastPrune.deleted > 1 ? 's' : ''}` : ' · pas encore de nettoyage'}.
+        </p>
+      </section>
 
       {/* Comparaison des deux marchés */}
       <section className={`${card} overflow-hidden ${costs.alert ? 'border-accent ring-1 ring-accent' : ''}`}>

@@ -273,3 +273,22 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
     le promouvoir). Aux États-Unis : aucune exclusion, seulement le
     rappel FTC de la catégorie sensible « Nicotine ». Pas de « cigarette » ni de « tabac » seuls dans la liste
     (chargeurs allume-cigarette, parfums « tabac »).
+
+## Projet Supabase propre à Tagtout, forfait gratuit (30 novembre 2026)
+
+69. **Nouvelles clés Supabase** : `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`, publique : serveur,
+    middleware Edge) et `SUPABASE_SECRET_KEY` (`sb_secret_…`, serveur seulement, `SupabaseRepo`) ; les anciens noms
+    `NEXT_PUBLIC_SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY` restent lus si les nouveaux sont vides. supabase-js
+    les accepte telles quelles. Les sessions sont déjà vérifiées par `auth.getClaims()`, qui lit seul les clés publiques
+    du projet (JWKS) : aucune variable pour l'adresse JWKS. Le mot de passe de la base n'est utilisé nulle part dans
+    l'appli.
+70. **Historique de vues limité à 90 jours** (`DAILY_VIEWS_RETENTION_DAYS`, 35 au moins) : `daily_views` (une ligne par
+    vidéo et par jour) est la seule table qui grossit sans fin ; ses lignes plus anciennes sont supprimées une fois par
+    jour par la tâche planifiée (`dailyMaintenance`). Le total des vues (`videos.views`) reste ; les vues gagnées
+    (31 jours lus) et la courbe d'apparition (90 jours) n'ont pas besoin de plus. Le « début du suivi » avance avec
+    (aucun effet : le classement est complet au-delà de 30 jours).
+71. **Taille de la base dans l'admin** : fonction SQL `tagtout_database_size()` (migration 0009, `security definer`,
+    exécutable par la clé serveur seulement) : `pg_database_size` + 8 tables les plus lourdes. Barre sur 500 Mo
+    (`DB_SIZE_LIMIT_MB`), alerte rouge au-delà de 400 Mo (`DB_SIZE_ALERT_MB`). Sans la migration : « Taille pas encore
+    lisible ». En local : taille du fichier JSON. La migration 0009 redonne aussi tous les droits de la clé serveur sur
+    les tables de `public` (les nouveaux projets ne les accordent plus toujours d'office).
