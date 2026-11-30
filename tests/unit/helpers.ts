@@ -54,6 +54,7 @@ export function product(id: string, patch: Partial<Product> = {}): Product {
     marketplace_category: null,
     sales_rank: null,
     enriched_at: null,
+    enrich_requested_at: null,
     first_seen_at: '2026-11-01T00:00:00Z',
     updated_at: '2026-11-29T00:00:00Z',
     ...patch,

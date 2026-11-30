@@ -55,11 +55,15 @@ export const env = {
    */
   get apifyDailyBudgetUsd() {
     const n = Number(read('APIFY_DAILY_BUDGET_USD'));
-    return Number.isFinite(n) && n > 0 ? n : 10;
+    return Number.isFinite(n) && n > 0 ? n : 1;
   },
-  /** Plafond de dépense d'un passage Apify, en dollars (paramètre officiel `maxTotalChargeUsd` des actors payants). */
+  /**
+   * Plafond de dépense d'un passage Apify lancé sans plafond explicite (test manuel), en dollars : paramètre officiel
+   * `maxTotalChargeUsd`. 1 $ par défaut. Le relevé et l'espion calculent le leur depuis le budget du jour.
+   */
   get apifyMaxChargeUsd() {
-    return positiveInt(read('APIFY_MAX_CHARGE_USD'), 50);
+    const n = Number(read('APIFY_MAX_CHARGE_USD'));
+    return Number.isFinite(n) && n > 0 ? n : 1;
   },
   /** Clé API YouTube Data v3 (abonnés, titres, dates, vues). Absente : seules les données du scraper servent. */
   get youtubeApiKey() {
@@ -71,11 +75,27 @@ export const env = {
   },
   /** Plafond de crédits Nexscope par jour par défaut (modifiable ensuite dans l'admin). */
   get nexscopeDailyCredits() {
-    return positiveInt(read('NEXSCOPE_DAILY_CREDITS'), 500);
+    return positiveInt(read('NEXSCOPE_DAILY_CREDITS'), 300);
   },
-  /** Produits Amazon enrichis au plus par passage de la tâche planifiée (10 par appel Nexscope). */
-  get nexscopeMaxProductsPerRun() {
-    return positiveInt(read('NEXSCOPE_MAX_PRODUCTS_PER_RUN'), 100);
+  /** Prix d'un crédit Nexscope en dollars (défaut : forfait mesuré par Tracktout, 19 $ pour 24 000 crédits). */
+  get nexscopeUsdPerCredit() {
+    const n = Number(read('NEXSCOPE_USD_PER_CREDIT'));
+    return Number.isFinite(n) && n > 0 ? n : 19 / 24_000;
+  },
+  /** Plafond total des services payants (Apify + Nexscope) par mois, en dollars. */
+  get costMonthlyLimitUsd() {
+    const n = Number(read('COST_MONTHLY_LIMIT_USD'));
+    return Number.isFinite(n) && n > 0 ? n : 30;
+  },
+  /** Part du budget Apify du jour gardée pour l'espion (le relevé ne l'utilise pas). */
+  get apifySpyReserveUsd() {
+    const raw = read('APIFY_SPY_RESERVE_USD').trim();
+    const n = Number(raw);
+    return raw !== '' && Number.isFinite(n) && n >= 0 ? n : 0.3;
+  },
+  /** Fenêtre de la première détection d'une chaîne : vidéos publiées depuis ce nombre de jours. */
+  get apifyFirstScanDays() {
+    return positiveInt(read('APIFY_FIRST_SCAN_DAYS'), 14);
   },
   /** Clé API de compte Whop (serveur seulement). */
   get whopApiKey() {

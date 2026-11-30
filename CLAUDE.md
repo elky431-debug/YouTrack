@@ -25,18 +25,28 @@ des gains. Le nom vit dans **une seule constante** : `lib/brand.ts`.
   `getRepo()` (`lib/db`) : `SupabaseRepo` (clé service_role) ou `LocalRepo` (fichier JSON, mode local sans clés).
 - Données : `lib/data/apify.ts` (actor réglable : `APIFY_ACTOR_ID`, `APIFY_INPUT_JSON`), lecture tolérante
   `lib/data/normalize.ts`, `lib/data/youtube.ts` (API YouTube Data), `lib/data/sample.ts` (données d'exemple).
-- Relevé : `lib/jobs/refresh.ts` (`tick`, toutes les 15 min), `lib/jobs/ingest.ts`, `lib/jobs/spy.ts` (espion).
-- Enrichissement Amazon : `lib/data/nexscope.ts` (route `amazon-market-product-detail`, marché `fr`, 10 ASIN par appel),
-  `lib/jobs/enrich-amazon.ts` (une fois par produit puis chaque semaine, dans `tick` et après un import).
+- **Règle des coûts** (30 novembre 2026) : Apify + Nexscope < 30 $ par mois au démarrage, chaque appel payant justifié.
+  Registre `lib/costs.ts` (jour, mois, projection, alerte dans `/admin`, plus aucun appel payant au-delà de
+  `COST_MONTHLY_LIMIT_USD`). `DECISIONS.md` 28-40.
+- Relevé : `lib/jobs/refresh.ts` (`tick`, toutes les 15 min), `lib/jobs/ingest.ts`, `lib/jobs/video-scan.ts`. Nouvelles
+  vidéos détectées gratuitement par l'API YouTube (playlist des mises en ligne), file `video_queue`, UN passage Apify
+  par jour sur les adresses des vidéos jamais scannées des chaînes actives (tag dans les 60 jours), budget
+  `APIFY_DAILY_BUDGET_USD` (1 $, dont `APIFY_SPY_RESERVE_USD` 0,30 $ pour l'espion). Vues : API YouTube uniquement.
+- Espion `lib/jobs/spy.ts` : 3 analyses payantes par jour, chaîne servie depuis la base pendant 7 jours, 10 vidéos au plus.
+- Enrichissement Amazon : `lib/data/nexscope.ts` (route `amazon-product-history`, domaine 4 = France, 10 crédits par
+  appel de 1 à 5 ASIN), `lib/jobs/enrich-amazon.ts` (produits ouverts ou enregistrés + top 50 jamais enrichis, mise à
+  jour mensuelle du top 30, lots de 5, plafond 300 crédits par jour réglable dans `/admin`).
 - Images : `next/image` sur les domaines de `config/image-hosts.mjs` (+ `IMAGE_HOSTS`), composants `ProductThumb`,
   `VideoThumb` (toujours `i.ytimg.com/vi/<id>/hqdefault.jpg`), `ChannelAvatar` : jamais d'image cassée, repli sur l'initiale.
 - États vides : jamais « null », « undefined » ni « — » à l'écran. Valeur inconnue : champ caché (`Stat` à `null`,
   `Rating`, `FormatBadge`) ou `Missing` (« n.c. ») dans un tableau.
 - Relevé par recherches : `npm run releve:recherches` (`data/recherches-fr.txt`, plafond 5 $, export gardé dans
   `data/apify/`). Entrée exacte de l'actor `s-r/youtube-shopping-scraper` dans `buildActorInput` (schéma public lu le
-  30/11/2026 : `queries`, `geo`, `max_products_per_input`… ; 0,004 $ par produit). Budget du relevé quotidien :
-  `APIFY_DAILY_BUDGET_USD`. Plafond Nexscope par jour : `lib/nexscope-budget.ts`, réglable dans `/admin` (table
-  `app_settings`) ; coût réel lu dans le journal d'usage de Nexscope (≈ 63 crédits par produit, facturé par ASIN).
+  30/11/2026 : `queries`, `geo`, `max_products_per_input` 20, seulement `include_tagged_products` et `include_shorts` ;
+  0,004 $ par produit). Plafond Nexscope par jour : `lib/nexscope-budget.ts`, réglable dans `/admin` (table
+  `app_settings`) ; coût réel lu dans le journal d'usage de Nexscope (facturé par appel).
+- Paiement : case obligatoire de renonciation au droit de rétractation (`lib/withdrawal.ts`,
+  `components/billing/checkout-offers.tsx`), vérifiée côté serveur, enregistrée (`user_consents`) et jointe au paiement Whop.
 - Accès offert (formateurs) : `FREE_ACCESS_EMAILS`. Offre fondateur : 100 ventes au total (`countPlanSales`).
 - Pages légales : `/mentions-legales`, `/cgv`, `/confidentialite` (champs `<Todo>` à remplir). Mise en production :
   `docs/mise-en-production.md`.

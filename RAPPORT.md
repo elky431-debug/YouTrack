@@ -9,7 +9,7 @@
   (+ `profiles`, `subscriptions`, `billing_events`, `channel_scans`, `cron_runs`).
 - Relevé quotidien Apify (pays FR) + API YouTube Data, sur Netlify.
 - Accès par abonnement Whop, offre fondateur limitée à 100 places.
-- 47 tests unitaires, lint, types et build au vert ; parcours vérifié dans un navigateur (ordinateur et téléphone).
+- Tests unitaires, lint, types et build au vert ; parcours vérifié dans un navigateur (ordinateur et téléphone).
 
 ## Premier export Apify (29 novembre 2026)
 
@@ -25,25 +25,39 @@ Actor `s-r/youtube-shopping-scraper`, pays FR, recherche « test produit amazon 
   compte les vues gagnées depuis le début du suivi, il apparaîtra au prochain relevé si la vidéo continue de monter.
   Il reste visible dans l'espion et sur sa fiche.
 
-## Enrichissement Amazon (Nexscope) — testé en vrai le 30 novembre 2026
+## Coûts des services payants (règle du 30 novembre 2026 : moins de 30 $ par mois au démarrage)
 
-Clé validée : 6 des 9 produits Amazon de la base locale enrichis (prix, note, avis, classement des ventes, rayon,
-photo). Coût réel : **≈ 63 crédits par produit** (125 pour 2), lu dans le journal d'usage de Nexscope. Solde au moment
-du test : 12 456 crédits. Plafond par jour : 500 par défaut, réglable dans `/admin` ; les 3 produits restants passent le
-lendemain (ou tout de suite en relevant le plafond).
+**Nexscope** : trois routes comparées sur le même ASIN, coût lu dans le journal d'usage :
 
-Attention à l'échelle : la mise à jour hebdomadaire coûte 63 crédits par produit et par semaine. 500 produits Amazon =
-≈ 31 500 crédits par semaine, bien au-delà du solde actuel. Voir les questions ci-dessous.
+| Route | Coût mesuré | Classement des ventes |
+| --- | --- | --- |
+| `amazon-market-product-detail` (ancienne) | 63 crédits par produit | actuel |
+| `amazon-competitor-lookup` | 32 crédits par appel (jusqu'à 40 ASIN) | instantané sur 30 jours, faux (n° 18 au lieu de 2) |
+| **`amazon-product-history`** (retenue) | **10 crédits par appel de 1 à 5 ASIN** | actuel (n° 2) |
 
-## Questions business ouvertes
+Soit **2 crédits par produit** en lot de 5 (10 pour un produit seul), ≈ 0,0016 $ par produit au tarif de Tracktout
+(19 $ pour 24 000 crédits). Enrichis : produits ouverts ou enregistrés par un abonné, top 50 ; mise à jour mensuelle du
+top 30 seulement ; plafond 300 crédits par jour. Ordre de grandeur : top 30 chaque mois = 60 crédits (≈ 0,05 $).
 
-1. **Droit de rétractation** (CGV, article 5) : garder le remboursement sur demande pendant 14 jours, ou demander une
-   renonciation cochée avant le paiement (accès immédiat) ?
-2. **Plafond Nexscope** : 500 crédits par jour (≈ 8 produits) suffisent-ils ? Faut-il un forfait Nexscope plus gros, ou
-   ne mettre à jour chaque semaine que les produits encore classés dans les produits gagnants ?
-3. **Budget Apify du relevé quotidien** : 10 $ par jour (≈ 300 $ par mois) par défaut (`APIFY_DAILY_BUDGET_USD`).
-4. **Espion** : 10 analyses par abonné et par jour, 0,24 $ au plus chacune (≈ 72 $ par mois pour un abonné qui les
-   utiliserait toutes, pour un abonnement à 24,90 €).
+**Apify** : seules les nouvelles vidéos (détectées gratuitement par l'API YouTube) sont lues, une fois chacune, en un
+passage par jour, budget 1 $ par jour (dont 0,30 $ gardés pour l'espion). Pire cas : 30 $ par mois si le budget est
+entièrement dépensé chaque jour ; en pratique, la plupart des vidéos n'ont aucun produit tagué (0 $). Les 80 $ par jour
+estimés avant venaient de l'ancien relevé : 200 chaînes × 100 produits × 0,004 $, chaque jour.
+
+**Garde-fou** : au-delà de 30 $ dépensés sur le mois (Apify + Nexscope), plus aucun appel payant jusqu'au mois suivant ;
+alerte dans `/admin` dès que la projection de fin de mois dépasse 30 $.
+
+## Réponses business du 30 novembre 2026 (appliquées)
+
+1. **Droit de rétractation** : case obligatoire « Je demande l'accès immédiat au service et je renonce expressément à
+   mon droit de rétractation. » avant le paiement Whop ; CGV mises à jour. À faire relire par un juriste : pour un
+   abonnement mensuel, la loi prévoit au minimum le paiement proportionnel du service fourni (L221-25), repris dans les
+   CGV à titre de repli. Vérifier que le reçu Whop mentionne la renonciation (confirmation sur support durable,
+   L221-13), sinon l'envoyer par e-mail.
+2. **Nexscope** : à la demande (top 50 + produits ouverts ou enregistrés), mise à jour mensuelle du top 30, 300 crédits
+   par jour.
+3. **Apify** : 1 $ par jour, nouvelles vidéos seulement ; chaîne sans produit tagué depuis 60 jours sortie du scan.
+4. **Espion** : 3 analyses par abonné et par jour, base servie pendant 7 jours, 10 vidéos au plus.
 
 ## À faire avant le lancement (dans l'ordre du plan)
 
@@ -61,7 +75,7 @@ Attention à l'échelle : la mise à jour hebdomadaire coûte 63 crédits par pr
 | --- | --- | --- |
 | Prix | Tagtout 24,90 €/mois, fondateur 14,90 €/mois à vie, TTC, sans essai gratuit ni plan gratuit (comme Tracktout). | `lib/plans.ts` |
 | Places fondateur | **100 ventes** au total (confirmé le 30 novembre) : une résiliation ne libère pas de place. | `remainingSeats` dans `lib/billing/index.ts` |
-| Espion | 10 nouvelles analyses par abonné et par 24 h ; une chaîne analysée il y a moins de 24 h est servie sans nouvelle analyse (et ne compte pas). 50 dernières vidéos lues. | `lib/jobs/spy.ts` |
+| Espion | 3 nouvelles analyses payantes par abonné et par 24 h ; une chaîne analysée il y a moins de 7 jours est servie sans nouvelle analyse (et ne compte pas). 10 dernières vidéos lues, seules les jamais scannées partent chez Apify. | `lib/jobs/spy.ts` |
 | Chaînes espionnées | Elles ne comptent pas dans les produits gagnants tant que l'admin ne les surveille pas (pour garder un classement 100 % « créateurs français »). | `/admin` |
 | Classement | Par vues gagnées sur la période (pas par vues totales) : met en avant ce qui monte maintenant. | `lib/ranking.ts` |
 | Pack Tracktout + Tagtout (−30 %) | Pas dans le code : à créer comme offre groupée dans Whop. | Whop |

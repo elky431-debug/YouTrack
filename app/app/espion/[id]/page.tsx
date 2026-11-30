@@ -66,7 +66,7 @@ export default async function ChannelSpyPage({ params }: { params: { id: string 
             <LoaderCircle className="h-5 w-5 animate-spin text-accent" aria-hidden="true" />
             <div>
               <p className="font-medium">Analyse des vidéos en cours…</p>
-              <p className="text-sm text-muted">Tagtout lit les produits tagués sur les 30 dernières vidéos. Ça prend en général une à trois minutes ; la page se met à jour toute seule.</p>
+              <p className="text-sm text-muted">Tagtout lit les produits tagués sur les nouvelles vidéos parmi les 10 dernières. Ça prend en général une à trois minutes ; la page se met à jour toute seule.</p>
             </div>
           </div>
         </div>

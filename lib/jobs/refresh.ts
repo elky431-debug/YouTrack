@@ -4,27 +4,33 @@ import { getRepo, type Repo } from '@/lib/db';
 import type { CronRun } from '@/lib/db/types';
 import { getProvider } from '@/lib/data/provider';
 import { SAMPLE_CHANNELS, sampleChannelId } from '@/lib/data/sample';
-import { APIFY_PRICE_PER_PRODUCT_USD } from '@/lib/data/apify';
 import { fetchVideos, isYoutubeConfigured } from '@/lib/data/youtube';
 import { env } from '@/lib/env';
 import { computeGains } from '@/lib/gains';
 import { enrichAmazonProducts, type EnrichResult } from './enrich-amazon';
+import { recordApifyCost } from '@/lib/costs';
 import { ingestTags, type IngestStats } from './ingest';
+import { apifyBudgetLeft, applyVideoRun, detectNewVideos, getCostPerVideo, isActiveChannel, lastTagByChannel, resolveProvisionalChannel, startVideoRun } from './video-scan';
 import { pollPendingScans } from './spy';
 
 export const DAILY_JOB = 'releve-quotidien';
-/** Chaînes par passage Apify : un passage qui échoue n'emporte qu'une partie de la liste. */
-export const CHANNELS_PER_RUN = 100;
 /** Le relevé du jour part à partir de 5 h (Paris). */
 export const START_HOUR_PARIS = 5;
 /** Un passage sans nouvelles depuis 6 heures est abandonné. */
 const STALE_MS = 6 * 3_600_000;
+/** Vidéos au plus dans le passage Apify du jour. */
+export const MAX_VIDEOS_PER_DAY = 300;
 
 export interface DailyRunEntry {
   id: string;
-  channelIds: string[];
+  /** Vidéos envoyées à Apify (relevé par vidéos) ou chaînes (données d'exemple). */
+  videoIds?: string[];
+  channelIds?: string[];
   status: 'en_cours' | 'termine' | 'echec';
+  maxChargeUsd?: number;
   stats?: IngestStats;
+  scanned?: number;
+  released?: number;
   skipped?: number;
   costUsd?: number | null;
   message?: string;
@@ -34,74 +40,112 @@ export interface DailyDetails {
   day: string;
   provider: string;
   runs: DailyRunEntry[];
+  /** Nouvelles vidéos détectées (API YouTube Data, gratuit). */
+  detected?: number;
+  activeChannels?: number;
+  inactiveChannels?: number;
   gains?: number;
   refreshedViews?: number;
   message?: string;
 }
 
-/**
- * Répartit le budget quotidien : produits lus au plus par chaîne (5 au moins, 100 au plus) et plafond d'un passage de
- * `n` chaînes. Pur : testé.
- */
-export function dailyBudgetSplit(channelCount: number, budgetUsd: number): { perChannel: number; perBatchUsd: (n: number) => number } {
-  const perChannel = channelCount ? Math.max(5, Math.min(100, Math.floor(budgetUsd / APIFY_PRICE_PER_PRODUCT_USD / channelCount))) : 0;
-  return { perChannel, perBatchUsd: (n) => (channelCount ? (budgetUsd * n) / channelCount : 0) };
+/** Nombre de vidéos à confier au passage du jour : budget ÷ coût estimé par vidéo (1 à 300). Pur : testé. */
+export function videosForBudget(budgetUsd: number, costPerVideoUsd: number, queued: number): number {
+  if (budgetUsd <= 0 || queued <= 0) return 0;
+  return Math.max(1, Math.min(queued, MAX_VIDEOS_PER_DAY, Math.floor(budgetUsd / Math.max(0.0005, costPerVideoUsd))));
 }
 
 function parisHour(now: Date): number {
   return Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(now));
 }
 
-async function startDaily(repo: Repo, today: string): Promise<CronRun> {
-  const run = await repo.startCronRun(DAILY_JOB);
-  const provider = getProvider();
-  let channels = await repo.listChannels({ watched: true });
-  const details: DailyDetails = { day: today, provider: provider.name, runs: [] };
-  if (provider.name === 'exemple') {
-    // Sans Apify : seules les chaînes d'exemple sont « relevées » ; les vraies chaînes ne reçoivent jamais de fausses vidéos.
-    const sample = new Set(SAMPLE_CHANNELS.map((c) => sampleChannelId(c.handle)));
-    const real = channels.filter((c) => !sample.has(c.id)).length;
-    channels = channels.filter((c) => sample.has(c.id));
-    if (real) details.message = `${real} chaîne${real > 1 ? 's' : ''} réelle${real > 1 ? 's' : ''} non relevée${real > 1 ? 's' : ''} : APIFY_TOKEN absent.`;
-  }
-  if (!channels.length) {
-    details.message ??= 'Aucune chaîne surveillée : ajoute des chaînes dans l’admin.';
-    await repo.finishCronRun(run.id, 'ok', details as unknown as Record<string, unknown>);
-    return { ...run, status: 'ok', details: details as unknown as Record<string, unknown> };
-  }
-  // Budget du jour réparti entre les chaînes : produits lus par chaîne et plafond de chaque passage (0,004 $ par produit).
-  const { perChannel, perBatchUsd } = dailyBudgetSplit(channels.length, env.apifyDailyBudgetUsd);
-  details.message ??= `Budget ${env.apifyDailyBudgetUsd} $ : ${perChannel} produits au plus par chaîne.`;
-  for (let i = 0; i < channels.length; i += CHANNELS_PER_RUN) {
-    const batch = channels.slice(i, i + CHANNELS_PER_RUN);
-    try {
-      const id = await provider.startScan(
-        batch.map((c) => c.url),
-        { maxProductsPerInput: perChannel, maxChargeUsd: Math.max(0.05, Math.round(perBatchUsd(batch.length) * 100) / 100) },
-      );
-      details.runs.push({ id, channelIds: batch.map((c) => c.id), status: 'en_cours' });
-    } catch (error) {
-      details.runs.push({ id: '', channelIds: batch.map((c) => c.id), status: 'echec', message: error instanceof Error ? error.message : String(error) });
-    }
-  }
-  await repo.updateCronRun(run.id, details as unknown as Record<string, unknown>);
-  return { ...run, details: details as unknown as Record<string, unknown> };
+const asDetails = (d: DailyDetails) => d as unknown as Record<string, unknown>;
+
+/** Données d'exemple (sans Apify) : seules les chaînes d'exemple sont « relevées », gratuitement. */
+async function startSampleDaily(repo: Repo, run: CronRun, details: DailyDetails): Promise<CronRun> {
+  const sample = new Set(SAMPLE_CHANNELS.map((c) => sampleChannelId(c.handle)));
+  const channels = (await repo.listChannels({ watched: true })).filter((c) => sample.has(c.id));
+  if (channels.length) {
+    const id = await getProvider().startScan(channels.map((c) => c.url));
+    details.runs.push({ id, channelIds: channels.map((c) => c.id), status: 'en_cours' });
+  } else details.message = 'Aucune chaîne d’exemple à relever (APIFY_TOKEN absent : les vraies chaînes ne sont pas relevées).';
+  await repo.updateCronRun(run.id, asDetails(details));
+  return { ...run, details: asDetails(details) };
 }
 
-/** Met à jour les vues des vidéos connues que le scraper n'a pas relues aujourd'hui (API YouTube Data, 90 derniers jours). */
-async function refreshKnownViews(repo: Repo, today: string, nowIso: string): Promise<number> {
+/**
+ * Relevé du jour (Apify) : chaînes @pseudo résolues, nouvelles vidéos des chaînes actives détectées par l'API YouTube
+ * Data (gratuit), puis UN SEUL passage Apify sur les vidéos de la file, dans la limite du budget du jour.
+ */
+async function startDaily(repo: Repo, today: string, now: Date): Promise<CronRun> {
+  const run = await repo.startCronRun(DAILY_JOB);
+  const provider = getProvider();
+  const details: DailyDetails = { day: today, provider: provider.name, runs: [] };
+  if (provider.name === 'exemple') return startSampleDaily(repo, run, details);
+  if (!isYoutubeConfigured()) {
+    details.message = 'YOUTUBE_API_KEY absent : impossible de détecter les nouvelles vidéos, aucun appel Apify.';
+    await repo.updateCronRun(run.id, asDetails(details));
+    return { ...run, details: asDetails(details) };
+  }
+
+  // 1. Détection gratuite des nouvelles vidéos (chaînes actives seulement).
+  let watched = await repo.listChannels({ watched: true });
+  for (const c of watched.filter((x) => !x.id.startsWith('UC'))) await resolveProvisionalChannel(repo, c).catch(() => null);
+  watched = await repo.listChannels({ watched: true });
+  const lastTag = lastTagByChannel(await repo.loadCatalog());
+  const active = watched.filter((c) => isActiveChannel(c, lastTag.get(c.id), now));
+  details.activeChannels = active.length;
+  details.inactiveChannels = watched.length - active.length;
+  let detected = 0;
+  for (const c of active) {
+    if (!c.id.startsWith('UC')) continue;
+    detected += (await detectNewVideos(repo, c.id, now, { sinceDays: env.apifyFirstScanDays }).catch(() => [])).length;
+  }
+  details.detected = detected;
+
+  // 2. Un seul passage Apify sur la file, dans le budget du jour (réserve de l'espion laissée de côté). Seulement les
+  //    vidéos des chaînes surveillées et actives (jamais celles d'une analyse de l'espion refusée, ni d'une chaîne
+  //    devenue inactive), les plus récentes d'abord.
+  const budget = await apifyBudgetLeft(repo, 'releve', now);
+  const activeIds = active.filter((c) => c.id.startsWith('UC')).map((c) => c.id);
+  const pending = activeIds.length ? await repo.listQueue({ limit: MAX_VIDEOS_PER_DAY, channelIds: activeIds }) : [];
+  const queued = { todo: pending.length };
+  const count = videosForBudget(budget, await getCostPerVideo(repo), queued.todo);
+  if (count > 0) {
+    const batch = pending.slice(0, count);
+    if (batch.length) {
+      try {
+        const id = await startVideoRun(repo, batch.map((q) => q.video_id), budget);
+        details.runs.push({ id, videoIds: batch.map((q) => q.video_id), status: 'en_cours', maxChargeUsd: budget });
+      } catch (error) {
+        details.runs.push({ id: '', videoIds: batch.map((q) => q.video_id), status: 'echec', message: error instanceof Error ? error.message : String(error) });
+      }
+    }
+  } else if (queued.todo > 0) {
+    details.message = `Budget Apify du jour épuisé : ${queued.todo} vidéo(s) attendent demain.`;
+  } else details.message = 'Aucune nouvelle vidéo à scanner aujourd’hui : aucun appel Apify.';
+  await repo.updateCronRun(run.id, asDetails(details));
+  return { ...run, details: asDetails(details) };
+}
+
+/**
+ * Vues des vidéos connues (avec produits) mises à jour par l'API YouTube Data uniquement, jamais par Apify : 1 unité de
+ * quota pour 50 vidéos, vidéos des 90 derniers jours.
+ */
+async function refreshViewsFromYoutube(repo: Repo, today: string, nowIso: string): Promise<number> {
   if (!isYoutubeConfigured()) return 0;
   const catalog = await repo.loadCatalog();
+  const tagged = new Set(catalog.tags.map((t) => t.video_id));
   const floor = addDays(today, -90);
-  const stale = catalog.videos.filter((v) => v.last_seen_at.slice(0, 10) < today && (v.published_at ?? v.created_at).slice(0, 10) >= floor);
-  if (!stale.length) return 0;
-  const fresh = await fetchVideos(stale.map((v) => v.id));
-  const byId = new Map(stale.map((v) => [v.id, v]));
+  const videos = catalog.videos.filter((v) => tagged.has(v.id) && (v.published_at ?? v.created_at).slice(0, 10) >= floor);
+  if (!videos.length) return 0;
+  const fresh = await fetchVideos(videos.map((v) => v.id));
+  const byId = new Map(videos.map((v) => [v.id, v]));
   const updates = fresh.filter((f) => typeof f.views === 'number' && byId.has(f.id));
   await repo.upsertVideos(
     updates.map((f) => {
       const v = byId.get(f.id)!;
-      return { id: v.id, channel_id: v.channel_id, title: v.title, url: v.url, views: f.views! };
+      return { id: v.id, channel_id: v.channel_id, title: f.title || v.title, url: v.url, views: f.views!, ...(f.publishedAt ? { published_at: f.publishedAt } : {}) };
     }),
     nowIso,
   );
@@ -130,28 +174,37 @@ async function continueDaily(repo: Repo, run: CronRun, now: Date): Promise<CronR
       if (state.status === 'echec') {
         entry.status = 'echec';
         entry.message = state.message;
+        if (entry.videoIds) {
+          // Passage raté : les vidéos retournent dans la file ; son éventuel coût est compté.
+          await repo.assignRun(entry.videoIds, null);
+          await recordApifyCost(repo, state.costUsd ?? 0, now);
+        }
+      } else if (entry.videoIds) {
+        const applied = await applyVideoRun(repo, { runId: entry.id, state, maxChargeUsd: entry.maxChargeUsd ?? 1, now });
+        Object.assign(entry, { status: 'termine', stats: applied.stats, scanned: applied.scanned, released: applied.released, skipped: state.skipped });
       } else {
+        // Données d'exemple (chaînes) : gratuit.
         entry.stats = await ingestTags(repo, state.tags, { today: details.day, nowIso });
         entry.skipped = state.skipped;
         entry.status = 'termine';
-        for (const id of entry.channelIds) await repo.updateChannel(id, { last_scraped_at: nowIso });
+        for (const id of entry.channelIds ?? []) await repo.updateChannel(id, { last_scraped_at: nowIso });
       }
     } catch (error) {
       entry.message = error instanceof Error ? error.message : String(error);
       // Erreur passagère (réseau) : on réessaie au prochain passage, sauf si le relevé traîne depuis trop longtemps.
       if (now.getTime() - Date.parse(run.started_at) > STALE_MS) entry.status = 'echec';
     }
-    await repo.updateCronRun(run.id, details as unknown as Record<string, unknown>);
+    await repo.updateCronRun(run.id, asDetails(details));
   }
   if (details.runs.some((r) => r.status === 'en_cours')) {
     if (now.getTime() - Date.parse(run.started_at) > STALE_MS) {
       for (const r of details.runs) if (r.status === 'en_cours') r.status = 'echec';
     } else return 'en_cours';
   }
-  details.refreshedViews = await refreshKnownViews(repo, details.day, nowIso).catch(() => 0);
+  details.refreshedViews = await refreshViewsFromYoutube(repo, details.day, nowIso).catch(() => 0);
   details.gains = await recomputeGains(repo, details.day);
   const ok = details.runs.length === 0 || details.runs.some((r) => r.status === 'termine');
-  await repo.finishCronRun(run.id, ok ? 'ok' : 'echec', details as unknown as Record<string, unknown>);
+  await repo.finishCronRun(run.id, ok ? 'ok' : 'echec', asDetails(details));
   clearCatalogCache();
   return ok ? 'ok' : 'echec';
 }
@@ -172,7 +225,7 @@ async function dailyStep(repo: Repo, now: Date, force: boolean): Promise<TickRes
   if (current) return continueDaily(repo, current, now);
   const doneToday = runs.some((r) => (r.details as Partial<DailyDetails>).day === today);
   if (!force && (doneToday || parisHour(now) < START_HOUR_PARIS)) return 'rien';
-  const started = await startDaily(repo, today);
+  const started = await startDaily(repo, today, now);
   if (started.status !== 'en_cours') return 'ok';
   const status = await continueDaily(repo, started, now);
   return status === 'en_cours' ? 'lance' : status;
@@ -180,8 +233,8 @@ async function dailyStep(repo: Repo, now: Date, force: boolean): Promise<TickRes
 
 /**
  * Un passage de la tâche planifiée (toutes les 15 minutes) : suit les analyses de chaînes en cours, lance le relevé du
- * jour à partir de 5 h (Paris) s'il n'a pas encore eu lieu, enregistre les passages Apify terminés, rattrape les dates
- * de publication manquantes et enrichit les produits Amazon (Nexscope, une fois par semaine et par produit).
+ * jour à partir de 5 h (Paris) s'il n'a pas encore eu lieu, enregistre le passage Apify terminé, rattrape les dates de
+ * publication manquantes et enrichit les produits Amazon demandés (Nexscope, lots de 5).
  * `force` relance un relevé même si celui du jour a déjà eu lieu (bouton de l'admin).
  */
 export async function tick(options: { now?: Date; force?: boolean } = {}): Promise<TickResult> {

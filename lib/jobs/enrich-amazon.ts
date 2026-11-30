@@ -1,21 +1,36 @@
 import { clearCatalogCache } from '@/lib/catalog';
 import { categoryFromMarketplace } from '@/lib/categories';
+import { monthlyBudgetLeft } from '@/lib/costs';
+import { parisDay } from '@/lib/dates';
 import type { Repo } from '@/lib/db';
-import type { Product, ProductEnrichment } from '@/lib/db/types';
-import { env } from '@/lib/env';
-import { fetchAmazonDetails, isNexscopeConfigured, NexscopeError, AMAZON_BATCH, readChargedCredits } from '@/lib/data/nexscope';
-import { addSpent, affordableProducts, getCreditsPerProduct, getDailyCap, getSpentToday, setCreditsPerProduct } from '@/lib/nexscope-budget';
+import type { Catalog, Product, ProductEnrichment } from '@/lib/db/types';
+import { AMAZON_BATCH, fetchAmazonDetails, isNexscopeConfigured, NexscopeError, readChargedCredits } from '@/lib/data/nexscope';
+import { addSpent, affordableCalls, getCreditsPerCall, getDailyCap, getSpentToday, setCreditsPerCall } from '@/lib/nexscope-budget';
+import { rankProducts } from '@/lib/ranking';
 
-/** Un produit est enrichi une fois, puis remis à jour toutes les semaines. */
-export const ENRICH_EVERY_DAYS = 7;
+/**
+ * Enrichissement Amazon à la demande (Nexscope `amazon-product-history`, 10 crédits par appel de 1 à 5 produits) :
+ *  1. produits ouverts ou enregistrés par un abonné (jamais enrichis) ;
+ *  2. top 50 des produits gagnants (classement 7 jours), jamais enrichis ;
+ *  3. mise à jour une fois par mois, seulement pour le top 30.
+ * Un produit (même ASIN) n'est donc enrichi qu'une fois, hors mise à jour mensuelle du top 30. Les autres attendent.
+ * Les appels sont remplis par 5 (même prix) ; une demande seule attend jusqu'à une heure qu'un lot se forme.
+ */
+export const TOP_ENRICH = 50;
+export const TOP_REFRESH = 30;
+export const REFRESH_EVERY_DAYS = 30;
+/** Délai maximum d'une demande d'abonné avant un appel, même incomplet. */
+export const REQUEST_WAIT_MS = 60 * 60_000;
 
 export interface EnrichResult {
   checked: number;
   enriched: number;
   notFound: number;
-  /** Crédits Nexscope réellement facturés pendant le passage (journal d'usage), si lus. */
+  /** Appels Nexscope faits. */
+  calls?: number;
+  /** Crédits réellement facturés (journal d'usage), si lus. */
   credits?: number;
-  /** Raison d'un passage sauté ou arrêté (clé absente, plafond du jour atteint…). */
+  /** Raison d'un passage sauté ou arrêté (clé absente, plafond atteint, lot en attente…). */
   message?: string;
 }
 
@@ -27,75 +42,112 @@ export function asinOf(product: Pick<Product, 'key' | 'url'>): string | null {
   return fromUrl ? fromUrl[1].toUpperCase() : null;
 }
 
+export interface EnrichPlan {
+  requested: Product[];
+  top: Product[];
+  refresh: Product[];
+}
+
+/** Produits à enrichir, par priorité. Pur (sur le catalogue) : testé. */
+export function planEnrichment(catalog: Catalog, now: Date): EnrichPlan {
+  const ranked = rankProducts(catalog, { period: 7, format: 'tous' }, parisDay(now)).map((r) => r.product);
+  const amazon = (p: Product) => p.merchant === 'Amazon' && asinOf(p) !== null;
+  const requested = catalog.products
+    .filter((p) => amazon(p) && !p.enriched_at && p.enrich_requested_at)
+    .sort((a, b) => (a.enrich_requested_at ?? '').localeCompare(b.enrich_requested_at ?? ''));
+  const requestedIds = new Set(requested.map((p) => p.id));
+  const top = ranked.slice(0, TOP_ENRICH).filter((p) => amazon(p) && !p.enriched_at && !requestedIds.has(p.id));
+  const staleBefore = new Date(now.getTime() - REFRESH_EVERY_DAYS * 86_400_000).toISOString();
+  const refresh = ranked.slice(0, TOP_REFRESH).filter((p) => amazon(p) && p.enriched_at !== null && p.enriched_at < staleBefore);
+  return { requested, top, refresh };
+}
+
+function toRow(product: Product, nowIso: string, d: Awaited<ReturnType<typeof fetchAmazonDetails>> extends Map<string, infer T> ? T : never): ProductEnrichment {
+  const mapped = product.category === 'Autre' || !product.category ? categoryFromMarketplace(d.category) : null;
+  return {
+    id: product.id,
+    enriched_at: nowIso,
+    ...(d.price !== null ? { price: d.price, currency: d.currency } : {}),
+    ...(d.rating !== null ? { rating: d.rating } : {}),
+    ...(d.reviews !== null ? { reviews_count: d.reviews } : {}),
+    ...(d.category ? { marketplace_category: d.category } : {}),
+    ...(d.salesRank !== null ? { sales_rank: d.salesRank } : {}),
+    ...(d.imageUrl ? { image_url: d.imageUrl } : {}),
+    ...(mapped ? { category: mapped } : {}),
+  };
+}
+
 /**
- * Enrichit les produits Amazon par Nexscope : prix, note, nombre d'avis, rayon Amazon, rang des ventes et photo. Les
- * jamais enrichis d'abord, puis ceux dont l'enrichissement a plus de 7 jours ; au plus `limit` produits par passage.
- * Un produit que Nexscope ne connaît pas est marqué comme vu (nouvel essai la semaine suivante).
+ * Un passage d'enrichissement. `immediate` : ne pas attendre qu'un lot de 5 se forme (bouton admin, commande).
+ * `only` : seulement ces produits (s'ils sont Amazon et jamais enrichis).
  */
-export async function enrichAmazonProducts(repo: Repo, options: { now?: Date; limit?: number; force?: boolean } = {}): Promise<EnrichResult> {
+export async function enrichAmazonProducts(
+  repo: Repo,
+  options: { now?: Date; immediate?: boolean; only?: string[]; catalog?: Catalog } = {},
+): Promise<EnrichResult> {
   if (!isNexscopeConfigured()) return { checked: 0, enriched: 0, notFound: 0, message: 'NEXSCOPE_API_KEY absent : pas d’enrichissement Amazon.' };
   const now = options.now ?? new Date();
-  const olderThan = options.force ? now.toISOString() : new Date(now.getTime() - ENRICH_EVERY_DAYS * 86_400_000).toISOString();
-  // Plafond de crédits du jour (admin) : on n'enrichit que ce que le reste du budget permet, au coût mesuré par produit.
-  const [cap, spent, perProduct] = await Promise.all([getDailyCap(repo), getSpentToday(repo, now), getCreditsPerProduct(repo)]);
-  const affordable = affordableProducts(cap, spent, perProduct);
-  const limit = Math.min(options.limit ?? env.nexscopeMaxProductsPerRun, affordable);
-  if (limit <= 0) {
-    return { checked: 0, enriched: 0, notFound: 0, message: `Plafond Nexscope du jour atteint (${spent} / ${cap} crédits) : reprise demain.` };
+  const catalog = options.catalog ?? (await repo.loadCatalog());
+  const plan = planEnrichment(catalog, now);
+  let queue: Product[] = [...plan.requested, ...plan.top, ...plan.refresh];
+  if (options.only) {
+    const only = new Set(options.only);
+    queue = catalog.products.filter((p) => only.has(p.id) && p.merchant === 'Amazon' && asinOf(p) && !p.enriched_at);
   }
-  const products = await repo.listProductsToEnrich({ merchant: 'Amazon', olderThanIso: olderThan, limit });
-  const result: EnrichResult = { checked: products.length, enriched: 0, notFound: 0, credits: 0 };
-  if (!products.length) return result;
+  if (!queue.length) return { checked: 0, enriched: 0, notFound: 0 };
+
+  // Une demande seule attend qu'un lot de 5 se forme (même prix), une heure au plus.
+  const oldestRequest = plan.requested[0]?.enrich_requested_at;
+  const waited = oldestRequest ? now.getTime() - Date.parse(oldestRequest) >= REQUEST_WAIT_MS : true;
+  if (!options.immediate && !options.only && queue.length < AMAZON_BATCH && !waited) {
+    return { checked: 0, enriched: 0, notFound: 0, message: `${queue.length} produit(s) en attente d’un lot de ${AMAZON_BATCH}.` };
+  }
+
+  if ((await monthlyBudgetLeft(repo, now)) <= 0) {
+    return { checked: 0, enriched: 0, notFound: 0, message: 'Plafond mensuel des coûts atteint : aucun appel payant jusqu’au mois prochain.' };
+  }
+  const [cap, spent, perCall] = await Promise.all([getDailyCap(repo), getSpentToday(repo, now), getCreditsPerCall(repo)]);
+  const calls = Math.min(affordableCalls(cap, spent, perCall), Math.ceil(queue.length / AMAZON_BATCH));
+  if (calls <= 0) return { checked: 0, enriched: 0, notFound: 0, message: `Plafond Nexscope du jour atteint (${spent} / ${cap} crédits) : reprise demain.` };
 
   const nowIso = now.toISOString();
-  const withAsin = products.map((p) => ({ product: p, asin: asinOf(p) }));
-  // Sans ASIN, rien à demander : marqué comme vu pour ne pas le reprendre à chaque passage.
-  const rows: ProductEnrichment[] = withAsin.filter((x) => !x.asin).map((x) => ({ id: x.product.id, enriched_at: nowIso }));
-  const todo = withAsin.filter((x): x is { product: Product; asin: string } => Boolean(x.asin));
-
-  for (let i = 0; i < todo.length; i += AMAZON_BATCH) {
-    const batch = todo.slice(i, i + AMAZON_BATCH);
-    let details;
+  const result: EnrichResult = { checked: 0, enriched: 0, notFound: 0, calls: 0, credits: 0 };
+  const rows: ProductEnrichment[] = [];
+  for (let c = 0; c < calls; c++) {
+    const batch = queue.slice(c * AMAZON_BATCH, (c + 1) * AMAZON_BATCH).map((p) => ({ product: p, asin: asinOf(p)! }));
+    if (!batch.length) break;
     const callStart = Date.now() - 2000;
+    let details;
     try {
       details = await fetchAmazonDetails(batch.map((x) => x.asin));
-      // Coût réel lu dans le journal d'usage (quelques secondes de délai) ; à défaut, l'estimation.
-      let charged: number | null = null;
-      for (let attempt = 0; attempt < 3 && !charged; attempt++) {
-        if (attempt) await new Promise((r) => setTimeout(r, 2000));
-        charged = await readChargedCredits(callStart).catch(() => null);
-      }
-      const cost = charged || perProduct * batch.length;
-      result.credits = (result.credits ?? 0) + cost;
-      await addSpent(repo, cost, now);
-      if (charged) await setCreditsPerProduct(repo, charged / batch.length);
     } catch (error) {
-      // Une erreur arrête le passage (un seul appel raté toutes les 15 minutes au plus) ; les produits non traités
-      // seront repris au prochain passage.
+      // Une erreur arrête le passage (un seul appel raté par passage au plus) ; la suite est reprise plus tard.
       result.message = error instanceof Error ? error.message : String(error);
       if (!(error instanceof NexscopeError)) console.warn('[nexscope]', result.message);
       break;
     }
+    // Coût réel lu dans le journal d'usage (quelques secondes de délai) ; à défaut, l'estimation.
+    let charged: number | null = null;
+    for (let attempt = 0; attempt < 3 && !charged; attempt++) {
+      if (attempt) await new Promise((r) => setTimeout(r, 2000));
+      charged = await readChargedCredits(callStart).catch(() => null);
+    }
+    const cost = charged || perCall;
+    await addSpent(repo, cost, now);
+    if (charged) await setCreditsPerCall(repo, charged);
+    result.calls = (result.calls ?? 0) + 1;
+    result.credits = (result.credits ?? 0) + cost;
+    result.checked += batch.length;
     for (const { product, asin } of batch) {
       const d = details.get(asin);
       if (!d) {
+        // Inconnu de Nexscope : marqué comme fait, jamais redemandé (hors mise à jour mensuelle du top 30).
         result.notFound += 1;
         rows.push({ id: product.id, enriched_at: nowIso });
         continue;
       }
       result.enriched += 1;
-      const mapped = product.category === 'Autre' || !product.category ? categoryFromMarketplace(d.category) : null;
-      rows.push({
-        id: product.id,
-        enriched_at: nowIso,
-        ...(d.price !== null ? { price: d.price, currency: d.currency } : {}),
-        ...(d.rating !== null ? { rating: d.rating } : {}),
-        ...(d.reviews !== null ? { reviews_count: d.reviews } : {}),
-        ...(d.category ? { marketplace_category: d.category } : {}),
-        ...(d.salesRank !== null ? { sales_rank: d.salesRank } : {}),
-        ...(d.imageUrl ? { image_url: d.imageUrl } : {}),
-        ...(mapped ? { category: mapped } : {}),
-      });
+      rows.push(toRow(product, nowIso, d));
     }
   }
   await repo.updateProductEnrichment(rows);

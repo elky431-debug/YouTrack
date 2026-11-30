@@ -137,3 +137,25 @@ export function shortFromDuration(seconds: number | null): boolean | null {
   if (seconds > 180) return false;
   return null;
 }
+
+export interface Upload {
+  videoId: string;
+  publishedAt: string | null;
+}
+
+/**
+ * Dernières vidéos mises en ligne par une chaîne (Shorts compris) : playlist « uploads », dont l'identifiant est celui
+ * de la chaîne avec UU à la place de UC (playlistItems.list, 1 unité de quota pour 50 vidéos au plus). Gratuit : c'est
+ * ce qui détecte les nouvelles vidéos, avant tout appel payant.
+ */
+export async function fetchRecentUploads(channelId: string, max = 10): Promise<Upload[]> {
+  if (!isYoutubeConfigured() || !/^UC[A-Za-z0-9_-]{22}$/.test(channelId)) return [];
+  const data = await yt<{ items?: Array<{ contentDetails?: { videoId?: string; videoPublishedAt?: string } }> }>('playlistItems', {
+    part: 'contentDetails',
+    playlistId: `UU${channelId.slice(2)}`,
+    maxResults: String(Math.min(50, Math.max(1, max))),
+  });
+  return (data.items ?? [])
+    .map((i) => ({ videoId: i.contentDetails?.videoId ?? '', publishedAt: i.contentDetails?.videoPublishedAt ?? null }))
+    .filter((u) => /^[A-Za-z0-9_-]{11}$/.test(u.videoId));
+}

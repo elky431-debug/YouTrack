@@ -12,6 +12,7 @@ import type {
   ProductEnrichment,
   ProductTag,
   Profile,
+  QueuedVideo,
   SavedProduct,
   Subscription,
   Video,
@@ -63,6 +64,23 @@ export interface Repo {
   /** Produits à enrichir : jamais enrichis, ou enrichis avant `olderThanIso` (les jamais enrichis d'abord). */
   listProductsToEnrich(options: { merchant: string; olderThanIso: string; limit: number }): Promise<Product[]>;
   updateProductEnrichment(rows: ProductEnrichment[]): Promise<void>;
+  /** Marque un produit comme demandé (ouvert ou enregistré) s'il ne l'est pas déjà. */
+  requestEnrichment(productId: string, atIso: string): Promise<void>;
+
+  // File des nouvelles vidéos (Apify ne lit que celles-ci, une seule fois)
+  /** Identifiants déjà connus : vidéos en base ou déjà dans la file. */
+  knownVideoIds(ids: string[]): Promise<Set<string>>;
+  queueVideos(rows: Array<Pick<QueuedVideo, 'video_id' | 'channel_id' | 'published_at'>>, atIso: string): Promise<number>;
+  /** Vidéos jamais scannées, les plus récentes d'abord (`channelIds` : seulement ces chaînes). */
+  listQueue(options: { limit: number; channelIds?: string[] }): Promise<QueuedVideo[]>;
+  markScanned(rows: Array<{ video_id: string; products_found: number }>, runId: string, atIso: string): Promise<void>;
+  /** Marque des vidéos de la file comme lancées dans un passage (pas encore scannées). */
+  assignRun(videoIds: string[], runId: string | null): Promise<void>;
+  listQueueByRun(runId: string): Promise<QueuedVideo[]>;
+  countQueue(): Promise<{ todo: number; done: number }>;
+
+  // Consentements
+  addConsent(userId: string, kind: string, text: string): Promise<void>;
   /** Suppressions (données d'exemple) : tags, vues et enregistrements suivent ; les gains saisis gardent leur libellé. */
   deleteChannels(ids: string[]): Promise<void>;
   deleteVideos(ids: string[]): Promise<void>;

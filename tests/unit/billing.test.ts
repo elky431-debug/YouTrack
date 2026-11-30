@@ -43,12 +43,12 @@ describe('webhook Whop', () => {
   });
 
   it('corps du paiement : métadonnées recopiées par Whop', () => {
-    expect(whopCheckoutBody({ accountId: 'biz_1', variantId: 'plan_1', profile: { id: 'u1', email: 'a@b.fr' }, plan: 'tagtout', siteUrl: 'https://x.fr' })).toEqual({
+    expect(whopCheckoutBody({ accountId: 'biz_1', variantId: 'plan_1', profile: { id: 'u1', email: 'a@b.fr' }, plan: 'tagtout', siteUrl: 'https://x.fr', waivedAt: '2026-11-30T10:00:00.000Z' })).toEqual({
       account_id: 'biz_1',
       variant_id: 'plan_1',
       mode: 'payment',
       redirect_url: 'https://x.fr/app?paiement=ok',
-      metadata: { user_id: 'u1', email: 'a@b.fr', plan: 'tagtout' },
+      metadata: { user_id: 'u1', email: 'a@b.fr', plan: 'tagtout', renonciation_retractation: '2026-11-30T10:00:00.000Z' },
     });
   });
 });
@@ -90,13 +90,26 @@ describe('accès', () => {
     expect(await remainingSeats('fondateur', repo)).toBe(0);
     expect(await remainingSeats('tagtout', repo)).toBeNull();
     const profile = await repo.ensureProfile({ id: 'nouveau', email: 'n@x.fr' });
-    await expect(startCheckout(profile, 'fondateur', 'http://localhost:3000', repo)).rejects.toThrow(/100 places/);
+    await expect(startCheckout(profile, 'fondateur', 'http://localhost:3000', { waivedAt: '2026-11-30T10:00:00.000Z' }, repo)).rejects.toThrow(/100 places/);
   });
 
   it('paiement simulé en local : accès immédiat', async () => {
     const repo = new LocalRepo(null);
     const profile = await repo.ensureProfile({ id: 'u2', email: 'u2@x.fr' });
-    expect(await startCheckout(profile, 'tagtout', 'http://localhost:3000', repo)).toBe('/app?paiement=simule');
+    expect(await startCheckout(profile, 'tagtout', 'http://localhost:3000', { waivedAt: '2026-11-30T10:00:00.000Z' }, repo)).toBe('/app?paiement=simule');
     expect((await repo.getProfile('u2'))?.plan).toBe('tagtout');
+  });
+});
+
+describe('renonciation au droit de rétractation', () => {
+  it('texte exact, case obligatoire', async () => {
+    const { hasWaiver, WAIVER_TEXT } = await import('@/lib/withdrawal');
+    expect(WAIVER_TEXT).toBe('Je demande l’accès immédiat au service et je renonce expressément à mon droit de rétractation.');
+    const form = new FormData();
+    expect(hasWaiver(form)).toBe(false);
+    form.set('renonciation', 'on');
+    expect(hasWaiver(form)).toBe(false);
+    form.set('renonciation', 'oui');
+    expect(hasWaiver(form)).toBe(true);
   });
 });

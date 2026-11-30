@@ -10,9 +10,9 @@ describe('Apify', () => {
       queries: ['https://www.youtube.com/@a', 'test produit amazon'],
       max_videos_per_channel: 30,
       max_videos_per_search: 20,
-      max_products_per_input: 100,
+      max_products_per_input: 20,
       include_store_tab: false,
-      include_product_shelf: true,
+      include_product_shelf: false,
       include_tagged_products: true,
       include_shorts: true,
       include_description_links: false,
@@ -38,19 +38,20 @@ describe('Apify', () => {
     const done = await p.getScan('r1');
     expect(done).toMatchObject({ status: 'termine', skipped: 1, costUsd: 0.4 });
     expect(done.tags[0].product.title).toBe('Friteuse');
-    expect(calls[0]).toMatch(/^POST \/acts\/s-r~youtube-shopping-scraper\/runs\?maxTotalChargeUsd=50&timeout=3600$/);
+    expect(calls[0]).toMatch(/^POST \/acts\/s-r~youtube-shopping-scraper\/runs\?maxTotalChargeUsd=1&timeout=3600$/);
     status = 'FAILED';
     expect((await p.getScan('r1')).status).toBe('echec');
   });
 });
 
 describe('budget du relevé quotidien', () => {
-  it('produits par chaîne et plafond par passage', async () => {
-    const { dailyBudgetSplit } = await import('@/lib/jobs/refresh');
-    const split = dailyBudgetSplit(200, 10);
-    expect(split.perChannel).toBe(12); // 10 $ / 0,004 $ / 200 chaînes
-    expect(split.perBatchUsd(100)).toBe(5);
-    expect(dailyBudgetSplit(3, 10).perChannel).toBe(100);
-    expect(dailyBudgetSplit(5000, 10).perChannel).toBe(5);
+  it('nombre de nouvelles vidéos analysées selon le budget du jour', async () => {
+    const { videosForBudget } = await import('@/lib/jobs/refresh');
+    expect(videosForBudget(1, 0.01, 500)).toBe(100); // 1 $ / 0,01 $ par vidéo
+    expect(videosForBudget(1, 0.01, 12)).toBe(12); // jamais plus que la file d'attente
+    expect(videosForBudget(10, 0.001, 5000)).toBe(300); // plafond de sécurité par jour
+    expect(videosForBudget(0.005, 0.01, 12)).toBe(1);
+    expect(videosForBudget(0, 0.01, 12)).toBe(0);
+    expect(videosForBudget(1, 0.01, 0)).toBe(0);
   });
 });

@@ -5,7 +5,7 @@ import { PAID_PLANS, PLANS, planFromSku } from '@/lib/plans';
 
 /**
  * Whop, comme Tracktout (API https://api.whop.com/api/v1, version 2026-11-16-2). Tout le code Whop vit ici.
- *  - Paiement : `POST /checkout_configurations` (variante + `metadata` {user_id, email, plan} recopiées par Whop sur
+ *  - Paiement : `POST /checkout_configurations` (variante + `metadata` {user_id, email, plan, renonciation_retractation} recopiées par Whop sur
  *    l'abonnement), puis redirection vers sa `purchase_url`.
  *  - Abonnement Whop = « membership » (`mem_…`) ; offre = « variant », retrouvée par son `sku` (`npm run whop:setup`).
  *  - Gestion (carte, factures, résiliation) : `manage_url` de l'abonnement.
@@ -137,19 +137,20 @@ export async function whopVariantId(plan: PaidPlanId): Promise<string> {
 }
 
 /** Corps de `POST /checkout_configurations` (pur : testé). */
-export function whopCheckoutBody(input: { accountId: string; variantId: string; profile: Pick<Profile, 'id' | 'email'>; plan: PaidPlanId; siteUrl: string }) {
+export function whopCheckoutBody(input: { accountId: string; variantId: string; profile: Pick<Profile, 'id' | 'email'>; plan: PaidPlanId; siteUrl: string; waivedAt: string }) {
   return {
     account_id: input.accountId,
     variant_id: input.variantId,
     mode: 'payment',
     redirect_url: `${input.siteUrl}/app?paiement=ok`,
-    metadata: { user_id: input.profile.id, email: input.profile.email, plan: input.plan },
+    // Trace de la renonciation au droit de rétractation (case cochée avant le paiement), gardée par Whop.
+    metadata: { user_id: input.profile.id, email: input.profile.email, plan: input.plan, renonciation_retractation: input.waivedAt },
   };
 }
 
-export async function createWhopCheckout(profile: Profile, plan: PaidPlanId, siteUrl: string): Promise<string> {
+export async function createWhopCheckout(profile: Profile, plan: PaidPlanId, siteUrl: string, waivedAt: string): Promise<string> {
   const [accountId, variantId] = await Promise.all([whopAccountId(), whopVariantId(plan)]);
-  const config = await whopRequest('POST', '/checkout_configurations', { body: whopCheckoutBody({ accountId, variantId, profile, plan, siteUrl }) });
+  const config = await whopRequest('POST', '/checkout_configurations', { body: whopCheckoutBody({ accountId, variantId, profile, plan, siteUrl, waivedAt }) });
   const url = str(config.purchase_url);
   if (!url) throw new Error('Whop n’a pas renvoyé d’adresse de paiement.');
   return url;

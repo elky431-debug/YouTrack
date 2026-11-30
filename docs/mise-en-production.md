@@ -26,6 +26,7 @@ Tout est sur la branche `claude/tagtout-youtube-shopping-1yc0bc`. Deux possibili
    1. `supabase/migrations/0001_init.sql`
    2. `supabase/migrations/0002_amazon_enrichment.sql`
    3. `supabase/migrations/0003_app_settings.sql`
+   4. `supabase/migrations/0004_cost_control.sql`
 
    Chaque fichier peut être relancé sans risque (il ne recrée pas ce qui existe).
 3. **Connexion par lien e-mail** : Authentication › Sign In / Providers › Email : activé. Laisse les inscriptions
@@ -111,10 +112,11 @@ Tout est sur la branche `claude/tagtout-youtube-shopping-1yc0bc`. Deux possibili
    | `FREE_ACCESS_EMAILS` | adresses des formateurs |
    | `CRON_SECRET` | une longue chaîne au hasard : `openssl rand -hex 32` (secret) |
    | `APIFY_TOKEN` | console Apify › Settings › API & Integrations (secret) |
-   | `APIFY_DAILY_BUDGET_USD` | `10` (budget du relevé quotidien, à ajuster) |
-   | `YOUTUBE_API_KEY` | ta clé YouTube Data (secret) |
+   | `APIFY_DAILY_BUDGET_USD` | `1` (budget Apify par jour, espion compris) |
+   | `YOUTUBE_API_KEY` | ta clé YouTube Data (secret) : **indispensable**, c'est elle qui détecte gratuitement les nouvelles vidéos |
    | `NEXSCOPE_API_KEY` | ta clé Nexscope (secret) |
-   | `NEXSCOPE_DAILY_CREDITS` | `500` (modifiable ensuite dans l'admin) |
+   | `NEXSCOPE_DAILY_CREDITS` | `300` (modifiable ensuite dans l'admin) |
+   | `COST_MONTHLY_LIMIT_USD` | `30` (au-delà, plus aucun appel Apify ni Nexscope jusqu'au mois suivant) |
    | `WHOP_API_KEY` | étape 2.2 (secret) |
    | `WHOP_WEBHOOK_SECRET` | étape 2.3 (secret) |
 
@@ -165,8 +167,10 @@ Depuis ton ordinateur, dans le dossier du projet, avec dans `.env.local` les cl�
    ```
 
 3. **Chaînes** : complète la liste dans `/admin` (« Ajouter des chaînes à surveiller ») jusqu'aux 200 premières.
-4. **Nexscope** : règle le plafond de crédits par jour dans `/admin` (≈ 63 crédits par produit, une fois par produit
-   puis chaque semaine).
+4. **Nexscope** : règle le plafond de crédits par jour dans `/admin` (10 crédits par appel de 5 produits ; produits
+   ouverts ou enregistrés et top 50, une seule fois, puis mise à jour mensuelle du top 30).
+5. **Coûts** : `/admin` › « Coûts des services payants » montre Apify et Nexscope du jour et du mois, et l'estimation de
+   fin de mois (alerte au-delà de 30 $).
 
 ---
 
@@ -178,4 +182,5 @@ Depuis ton ordinateur, dans le dossier du projet, avec dans `.env.local` les cl�
 - [ ] Faire relire les CGV
 - [ ] Tester un abonnement de bout en bout (étape 2.7)
 - [ ] Vérifier la réception du lien de connexion sur Gmail et Outlook
-- [ ] Vérifier `/admin` : chaînes surveillées, dernier relevé, Nexscope
+- [ ] Vérifier `/admin` : chaînes surveillées, dernier relevé, Nexscope, coûts du mois
+- [ ] Vérifier sur un vrai paiement que le reçu Whop mentionne la demande d'accès immédiat (sinon l'envoyer par e-mail)

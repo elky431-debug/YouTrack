@@ -16,7 +16,11 @@ import { formatAgo, formatCompact, formatNumber } from '@/lib/format';
 import { IMPORT_JOB, type ImportResult } from '@/lib/jobs/import';
 import { DAILY_JOB, type DailyDetails } from '@/lib/jobs/refresh';
 import { pollRefresh, runEnrichment, runRefresh, saveNexscopeCap, setWatched } from './actions';
-import { affordableProducts, getCreditsPerProduct, getDailyCap, getSpentToday } from '@/lib/nexscope-budget';
+import { affordableCalls, getCreditsPerCall, getDailyCap, getSpentToday } from '@/lib/nexscope-budget';
+import { costSummary } from '@/lib/costs';
+import { AMAZON_BATCH } from '@/lib/data/nexscope';
+import { getCostPerVideo } from '@/lib/jobs/video-scan';
+import { formatPrice } from '@/lib/format';
 import { readNexscopeBalance } from '@/lib/data/nexscope';
 
 export const metadata: Metadata = { title: 'Admin' };
@@ -92,12 +96,17 @@ export default async function AdminPage() {
   const provider = getProvider().name;
   const amazonProducts = catalog.products.filter((p) => p.merchant === 'Amazon');
   const amazon = { total: amazonProducts.length, enriched: amazonProducts.filter((p) => p.enriched_at).length };
-  const [cap, spent, perProduct, balance] = await Promise.all([
+  const [cap, spent, perCall, balance, costs, queue, costPerVideo] = await Promise.all([
     getDailyCap(repo),
     getSpentToday(repo),
-    getCreditsPerProduct(repo),
+    getCreditsPerCall(repo),
     isNexscopeConfigured() ? readNexscopeBalance().catch(() => null) : Promise.resolve(null),
+    costSummary(repo),
+    repo.countQueue(),
+    getCostPerVideo(repo),
   ]);
+  const usd = (n: number) => formatPrice(n, 'USD');
+  const lastDaily = (daily[0]?.details ?? {}) as Partial<DailyDetails>;
 
   return (
     <>
@@ -123,6 +132,67 @@ export default async function AdminPage() {
           </>
         }
       />
+      <section className={`card mb-5 p-5 ${costs.alert ? 'border-accent ring-1 ring-accent' : ''}`}>
+        <h2 className="mb-3 text-base font-semibold">Coûts des services payants</h2>
+        {costs.blocked ? (
+          <p role="alert" className="mb-3 rounded-xl border border-accent/25 bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-accent-ink">
+            Plafond du mois atteint ({usd(costs.limit)}) : plus aucun appel Apify ni Nexscope jusqu’au mois prochain.
+          </p>
+        ) : costs.alert ? (
+          <p role="alert" className="mb-3 rounded-xl border border-accent/25 bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-accent-ink">
+            Alerte : la projection de fin de mois ({usd(costs.projectedMonth)}) dépasse {usd(costs.limit)}.
+          </p>
+        ) : null}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-sm">
+            <thead className="bg-surface">
+              <tr>
+                <th className="table-head" />
+                <th className="table-head text-right">Aujourd’hui</th>
+                <th className="table-head text-right">Ce mois-ci</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              <tr>
+                <td className="table-cell">Apify</td>
+                <td className="table-cell text-right">{usd(costs.apifyToday)}</td>
+                <td className="table-cell text-right">{usd(costs.apifyMonth)}</td>
+              </tr>
+              <tr>
+                <td className="table-cell">Nexscope</td>
+                <td className="table-cell text-right">
+                  {formatNumber(Math.round(costs.nexscopeCreditsToday))} crédits · {usd(costs.nexscopeUsdToday)}
+                </td>
+                <td className="table-cell text-right">
+                  {formatNumber(Math.round(costs.nexscopeCreditsMonth))} crédits · {usd(costs.nexscopeUsdMonth)}
+                </td>
+              </tr>
+              <tr className="font-semibold">
+                <td className="table-cell">Total</td>
+                <td className="table-cell text-right">{usd(costs.totalToday)}</td>
+                <td className="table-cell text-right">{usd(costs.totalMonth)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul className="mt-3 grid gap-1.5 text-sm sm:grid-cols-2">
+          <li>
+            Estimation de fin de mois : <strong className={costs.alert ? 'text-accent-ink' : ''}>{usd(costs.projectedMonth)}</strong> (plafond {usd(costs.limit)})
+          </li>
+          <li>Budget Apify par jour : {usd(env.apifyDailyBudgetUsd)} (dont {usd(env.apifySpyReserveUsd)} gardés pour l’espion)</li>
+          <li>
+            Vidéos en attente de scan : {formatNumber(queue.todo)} · déjà scannées : {formatNumber(queue.done)} · coût estimé par vidéo : {usd(costPerVideo)}
+          </li>
+          {lastDaily.activeChannels !== undefined && (
+            <li>
+              Dernier relevé : {lastDaily.detected ?? 0} nouvelle(s) vidéo(s) sur {lastDaily.activeChannels} chaîne(s) active(s) · {lastDaily.inactiveChannels ?? 0} inactive(s) depuis 60 jours
+            </li>
+          )}
+        </ul>
+        <p className="mt-2 text-xs text-muted">
+          Nexscope converti au tarif de {usd(env.nexscopeUsdPerCredit * 1000)} pour 1 000 crédits (NEXSCOPE_USD_PER_CREDIT). Apify : coût réel de chaque passage.
+        </p>
+      </section>
       <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Chaînes surveillées" value={formatNumber(watched.length)} hint={`${spied.length} espionnées par les abonnés`} />
         <Stat label="Vidéos avec produits" value={formatNumber(catalog.videos.length)} />
@@ -156,9 +226,11 @@ export default async function AdminPage() {
           <li>
             Aujourd’hui : <strong>{formatNumber(Math.round(spent))}</strong> crédits sur un plafond de {formatNumber(cap)}
           </li>
-          <li>Coût mesuré : ≈ {formatNumber(Math.round(perProduct))} crédits par produit</li>
           <li>
-            Produits Amazon enrichis : {amazon.enriched} sur {amazon.total} · encore possibles aujourd’hui : {affordableProducts(cap, spent, perProduct)}
+            Coût mesuré : ≈ {formatNumber(Math.round(perCall))} crédits par appel de 1 à {AMAZON_BATCH} produits
+          </li>
+          <li>
+            Produits Amazon enrichis : {amazon.enriched} sur {amazon.total} · appels encore possibles aujourd’hui : {affordableCalls(cap, spent, perCall)}
           </li>
           {balance !== null && <li>Solde Nexscope : {formatNumber(balance)} crédits</li>}
         </ul>
@@ -171,7 +243,10 @@ export default async function AdminPage() {
           </div>
           <SubmitButton className="btn-secondary">Enregistrer le plafond</SubmitButton>
         </form>
-        <p className="mt-2 text-xs text-muted">Chaque produit est enrichi une fois, puis mis à jour chaque semaine, dans la limite de ce plafond.</p>
+        <p className="mt-2 text-xs text-muted">
+          Enrichis : les produits ouverts ou enregistrés par un abonné et le top 50 des produits gagnants, une seule fois chacun ; mise à jour une fois
+          par mois pour le top 30. Les autres attendent.
+        </p>
       </section>
       <section className="card mb-5 p-5">
         <h2 className="mb-3 text-base font-semibold">Ajouter des chaînes à surveiller</h2>

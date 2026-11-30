@@ -2,9 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Logo } from '@/components/brand/logo';
-import { Pricing } from '@/components/public/pricing';
+import { CheckoutOffers } from '@/components/billing/checkout-offers';
 import { Notice } from '@/components/ui/notice';
-import { SubmitButton } from '@/components/ui/submit-button';
 import { requireViewer } from '@/lib/auth/session';
 import { remainingSeats } from '@/lib/billing';
 import { isWhopConfigured } from '@/lib/env';
@@ -18,6 +17,7 @@ const ERRORS: Record<string, string> = {
   complet: 'Les 100 places de l’offre fondateur sont prises. L’offre Tagtout reste ouverte.',
   indisponible: 'Le paiement n’est pas encore ouvert sur ce site. Réessaie bientôt.',
   paiement: 'La page de paiement n’a pas pu s’ouvrir. Réessaie dans un instant.',
+  renonciation: 'Coche la case de demande d’accès immédiat au-dessus des offres pour ouvrir le paiement.',
 };
 
 export default async function SubscribePage({ searchParams }: { searchParams: { erreur?: string } }) {
@@ -44,23 +44,7 @@ export default async function SubscribePage({ searchParams }: { searchParams: { 
             <Notice tone="error">{error}</Notice>
           </div>
         )}
-        <Pricing
-          foundersLeft={foundersLeft}
-          action={(plan, disabled) => (
-            <form action={choosePlan}>
-              <input type="hidden" name="plan" value={plan} />
-              {disabled ? (
-                <button type="button" className="btn-secondary w-full" disabled>
-                  Complet
-                </button>
-              ) : (
-                <SubmitButton pendingLabel="Ouverture du paiement…" className={plan === 'fondateur' ? 'btn-primary w-full' : 'btn-secondary w-full'}>
-                  {plan === 'fondateur' ? 'Prendre l’offre fondateur' : 'Prendre Tagtout'}
-                </SubmitButton>
-              )}
-            </form>
-          )}
-        />
+        <CheckoutOffers foundersLeft={foundersLeft} action={choosePlan} />
         <p className="mt-6 text-center text-xs text-muted">
           En t’abonnant, tu acceptes les{' '}
           <Link href="/cgv" className="underline">

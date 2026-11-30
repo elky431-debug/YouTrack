@@ -15,6 +15,7 @@ import type {
   ProductEnrichment,
   ProductTag,
   Profile,
+  QueuedVideo,
   SavedProduct,
   Subscription,
   Video,
@@ -56,6 +57,8 @@ export interface LocalData {
   channel_scans: ChannelScan[];
   cron_runs: CronRun[];
   settings: Record<string, unknown>;
+  video_queue: QueuedVideo[];
+  user_consents: Array<{ id: string; user_id: string; kind: string; text: string; created_at: string }>;
 }
 
 export function emptyLocalData(): LocalData {
@@ -76,6 +79,8 @@ export function emptyLocalData(): LocalData {
     channel_scans: [],
     cron_runs: [],
     settings: {},
+    video_queue: [],
+    user_consents: [],
   };
 }
 
@@ -111,7 +116,7 @@ export class LocalRepo implements Repo {
     if (mtimeMs >= 0) {
       try {
         data = { ...emptyLocalData(), ...(JSON.parse(fs.readFileSync(this.file, 'utf8')) as Partial<LocalData>) };
-        const blank = { rating: null, reviews_count: null, marketplace_category: null, sales_rank: null, enriched_at: null };
+        const blank = { rating: null, reviews_count: null, marketplace_category: null, sales_rank: null, enriched_at: null, enrich_requested_at: null };
         data.products = data.products.map((p) => ({ ...blank, ...p }) as Product);
       } catch {
         data = emptyLocalData();
@@ -337,6 +342,7 @@ export class LocalRepo implements Repo {
               marketplace_category: null,
               sales_rank: null,
               enriched_at: null,
+              enrich_requested_at: null,
               ...stripUndefined(row),
               first_seen_at: seenAt,
               updated_at: seenAt,
@@ -418,6 +424,78 @@ export class LocalRepo implements Repo {
         const r = byId.get(p.id);
         if (r) Object.assign(p, stripUndefined(r));
       }
+    });
+  }
+
+  async requestEnrichment(productId: string, atIso: string) {
+    this.write((d) => {
+      const p = d.products.find((x) => x.id === productId);
+      if (p && !p.enrich_requested_at) p.enrich_requested_at = atIso;
+    });
+  }
+
+  async knownVideoIds(ids: string[]) {
+    const wanted = new Set(ids);
+    return this.read((d) => {
+      const out = new Set<string>();
+      for (const v of d.videos) if (wanted.has(v.id)) out.add(v.id);
+      for (const q of d.video_queue) if (wanted.has(q.video_id)) out.add(q.video_id);
+      return [...out];
+    }).reduce((set, id) => set.add(id), new Set<string>());
+  }
+
+  async queueVideos(rows: Array<Pick<QueuedVideo, 'video_id' | 'channel_id' | 'published_at'>>, atIso: string) {
+    return this.write((d) => {
+      const known = new Set(d.video_queue.map((q) => q.video_id));
+      let added = 0;
+      for (const r of rows) {
+        if (known.has(r.video_id)) continue;
+        known.add(r.video_id);
+        d.video_queue.push({ ...r, detected_at: atIso, scanned_at: null, run_id: null, products_found: null });
+        added += 1;
+      }
+      return added;
+    });
+  }
+
+  async listQueue(options: { limit: number; channelIds?: string[] }) {
+    const only = options.channelIds ? new Set(options.channelIds) : null;
+    return this.read((d) =>
+      d.video_queue
+        .filter((q) => !q.scanned_at && !q.run_id && (!only || only.has(q.channel_id)))
+        .sort((a, b) => (b.published_at ?? '').localeCompare(a.published_at ?? ''))
+        .slice(0, options.limit),
+    );
+  }
+
+  async assignRun(videoIds: string[], runId: string | null) {
+    const ids = new Set(videoIds);
+    this.write((d) => {
+      for (const q of d.video_queue) if (ids.has(q.video_id)) q.run_id = runId;
+    });
+  }
+
+  async listQueueByRun(runId: string) {
+    return this.read((d) => d.video_queue.filter((q) => q.run_id === runId));
+  }
+
+  async markScanned(rows: Array<{ video_id: string; products_found: number }>, runId: string, atIso: string) {
+    const byId = new Map(rows.map((r) => [r.video_id, r.products_found]));
+    this.write((d) => {
+      for (const q of d.video_queue) {
+        if (!byId.has(q.video_id)) continue;
+        Object.assign(q, { scanned_at: atIso, run_id: runId, products_found: byId.get(q.video_id) });
+      }
+    });
+  }
+
+  async countQueue() {
+    return this.read((d) => ({ todo: d.video_queue.filter((q) => !q.scanned_at).length, done: d.video_queue.filter((q) => q.scanned_at).length }));
+  }
+
+  async addConsent(userId: string, kind: string, text: string) {
+    this.write((d) => {
+      d.user_consents.push({ id: randomId(), user_id: userId, kind, text, created_at: new Date().toISOString() });
     });
   }
 

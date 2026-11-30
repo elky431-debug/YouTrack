@@ -67,7 +67,7 @@ export default async function SpyPage() {
       <section className="card mb-6 p-5">
         <SpyForm />
         <p className="mt-3 text-xs text-muted">
-          Formats acceptés : youtube.com/@pseudo, youtube.com/channel/UC…, @pseudo. Une chaîne déjà analysée dans les 24 dernières heures s’affiche tout de
+          Formats acceptés : youtube.com/@pseudo, youtube.com/channel/UC…, @pseudo. Une chaîne analysée dans les 7 derniers jours s’affiche tout de
           suite. Nouvelles analyses restantes aujourd’hui : {left} sur {SPY_DAILY_LIMIT}.
         </p>
       </section>

@@ -55,10 +55,11 @@ export async function applyMembershipChange(change: MembershipChange, repo: Repo
  * Ouvre le paiement : Whop si sa clé est là ; en local sans clé, paiement simulé (abonnement actif tout de suite) ;
  * sinon, paiement indisponible. L'offre fondateur est refusée une fois les 100 places prises.
  */
-export async function startCheckout(profile: Profile, plan: PaidPlanId, siteUrl: string, repo: Repo = getRepo()): Promise<string> {
+/** `waivedAt` : date de la renonciation au droit de rétractation (case cochée), obligatoire pour ouvrir un paiement. */
+export async function startCheckout(profile: Profile, plan: PaidPlanId, siteUrl: string, consent: { waivedAt: string }, repo: Repo = getRepo()): Promise<string> {
   const left = await remainingSeats(plan, repo);
   if (left !== null && left <= 0) throw new SeatsFullError();
-  if (isWhopConfigured()) return createWhopCheckout(profile, plan, siteUrl);
+  if (isWhopConfigured()) return createWhopCheckout(profile, plan, siteUrl, consent.waivedAt);
   if (!isLocalLoginAllowed()) throw new BillingUnavailableError();
   const now = new Date();
   await applySubscription(

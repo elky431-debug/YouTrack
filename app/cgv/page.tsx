@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { LegalPage, Todo } from '@/components/public/legal';
 import { BRAND } from '@/lib/brand';
 import { formatPlanPrice, PLANS } from '@/lib/plans';
+import { WAIVER_TEXT } from '@/lib/withdrawal';
 
 export const metadata: Metadata = { title: 'Conditions générales de vente' };
 
@@ -66,16 +67,27 @@ export default function CgvPage() {
         </p>
       </section>
       <section>
-        <h2>5. Droit de rétractation</h2>
+        <h2>5. Droit de rétractation et accès immédiat</h2>
         <p>
-          Le consommateur dispose d’un délai de 14 jours à compter de sa première souscription pour se rétracter, sans avoir à
-          se justifier, en écrivant à <Todo>adresse e-mail de contact</Todo>. Le montant payé est alors remboursé sous 14 jours,
-          sur le même moyen de paiement, et l’accès au service prend fin.
+          En principe, le consommateur dispose d’un délai de 14 jours à compter de la souscription pour se rétracter, sans avoir
+          à se justifier (article L221-18 du Code de la consommation).
         </p>
         <p>
-          <Todo>
-            garder ce remboursement sur 14 jours, ou le remplacer par une renonciation expresse cochée avant le paiement (accès immédiat), à décider
-          </Todo>
+          {BRAND} donne accès à l’ensemble du service dès le paiement. Pour cela, avant d’ouvrir la page de paiement,
+          l’utilisateur doit cocher la case suivante, qui n’est jamais cochée d’avance : « {WAIVER_TEXT} » Sans cette case, le
+          paiement ne s’ouvre pas. En la cochant, l’utilisateur demande expressément que le service commence avant la fin du
+          délai de 14 jours et renonce expressément à son droit de rétractation (articles L221-25 et L221-28 du Code de la
+          consommation). La date de cette demande est enregistrée et jointe au paiement.
+        </p>
+        <p>
+          Si, malgré cette renonciation, un droit de rétractation devait être reconnu au consommateur, il resterait redevable
+          d’un montant proportionnel au service fourni jusqu’à la communication de sa décision de se rétracter
+          (article L221-25), le solde lui étant remboursé sous 14 jours sur le même moyen de paiement. Toute demande s’adresse
+          à <Todo>adresse e-mail de contact</Todo>.
+        </p>
+        <p>
+          La confirmation de la commande, qui reprend cette demande d’accès immédiat et cette renonciation, est envoyée par
+          e-mail après le paiement (reçu Whop). <Todo>vérifier que le reçu Whop mentionne la renonciation, sinon l’envoyer par e-mail</Todo>
         </p>
       </section>
       <section>

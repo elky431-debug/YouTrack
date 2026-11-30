@@ -24,7 +24,9 @@ export default function ConfidentialitePage() {
           <li>
             <strong>Abonnement</strong> : offre, statut, dates et identifiant chez Whop. Pour relier ton paiement à ton compte, ton
             identifiant {BRAND} et ton adresse e-mail sont transmis à Whop. Les données de carte sont traitées par Whop uniquement
-            (exécution du contrat ; obligations comptables).
+            (exécution du contrat ; obligations comptables). La date et le texte de ta demande d’accès immédiat (renonciation au
+            droit de rétractation, cochée avant le paiement) sont enregistrés et joints au paiement, pour pouvoir en justifier
+            (obligation légale).
           </li>
           <li>
             <strong>Utilisation</strong> : produits enregistrés, chaînes que tu analyses avec l’espion (et leur date, pour appliquer
@@ -79,7 +81,7 @@ export default function ConfidentialitePage() {
             Compte, produits enregistrés et commissions saisies : tant que ton compte existe, puis supprimés{' '}
             <Todo>délai après la fin de l’abonnement ou la dernière connexion, par exemple 3 ans</Todo>.
           </li>
-          <li>Données d’abonnement : 10 ans pour les pièces comptables (obligation légale).</li>
+          <li>Données d’abonnement : 10 ans pour les pièces comptables (obligation légale) ; la demande d’accès immédiat est gardée avec elles.</li>
           <li>Journaux techniques : selon la durée de conservation de l’hébergeur.</li>
         </ul>
       </section>

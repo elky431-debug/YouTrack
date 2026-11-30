@@ -25,6 +25,9 @@ export default async function ProductPage({ params, searchParams }: { params: { 
   const repo = getRepo();
   const product = await repo.getProduct(params.id);
   if (!product) notFound();
+  // Fiche ouverte par un abonné : le produit Amazon passe dans la file d'enrichissement (une seule fois par produit).
+  const awaitingAmazon = product.merchant === 'Amazon' && !product.enriched_at;
+  if (awaitingAmazon && !product.enrich_requested_at) await repo.requestEnrichment(product.id, new Date().toISOString());
   const today = parisDay();
   const [catalog, saved] = await Promise.all([getCatalog(), repo.listSavedProducts(viewer.user.id)]);
   const items = productVideos(catalog, product.id);
@@ -56,6 +59,11 @@ export default async function ProductPage({ params, searchParams }: { params: { 
             {product.price !== null && <span className="text-lg font-semibold">{formatPrice(product.price, product.currency)}</span>}
             <Rating value={product.rating} count={product.reviews_count} size="md" />
           </div>
+          {awaitingAmazon && (
+            <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-info-soft px-2.5 py-0.5 text-xs font-medium text-info">
+              Prix, note et classement Amazon en cours de récupération (moins d’une heure)
+            </p>
+          )}
           <p className="mt-1.5 text-xs text-muted">
             {product.enriched_at
               ? `Données ${product.merchant ?? 'du marchand'} du ${formatDay(product.enriched_at)}, mises à jour chaque semaine. `

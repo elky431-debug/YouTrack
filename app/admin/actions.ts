@@ -62,7 +62,7 @@ export async function saveNexscopeCap(formData: FormData) {
 
 export async function runEnrichment() {
   await requireAdmin();
-  await enrichAmazonProducts(getRepo());
+  await enrichAmazonProducts(getRepo(), { immediate: true });
   clearCatalogCache();
   revalidatePath('/admin');
 }

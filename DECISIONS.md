@@ -75,3 +75,50 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
     Amazon » affichée seulement si un produit en a un. Les rangs de rayons différents ne se comparent qu'à titre indicatif.
 26. **Offre fondateur = 100 ventes** au total (abonnements résiliés compris), et non 100 abonnements en cours.
 27. **Accès offert** par liste d'e-mails (`FREE_ACCESS_EMAILS`) : sûr, la connexion se faisant par lien envoyé à l'adresse.
+
+## Coûts (30 novembre 2026) : moins de 30 $ par mois au démarrage, chaque appel payant justifié
+
+28. **Apify ne lit que des vidéos nouvelles**, une seule fois chacune. La détection est gratuite : playlist des mises en
+    ligne de chaque chaîne (`playlistItems.list`, identifiant `UU` + fin de l'identifiant de chaîne, 1 unité de quota).
+    Les vidéos inconnues entrent dans la file `video_queue` ; un passage Apify reçoit leurs adresses (jamais une chaîne
+    entière). Une vidéo scannée garde `scanned_at` et n'est jamais rescannée, même par l'espion.
+29. **Un seul passage Apify par jour** (5 h, Paris) pour toutes les nouvelles vidéos des chaînes surveillées et actives,
+    les plus récentes d'abord, dans la limite du budget : `APIFY_DAILY_BUDGET_USD` (1 $) moins la réserve de l'espion
+    (`APIFY_SPY_RESERVE_USD`, 0,30 $) moins ce qui est déjà dépensé. Le nombre de vidéos suit le coût moyen mesuré d'une
+    vidéo (moyenne lissée, 0,01 $ au départ). Les vidéos en file d'une chaîne non suivie (espion refusé) ou devenue
+    inactive ne sont jamais prises par le relevé.
+30. **Entrée de l'actor** : `include_tagged_products` et `include_shorts` seulement ; `include_store_tab`,
+    `include_product_shelf` et `include_description_links` coupés ; `max_products_per_input` 20. Pire coût d'une
+    vidéo : 20 × 0,004 $ = 0,08 $.
+31. **Passage coupé par son plafond** (coût ≥ 98 % du plafond) : seules les vidéos qui ont renvoyé des produits sont
+    marquées scannées ; les autres retournent dans la file (les relire ne coûte rien si elles n'ont aucun produit).
+32. **Vues mises à jour par l'API YouTube Data uniquement** (vidéos avec produits des 90 derniers jours, 1 unité pour
+    50 vidéos), jamais par Apify. Sans clé YouTube, aucun appel Apify (ni relevé ni espion), message clair.
+33. **Chaîne inactive** : aucun produit tagué depuis 60 jours (ou ajoutée depuis plus de 60 jours sans aucun tag) :
+    plus de détection ni de scan ; ses vidéos connues restent suivies gratuitement.
+34. **D'où venaient les 80 $ par jour** : l'ancien relevé relisait chaque jour les chaînes entières : 200 chaînes ×
+    100 produits par chaîne (`max_products_per_input`) × 0,004 $ = 80 $ par passage, en repayant chaque jour les
+    produits des vidéos déjà connues.
+35. **Espion** : 3 analyses payantes par abonné et par 24 h ; une chaîne analysée depuis moins de 7 jours est servie
+    depuis la base ; seules ses 10 dernières vidéos sont lues (gratuitement) et seules celles jamais scannées partent
+    chez Apify. Pas de nouvelle vidéo = pas d'appel et pas de quota consommé. Plafond du passage : nombre de vidéos ×
+    0,08 $, dans le budget du jour.
+36. **Nexscope : route `amazon-product-history`** après comparaison mesurée sur le même ASIN (journal d'usage) :
+    `amazon-market-product-detail` 63 crédits par produit ; `amazon-competitor-lookup` 32 crédits par appel mais
+    classement d'un instantané de 30 jours (n° 18 au lieu du n° 2) ; `amazon-product-history` 10 crédits par appel de
+    1 à 5 ASIN (domaine 4 = France, `history` 0), classement actuel. Soit 2 crédits par produit en lot de 5.
+37. **Enrichissement à la demande** : produits ouverts ou enregistrés par un abonné, puis top 50 des produits gagnants
+    (7 jours) jamais enrichis ; un ASIN n'est enrichi qu'une fois (inconnu de Nexscope : marqué fait). Mise à jour une
+    fois par mois, seulement pour le top 30. Les appels sont remplis par 5 ; une demande seule attend une heure au plus
+    qu'un lot se forme. Plafond par jour : 300 crédits (réglable dans l'admin).
+38. **Registre des coûts** (`lib/costs.ts`, table `app_settings`) : coût réel de chaque passage Apify (`usageTotalUsd`) et
+    crédits Nexscope facturés, par jour et par mois (Paris) ; dollars Nexscope au tarif `NEXSCOPE_USD_PER_CREDIT`
+    (forfait de Tracktout par défaut : 19 $ pour 24 000 crédits). Projection linéaire de fin de mois, alerte dans
+    l'admin au-delà de `COST_MONTHLY_LIMIT_USD` (30 $) ; plafond atteint = plus aucun appel payant jusqu'au mois suivant
+    (relevé, espion, Nexscope et relevé par recherches).
+39. **Plafond d'un passage manuel** (`APIFY_MAX_CHARGE_USD`) : 1 $ par défaut (50 $ avant). Relevé par recherches :
+    20 produits au plus par recherche, plafond = le plus petit entre `--plafond` et ce qui reste du mois.
+40. **Renonciation au droit de rétractation** : case obligatoire, jamais cochée d'avance, au-dessus des deux offres ; les
+    boutons restent inactifs sans elle et le serveur refuse le paiement sans elle. Texte exact et date enregistrés
+    (`user_consents`) et joints aux métadonnées du paiement Whop (`renonciation_retractation`). CGV, article 5 :
+    renonciation (L221-25 et L221-28) et, à titre de repli, montant proportionnel au service fourni.

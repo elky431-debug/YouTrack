@@ -16,6 +16,7 @@ import type {
   ProductEnrichment,
   ProductTag,
   Profile,
+  QueuedVideo,
   SavedProduct,
   Subscription,
   Video,
@@ -67,6 +68,7 @@ function toProduct(row: Record<string, unknown>): Product {
     sales_rank: num(row.sales_rank),
     marketplace_category: (row.marketplace_category as string | null | undefined) ?? null,
     enriched_at: (row.enriched_at as string | null | undefined) ?? null,
+    enrich_requested_at: (row.enrich_requested_at as string | null | undefined) ?? null,
   };
 }
 
@@ -334,6 +336,73 @@ export class SupabaseRepo implements Repo {
       );
       for (const { error } of results) fail('enrichissement des produits', error);
     }
+  }
+
+  async requestEnrichment(productId: string, atIso: string) {
+    const { error } = await this.client.from('products').update({ enrich_requested_at: atIso }).eq('id', productId).is('enrich_requested_at', null);
+    fail('demande d’enrichissement', error);
+  }
+
+  async knownVideoIds(ids: string[]) {
+    const out = new Set<string>();
+    for (const r of await this.byIds<{ id: string }>('videos', 'id', ids, 'id')) out.add(r.id);
+    for (const r of await this.byIds<{ video_id: string }>('video_queue', 'video_id', ids, 'video_id')) out.add(r.video_id);
+    return out;
+  }
+
+  async queueVideos(rows: Array<Pick<QueuedVideo, 'video_id' | 'channel_id' | 'published_at'>>, atIso: string) {
+    let added = 0;
+    for (const part of chunks(rows)) {
+      const { data, error } = await this.client
+        .from('video_queue')
+        .upsert(part.map((r) => ({ ...r, detected_at: atIso })), { onConflict: 'video_id', ignoreDuplicates: true })
+        .select('video_id');
+      fail('file des vidéos', error);
+      added += (data ?? []).length;
+    }
+    return added;
+  }
+
+  async listQueue(options: { limit: number; channelIds?: string[] }) {
+    let q = this.client.from('video_queue').select('*').is('scanned_at', null).is('run_id', null);
+    if (options.channelIds) q = q.in('channel_id', options.channelIds);
+    const { data, error } = await q.order('published_at', { ascending: false, nullsFirst: false }).limit(options.limit);
+    fail('file des vidéos', error);
+    return (data ?? []) as QueuedVideo[];
+  }
+
+  async assignRun(videoIds: string[], runId: string | null) {
+    for (const part of chunks(videoIds, 150)) {
+      const { error } = await this.client.from('video_queue').update({ run_id: runId }).in('video_id', part);
+      fail('file des vidéos', error);
+    }
+  }
+
+  async listQueueByRun(runId: string) {
+    const { data, error } = await this.client.from('video_queue').select('*').eq('run_id', runId);
+    fail('file des vidéos', error);
+    return (data ?? []) as QueuedVideo[];
+  }
+
+  async markScanned(rows: Array<{ video_id: string; products_found: number }>, runId: string, atIso: string) {
+    for (const part of chunks(rows, 25)) {
+      const results = await Promise.all(
+        part.map((r) => this.client.from('video_queue').update({ scanned_at: atIso, run_id: runId, products_found: r.products_found }).eq('video_id', r.video_id)),
+      );
+      for (const { error } of results) fail('vidéos scannées', error);
+    }
+  }
+
+  async countQueue() {
+    const todo = await this.client.from('video_queue').select('video_id', { count: 'exact', head: true }).is('scanned_at', null);
+    const done = await this.client.from('video_queue').select('video_id', { count: 'exact', head: true }).not('scanned_at', 'is', null);
+    fail('file des vidéos', todo.error ?? done.error);
+    return { todo: todo.count ?? 0, done: done.count ?? 0 };
+  }
+
+  async addConsent(userId: string, kind: string, text: string) {
+    const { error } = await this.client.from('user_consents').insert({ user_id: userId, kind, text });
+    fail('consentement', error);
   }
 
   /** Clés étrangères en « on delete cascade » (vidéos, tags, vues, enregistrements) ou « set null » (gains). */

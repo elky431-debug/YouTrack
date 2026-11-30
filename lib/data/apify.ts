@@ -53,6 +53,11 @@ async function apify<T>(method: 'GET' | 'POST', path: string, body?: unknown): P
   return json as T;
 }
 
+/** Tarif publié de l'actor (pay per event) : 0,004 $ par produit trouvé. Sert à caler `max_products_per_input` sur un plafond. */
+export const APIFY_PRICE_PER_PRODUCT_USD = 0.004;
+/** Produits lus au plus par entrée (vidéo ou recherche) : 20, soit 0,08 $ au pire par vidéo. */
+export const APIFY_MAX_PRODUCTS_PER_INPUT = 20;
+
 /**
  * Entrée de l'actor `s-r/youtube-shopping-scraper`, d'après son schéma public (build du 2 octobre 2026, lu le 30 novembre
  * sur GET /v2/acts/s-r~youtube-shopping-scraper/builds/default) :
@@ -60,8 +65,7 @@ async function apify<T>(method: 'GET' | 'POST', path: string, body?: unknown): P
  *  - `max_products_per_input` (100 par défaut), `max_videos_per_channel` (30), `max_videos_per_search` (20) ;
  *  - `include_store_tab`, `include_product_shelf`, `include_tagged_products`, `include_shorts`, `include_description_links` ;
  *  - `geo` (code pays du marché, US par défaut), `language` (simplement recopié dans la sortie).
- * Tagtout suit les produits tagués dans les vidéos et les Shorts : pas la boutique de la chaîne (`include_store_tab`),
- * ni les liens de description (sans titre ni prix). Tarif : 0,004 $ par produit trouvé (+ 0,0001 $ au démarrage).
+ * Tagtout ne lit que les produits tagués dans les vidéos et les Shorts, 20 au plus par entrée. Tarif : 0,004 $ par produit trouvé (+ 0,0001 $ au démarrage).
  * APIFY_INPUT_JSON remplace tout, avec les marqueurs "{{urls}}" (= queries), "{{startUrls}}", "{{max}}" et {{country}}.
  */
 export function buildActorInput(
@@ -83,9 +87,11 @@ export function buildActorInput(
     queries,
     max_videos_per_channel: max,
     max_videos_per_search: options.maxVideosPerSearch ?? 20,
-    max_products_per_input: options.maxProductsPerInput ?? 100,
+    max_products_per_input: options.maxProductsPerInput ?? APIFY_MAX_PRODUCTS_PER_INPUT,
+    // Seulement les produits tagués dans les vidéos et les Shorts : ni boutique de chaîne, ni étagère « merch »,
+    // ni liens de description (règle des coûts du 30 novembre 2026).
     include_store_tab: false,
-    include_product_shelf: true,
+    include_product_shelf: false,
     include_tagged_products: true,
     include_shorts: true,
     include_description_links: false,
@@ -94,8 +100,6 @@ export function buildActorInput(
   };
 }
 
-/** Tarif publié de l'actor (pay per event) : 0,004 $ par produit trouvé. Sert à caler `max_products_per_input` sur un plafond. */
-export const APIFY_PRICE_PER_PRODUCT_USD = 0.004;
 
 interface ApifyRun {
   id: string;

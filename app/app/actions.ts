@@ -10,7 +10,10 @@ export async function toggleSavedProduct(formData: FormData) {
   const productId = String(formData.get('productId') ?? '');
   const save = formData.get('save') === '1';
   const repo = getRepo();
-  if (!productId || !(await repo.getProduct(productId))) return;
+  const product = productId ? await repo.getProduct(productId) : null;
+  if (!product) return;
   await repo.setSavedProduct(viewer.user.id, productId, save);
+  // Produit enregistré : il passe dans la file d'enrichissement Amazon (une seule fois par produit).
+  if (save && product.merchant === 'Amazon' && !product.enriched_at) await repo.requestEnrichment(productId, new Date().toISOString());
   revalidatePath('/app', 'layout');
 }

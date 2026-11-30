@@ -83,6 +83,8 @@ export interface Product {
   sales_rank: number | null;
   /** Dernier enrichissement (Nexscope) ; null : jamais. */
   enriched_at: string | null;
+  /** Demande d'enrichissement (produit ouvert ou enregistré par un abonné) ; null : aucune. */
+  enrich_requested_at: string | null;
   first_seen_at: string;
   updated_at: string;
 }
@@ -144,6 +146,17 @@ export interface CronRun {
   finished_at: string | null;
   status: 'en_cours' | 'ok' | 'echec';
   details: Record<string, unknown>;
+}
+
+/** Vidéo détectée par l'API YouTube Data, à scanner une seule fois par Apify. */
+export interface QueuedVideo {
+  video_id: string;
+  channel_id: string;
+  published_at: string | null;
+  detected_at: string;
+  scanned_at: string | null;
+  run_id: string | null;
+  products_found: number | null;
 }
 
 /** Catalogue complet servi aux calculs (classement, fiches, espion). */

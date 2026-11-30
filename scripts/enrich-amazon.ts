@@ -3,12 +3,18 @@ import { getRepo } from '@/lib/db';
 import { enrichAmazonProducts } from '@/lib/jobs/enrich-amazon';
 
 /**
- * Enrichit les produits Amazon par Nexscope (prix, note, avis, catégorie). Sans option : les produits jamais enrichis et
- * ceux enrichis il y a plus de 7 jours. `--tout` : tous les produits Amazon, tout de suite.
- *   npm run enrich:amazon [-- --tout]
+ * Enrichit tout de suite les produits Amazon qui y ont droit (demandés par un abonné, top 50 jamais enrichis, top 30
+ * à mettre à jour), dans la limite du plafond de crédits du jour.
+ *   npm run enrich:amazon
  */
-enrichAmazonProducts(getRepo(), { force: process.argv.includes('--tout'), limit: 1000 })
-  .then((r) => console.log(r.message && !r.checked ? r.message : `${r.checked} produits vérifiés, ${r.enriched} enrichis, ${r.notFound} inconnus de Nexscope${r.message ? ` — ${r.message}` : ''}`))
+enrichAmazonProducts(getRepo(), { immediate: true })
+  .then((r) =>
+    console.log(
+      r.message && !r.checked
+        ? r.message
+        : `${r.checked} produits vérifiés en ${r.calls ?? 0} appel(s), ${r.enriched} enrichis, ${r.notFound} inconnus · ${r.credits ?? 0} crédits${r.message ? ` — ${r.message}` : ''}`,
+    ),
+  )
   .catch((error) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

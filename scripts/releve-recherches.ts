@@ -1,7 +1,8 @@
 import './load-env';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { APIFY_PRICE_PER_PRODUCT_USD, ApifyProvider, buildActorInput } from '@/lib/data/apify';
+import { APIFY_MAX_PRODUCTS_PER_INPUT, APIFY_PRICE_PER_PRODUCT_USD, ApifyProvider, buildActorInput } from '@/lib/data/apify';
+import { monthlyBudgetLeft, recordApifyCost } from '@/lib/costs';
 import { getRepo } from '@/lib/db';
 import { env, isApifyConfigured, isSupabaseConfigured } from '@/lib/env';
 import { importApifyItems } from '@/lib/jobs/import';
@@ -14,8 +15,8 @@ import { importApifyItems } from '@/lib/jobs/import';
  *
  *   npm run releve:recherches [-- --plafond=5] [--fichier=data/recherches-fr.txt] [--sans-import]
  *
- * Le plafond (dollars) est passé à Apify (`maxTotalChargeUsd`) ET sert à limiter les produits par recherche :
- * 0,004 $ par produit, donc 5 $ pour 12 recherches = 100 produits par recherche au plus.
+ * Le plafond (dollars, 5 par défaut, jamais plus que ce qui reste du plafond mensuel) est passé à Apify
+ * (`maxTotalChargeUsd`). 20 produits au plus par recherche : 12 recherches = 240 produits = 0,96 $ au maximum.
  */
 function arg(name: string): string | null {
   const a = process.argv.find((x) => x.startsWith(`--${name}=`));
@@ -30,9 +31,14 @@ async function main() {
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith('#'));
   if (!queries.length) throw new Error(`Aucune recherche dans ${file}.`);
-  const cap = Number(arg('plafond') ?? 5);
-  if (!Number.isFinite(cap) || cap <= 0) throw new Error('--plafond doit être un montant en dollars, par exemple --plafond=5');
-  const perQuery = Math.max(1, Math.min(1000, Math.floor((cap - 0.01) / APIFY_PRICE_PER_PRODUCT_USD / queries.length)));
+  const asked = Number(arg('plafond') ?? 5);
+  if (!Number.isFinite(asked) || asked <= 0) throw new Error('--plafond doit être un montant en dollars, par exemple --plafond=5');
+  // Jamais au-delà de ce qui reste du plafond mensuel de tous les services payants (COST_MONTHLY_LIMIT_USD).
+  const left = await monthlyBudgetLeft(getRepo());
+  const cap = Math.min(asked, left);
+  if (cap < 0.05) throw new Error(`Plafond mensuel des coûts presque atteint (reste ${left.toFixed(2)} $) : relevé annulé.`);
+  // 20 produits au plus par recherche (règle des coûts), moins si le plafond l'exige.
+  const perQuery = Math.max(1, Math.min(APIFY_MAX_PRODUCTS_PER_INPUT, Math.floor((cap - 0.01) / APIFY_PRICE_PER_PRODUCT_USD / queries.length)));
   const input = buildActorInput(queries, env.apifyMaxVideosPerChannel, '', env.apifyCountry, { maxProductsPerInput: perQuery });
 
   console.log(`Actor ${env.apifyActorId} · pays ${env.apifyCountry} · ${queries.length} recherches · ${perQuery} produits max par recherche · plafond ${cap} $`);
@@ -49,8 +55,12 @@ async function main() {
     process.stdout.write(`\r  ${info.status.toLowerCase()} · ${min} min · ${info.costUsd !== null ? `${info.costUsd.toFixed(2)} $` : 'coût en cours'}   `);
   }
   console.log('');
-  if (info.status !== 'SUCCEEDED') throw new Error(`Passage ${info.status.toLowerCase()}${info.message ? ` : ${info.message}` : ''}`);
+  if (info.status !== 'SUCCEEDED') {
+    await recordApifyCost(getRepo(), info.costUsd ?? 0);
+    throw new Error(`Passage ${info.status.toLowerCase()}${info.message ? ` : ${info.message}` : ''}`);
+  }
 
+  await recordApifyCost(getRepo(), info.costUsd ?? 0);
   const items = await provider.allItems(runId);
   mkdirSync('data/apify', { recursive: true });
   const out = `data/apify/${new Date().toISOString().slice(0, 10)}-recherches-${runId}.json`;
