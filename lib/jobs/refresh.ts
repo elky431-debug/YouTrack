@@ -7,6 +7,7 @@ import { SAMPLE_CHANNELS, sampleChannelId } from '@/lib/data/sample';
 import { fetchVideos, isYoutubeConfigured } from '@/lib/data/youtube';
 import { env } from '@/lib/env';
 import { computeGains } from '@/lib/gains';
+import { dailyCompetitorDigests, type DigestRunResult } from './competitor-digest';
 import { dailyDiscovery, type DiscoverResult } from './discover';
 import { enrichAmazonProducts, type EnrichResult } from './enrich-amazon';
 import { recordApifyCost } from '@/lib/costs';
@@ -213,6 +214,8 @@ async function continueDaily(repo: Repo, run: CronRun, now: Date): Promise<CronR
 export interface TickResult {
   /** Découverte de chaînes candidates (API YouTube, gratuite), une fois par jour. */
   discovery?: DiscoverResult | null;
+  /** Résumés e-mail des concurrents surveillés, une fois par jour à partir de 8 h (Paris). */
+  digests?: DigestRunResult | null;
   daily: 'lance' | 'en_cours' | 'ok' | 'echec' | 'rien';
   scans: number;
   /** Produits Amazon enrichis par Nexscope pendant ce passage. */
@@ -248,7 +251,9 @@ export async function tick(options: { now?: Date; force?: boolean } = {}): Promi
   const dates = await backfillPublishedDates(repo, now).catch(() => 0);
   const enrich = await enrichAmazonProducts(repo, { now }).catch((error: unknown) => ({ checked: 0, enriched: 0, notFound: 0, message: String(error) }));
   const discovery = await dailyDiscovery(repo, now).catch(() => null);
-  return { daily, scans, enrich, dates, discovery };
+  // Après le relevé du jour (5 h) : les vidéos qu'il apporte partent dans le résumé ; s'il traîne, au suivant.
+  const digests = await dailyCompetitorDigests(repo, now).catch((error: unknown) => ({ users: 0, sent: 0, simulated: 0, skipped: 0, failed: 0, message: String(error) }));
+  return { daily, scans, enrich, dates, discovery, digests };
 }
 
 /**

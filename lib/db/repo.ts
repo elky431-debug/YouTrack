@@ -4,6 +4,8 @@ import type {
   Channel,
   ChannelCandidate,
   CompetitorProfile,
+  EmailDigest,
+  EmailPreferences,
   ChannelScan,
   CronRun,
   DailyView,
@@ -115,6 +117,19 @@ export interface Repo {
   /** Ajoute les candidates inconnues (une chaîne déjà candidate garde sa décision) ; renvoie le nombre ajouté. */
   addCandidates(rows: Array<Omit<ChannelCandidate, 'status' | 'found_at' | 'decided_at'>>, atIso: string): Promise<number>;
   setCandidateStatus(id: string, status: CandidateStatus, atIso: string): Promise<void>;
+
+  /** Tous les concurrents surveillés, tous abonnés confondus (résumés e-mail). */
+  listAllWatchedCompetitors(): Promise<WatchedCompetitor[]>;
+
+  // E-mails (alertes des concurrents)
+  getEmailPreferences(userId: string): Promise<EmailPreferences | null>;
+  setEmailPreferences(userId: string, patch: Partial<Pick<EmailPreferences, 'competitor_alerts' | 'unsubscribed_at' | 'bounced_at'>>): Promise<void>;
+  /** Réserve le résumé du jour ; false s'il existe déjà (un e-mail par jour au plus, même si deux passages se croisent). */
+  claimDigest(userId: string, kind: string, day: string): Promise<boolean>;
+  finishDigest(userId: string, kind: string, day: string, patch: Partial<Pick<EmailDigest, 'status' | 'video_ids' | 'provider_id' | 'message' | 'sent_at'>>): Promise<void>;
+  /** Date du dernier résumé envoyé (ou simulé en local) : les vidéos relevées après lui vont dans le suivant. */
+  lastDigestAt(userId: string, kind: string): Promise<string | null>;
+  listDigests(options: { sinceDay: string }): Promise<EmailDigest[]>;
 
   // Réglages (admin) et compteurs
   getSetting(key: string): Promise<unknown | null>;

@@ -1,4 +1,5 @@
-import { ExternalLink, LogOut } from 'lucide-react';
+import { Bell, BellOff, ExternalLink, LogOut } from 'lucide-react';
+import Link from 'next/link';
 import type { Metadata } from 'next';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
@@ -7,7 +8,7 @@ import { requireSubscriber } from '@/lib/auth/session';
 import { getRepo } from '@/lib/db';
 import { formatDay } from '@/lib/format';
 import { formatPlanPrice, isPaidPlan, PLANS } from '@/lib/plans';
-import { cancelLocal, openManage } from './actions';
+import { cancelLocal, openManage, setCompetitorAlerts } from './actions';
 
 export const metadata: Metadata = { title: 'Compte' };
 
@@ -15,7 +16,10 @@ const STATUS: Record<string, string> = { active: 'Actif', trialing: 'Essai', pas
 
 export default async function AccountPage({ searchParams }: { searchParams: { gestion?: string } }) {
   const viewer = await requireSubscriber('/app/compte');
-  const subs = (await getRepo().listSubscriptions(viewer.user.id)).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  const repo = getRepo();
+  const [allSubs, prefs, watched] = await Promise.all([repo.listSubscriptions(viewer.user.id), repo.getEmailPreferences(viewer.user.id), repo.listWatchedCompetitors(viewer.user.id)]);
+  const subs = allSubs.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  const alertsOn = prefs?.competitor_alerts !== false && !prefs?.unsubscribed_at;
   const current = subs.find((s) => ['active', 'trialing', 'past_due'].includes(s.status)) ?? null;
   const plan = viewer.profile.plan;
   return (
@@ -82,6 +86,26 @@ export default async function AccountPage({ searchParams }: { searchParams: { ge
             )}
           </div>
           {plan === 'fondateur' && <p className="mt-4 text-xs text-muted">Offre fondateur : ton prix reste le même tant que ton abonnement est actif.</p>}
+        </section>
+        <section className="card p-5">
+          <h2 className="text-base font-semibold">Alertes e-mail de tes concurrents</h2>
+          <p className="mt-1 text-sm text-muted">
+            Un e-mail par jour au plus, envoyé à {viewer.user.email}, quand les concurrents que tu surveilles publient des vidéos avec produits tagués.{' '}
+            {watched.length ? `Tu en surveilles ${watched.length}.` : <>Tu n’en surveilles aucun pour l’instant : <Link href="/app/concurrents" className="underline">choisis-les dans Mes concurrents</Link>.</>}
+          </p>
+          {prefs?.bounced_at && (
+            <div className="mt-3">
+              <Notice tone="warn">Les derniers e-mails n’ont pas pu être remis à ton adresse : les alertes sont en pause. Écris-nous pour les relancer.</Notice>
+            </div>
+          )}
+          <form action={setCompetitorAlerts} className="mt-4 flex flex-wrap items-center gap-3">
+            <input type="hidden" name="alertes" value={alertsOn ? '0' : '1'} />
+            <span className={`chip ${alertsOn ? 'border-gain/30 bg-gain-soft text-gain' : ''}`}>{alertsOn ? 'Activées' : 'Coupées'}</span>
+            <SubmitButton className="btn-secondary btn-sm" pendingLabel="…">
+              {alertsOn ? <BellOff className="h-4 w-4" aria-hidden="true" /> : <Bell className="h-4 w-4" aria-hidden="true" />}
+              {alertsOn ? 'Couper les alertes e-mail' : 'Activer les alertes e-mail'}
+            </SubmitButton>
+          </form>
         </section>
       </div>
     </>

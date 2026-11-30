@@ -121,6 +121,22 @@ export const env = {
   get cronSecret() {
     return read('CRON_SECRET');
   },
+  /** Resend (alertes e-mail des concurrents). Vide : e-mails simulés en local, non envoyés en production. */
+  get resendApiKey() {
+    return read('RESEND_API_KEY');
+  },
+  /** Expéditeur sur un domaine vérifié dans Resend, ex. « Tagtout <alertes@ton-domaine.fr> ». */
+  get emailFrom() {
+    return read('EMAIL_FROM');
+  },
+  /** Adresse de réponse (facultative). */
+  get emailReplyTo() {
+    return read('EMAIL_REPLY_TO');
+  },
+  /** Secret de signature du webhook Resend (whsec_…) : rebonds et plaintes = désinscription automatique. */
+  get resendWebhookSecret() {
+    return read('RESEND_WEBHOOK_SECRET');
+  },
   /** Adresse publique : NEXT_PUBLIC_SITE_URL, sinon l'adresse principale fournie par Netlify (URL), sinon le local. */
   get siteUrl() {
     return (read('NEXT_PUBLIC_SITE_URL') || read('URL') || 'http://localhost:3000').replace(/\/$/, '');
@@ -162,6 +178,10 @@ export function isLocalLoginAllowed(): boolean {
 
 export function isWhopConfigured(): boolean {
   return Boolean(env.whopApiKey);
+}
+
+export function isResendConfigured(): boolean {
+  return Boolean(env.resendApiKey && env.emailFrom);
 }
 
 export function isApifyConfigured(): boolean {

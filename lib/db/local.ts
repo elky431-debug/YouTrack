@@ -8,6 +8,8 @@ import type {
   ChannelCandidate,
   ChannelScan,
   CompetitorProfile,
+  EmailDigest,
+  EmailPreferences,
   CronRun,
   DailyView,
   Earning,
@@ -66,6 +68,8 @@ export interface LocalData {
   user_competitor_profiles: CompetitorProfile[];
   user_watched_competitors: WatchedCompetitor[];
   channel_candidates: ChannelCandidate[];
+  email_preferences: EmailPreferences[];
+  email_digests: EmailDigest[];
 }
 
 export function emptyLocalData(): LocalData {
@@ -91,6 +95,8 @@ export function emptyLocalData(): LocalData {
     user_competitor_profiles: [],
     user_watched_competitors: [],
     channel_candidates: [],
+    email_preferences: [],
+    email_digests: [],
   };
 }
 
@@ -691,6 +697,54 @@ export class LocalRepo implements Repo {
       const c = d.channel_candidates.find((x) => x.id === id);
       if (c) Object.assign(c, { status, decided_at: atIso });
     });
+  }
+
+  async listAllWatchedCompetitors() {
+    return this.read((d) => d.user_watched_competitors);
+  }
+
+  // E-mails ------------------------------------------------------------------------------------------------------------
+
+  async getEmailPreferences(userId: string) {
+    return this.read((d) => d.email_preferences.find((p) => p.user_id === userId) ?? null);
+  }
+
+  async setEmailPreferences(userId: string, patch: Partial<Pick<EmailPreferences, 'competitor_alerts' | 'unsubscribed_at' | 'bounced_at'>>) {
+    this.write((d) => {
+      const now = new Date().toISOString();
+      const row = d.email_preferences.find((p) => p.user_id === userId);
+      if (row) Object.assign(row, patch, { updated_at: now });
+      else d.email_preferences.push({ user_id: userId, competitor_alerts: true, unsubscribed_at: null, bounced_at: null, ...patch, updated_at: now });
+    });
+  }
+
+  async claimDigest(userId: string, kind: string, day: string) {
+    return this.write((d) => {
+      if (d.email_digests.some((x) => x.user_id === userId && x.kind === kind && x.day === day)) return false;
+      d.email_digests.push({ id: randomId(), user_id: userId, kind, day, status: 'en_cours', video_ids: [], provider_id: null, message: null, created_at: new Date().toISOString(), sent_at: null });
+      return true;
+    });
+  }
+
+  async finishDigest(userId: string, kind: string, day: string, patch: Partial<Pick<EmailDigest, 'status' | 'video_ids' | 'provider_id' | 'message' | 'sent_at'>>) {
+    this.write((d) => {
+      const row = d.email_digests.find((x) => x.user_id === userId && x.kind === kind && x.day === day);
+      if (row) Object.assign(row, patch);
+    });
+  }
+
+  async lastDigestAt(userId: string, kind: string) {
+    return this.read((d) =>
+      d.email_digests
+        .filter((x) => x.user_id === userId && x.kind === kind && (x.status === 'envoye' || x.status === 'simule') && x.sent_at)
+        .map((x) => x.sent_at as string)
+        .sort()
+        .at(-1) ?? null,
+    );
+  }
+
+  async listDigests(options: { sinceDay: string }) {
+    return this.read((d) => d.email_digests.filter((x) => x.day >= options.sinceDay));
   }
 
   async getSetting(key: string) {

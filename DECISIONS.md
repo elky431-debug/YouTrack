@@ -151,3 +151,22 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
 46. **Accueil** : message principal « Vois ce que tes concurrents taguent sur YouTube et ce qui leur rapporte des
     vues. » ; Mes concurrents et l'espion en avant ; mention explicite que les ventes des autres créateurs ne sont pas
     publiques et ne sont pas inventées.
+
+## Alertes e-mail des concurrents (30 novembre 2026)
+
+47. **Resend par son API REST** (`POST https://api.resend.com/emails`, en-tête `Idempotency-Key`), sans SDK ni
+    React Email : un seul appel, testable, HTML en tableaux et styles en ligne + version texte. Variables
+    `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` (facultative). Sans clé : en local, l'e-mail est rangé dans
+    `.data/emails/` ; en production, rien n'est envoyé ni compté comme envoyé.
+48. **Un e-mail par abonné et par jour au plus** (`lib/jobs/competitor-digest.ts`, à partir de 8 h Paris, après le
+    relevé de 5 h) : la ligne du jour est réservée dans `email_digests` (unique par abonné, type et jour) AVANT l'envoi,
+    plus la clé d'idempotence Resend. Contenu : toutes les vidéos avec produits des concurrents surveillés relevées
+    depuis le résumé précédent (repère = l'heure de lecture du catalogue, rien n'est perdu ni envoyé deux fois), 15
+    détaillées au plus. Rien de nouveau = pas d'e-mail. Abonnement actif (ou accès offert / admin) exigé. Envois
+    espacés de 0,6 s (débit Resend), une nouvelle tentative après un 429.
+49. **Désinscription** comme Tracktout : lien signé HMAC (abonné + liste, clé `APP_SIGNING_SECRET` sinon `CRON_SECRET`)
+    vers `/desinscription` (bouton de confirmation : les antivirus de messagerie ouvrent les liens) et en-têtes RFC 8058
+    `List-Unsubscribe` + `List-Unsubscribe-Post` vers `/api/desinscription` (un clic, exigé par Gmail et Yahoo).
+    Réglage aussi dans le compte. Pas de pixel de suivi ni de suivi des clics.
+50. **Webhook Resend** `/api/resend/webhook` (signature Svix, `RESEND_WEBHOOK_SECRET`) : rebond définitif = alertes en
+    pause pour cette adresse ; plainte pour spam = désinscription.

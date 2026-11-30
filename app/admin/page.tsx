@@ -11,7 +11,7 @@ import type { Channel } from '@/lib/db/types';
 import { getProvider } from '@/lib/data/provider';
 import { isNexscopeConfigured } from '@/lib/data/nexscope';
 import { isYoutubeConfigured } from '@/lib/data/youtube';
-import { env, isWhopConfigured, isSupabaseConfigured } from '@/lib/env';
+import { env, isResendConfigured, isWhopConfigured, isSupabaseConfigured } from '@/lib/env';
 import { formatAgo, formatCompact, formatNumber } from '@/lib/format';
 import { IMPORT_JOB, type ImportResult } from '@/lib/jobs/import';
 import { DAILY_JOB, type DailyDetails } from '@/lib/jobs/refresh';
@@ -99,7 +99,7 @@ export default async function AdminPage() {
   const provider = getProvider().name;
   const amazonProducts = catalog.products.filter((p) => p.merchant === 'Amazon');
   const amazon = { total: amazonProducts.length, enriched: amazonProducts.filter((p) => p.enriched_at).length };
-  const [cap, spent, perCall, balance, costs, queue, costPerVideo, candidates, searches] = await Promise.all([
+  const [cap, spent, perCall, balance, costs, queue, costPerVideo, candidates, searches, digests] = await Promise.all([
     getDailyCap(repo),
     getSpentToday(repo),
     getCreditsPerCall(repo),
@@ -109,7 +109,9 @@ export default async function AdminPage() {
     getCostPerVideo(repo),
     repo.listCandidates({ status: 'nouvelle', limit: 100 }),
     searchesLeft(repo),
+    repo.listDigests({ sinceDay: new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10) }),
   ]);
+  const digestCount = (status: string) => digests.filter((d) => d.status === status).length;
   const usd = (n: number) => formatPrice(n, 'USD');
   const lastDaily = (daily[0]?.details ?? {}) as Partial<DailyDetails>;
 
@@ -213,6 +215,12 @@ export default async function AdminPage() {
           <li>Paiement : {isWhopConfigured() ? 'Whop' : 'simulé (WHOP_API_KEY absent)'}</li>
           <li>
             Amazon (Nexscope) : {isNexscopeConfigured() ? 'branché' : 'absent (NEXSCOPE_API_KEY)'} · {amazon.enriched} produits enrichis sur {amazon.total}
+          </li>
+          <li>
+            Alertes e-mail (Resend) : {isResendConfigured() ? 'branchées' : 'absentes (RESEND_API_KEY, EMAIL_FROM)'} · 7 derniers jours : {digestCount('envoye')} envoyée
+            {digestCount('envoye') > 1 ? 's' : ''}
+            {digestCount('simule') ? `, ${digestCount('simule')} simulée${digestCount('simule') > 1 ? 's' : ''}` : ''}
+            {digestCount('echec') ? `, ${digestCount('echec')} en échec` : ''}
           </li>
         </ul>
       </section>

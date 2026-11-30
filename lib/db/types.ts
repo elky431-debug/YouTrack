@@ -207,3 +207,28 @@ export interface ChannelCandidate {
   found_at: string;
   decided_at: string | null;
 }
+
+/** Préférences e-mail d'un abonné. Absentes = alertes activées. */
+export interface EmailPreferences {
+  user_id: string;
+  competitor_alerts: boolean;
+  unsubscribed_at: string | null;
+  bounced_at: string | null;
+  updated_at: string;
+}
+
+export type DigestStatus = 'en_cours' | 'envoye' | 'simule' | 'echec';
+
+/** Résumé envoyé (une ligne par abonné, type et jour : réservée avant l'envoi). */
+export interface EmailDigest {
+  id: string;
+  user_id: string;
+  kind: string;
+  day: string;
+  status: DigestStatus;
+  video_ids: string[];
+  provider_id: string | null;
+  message: string | null;
+  created_at: string;
+  sent_at: string | null;
+}

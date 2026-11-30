@@ -30,8 +30,13 @@ export default function ConfidentialitePage() {
           </li>
           <li>
             <strong>Utilisation</strong> : produits enregistrés, chaînes que tu analyses avec l’espion (et leur date, pour appliquer
-            la limite quotidienne), commissions que tu saisis ou importes (produit, vidéo, montants, marchand). Pour te fournir le
-            service (exécution du contrat).
+            la limite quotidienne), commissions que tu saisis ou importes (produit, vidéo, montants, marchand), ta chaîne et ta niche
+            (« Mes concurrents ») et les concurrents que tu surveilles. Pour te fournir le service (exécution du contrat).
+          </li>
+          <li>
+            <strong>Alertes e-mail</strong> : un e-mail par jour au plus quand tes concurrents surveillés publient des vidéos avec
+            produits ; date de chaque envoi et ton choix d’être désinscrit. Tu peux les couper à tout moment, en un clic depuis
+            l’e-mail ou dans ton compte. Aucun pixel de suivi ni suivi des clics.
           </li>
           <li>
             <strong>Journaux techniques</strong> de l’hébergeur : nécessaires à la sécurité et au bon fonctionnement (intérêt
@@ -62,8 +67,8 @@ export default function ConfidentialitePage() {
           <li>Netlify : hébergement du site (États-Unis).</li>
           <li>Whop : encaissement des abonnements, reçus, gestion de l’abonnement et programme d’affiliation (États-Unis).</li>
           <li>
-            <Todo>prestataire d’envoi des e-mails de connexion branché sur Supabase, par exemple Resend</Todo> : envoi du lien de
-            connexion (ton adresse e-mail uniquement).
+            Resend : envoi du lien de connexion et des alertes de tes concurrents (ton adresse e-mail et le contenu de l’e-mail),
+            <Todo>région choisie chez Resend, par exemple Irlande (UE)</Todo>.
           </li>
           <li>Apify : relevé des pages publiques de YouTube (aucune donnée te concernant).</li>
           <li>Google (API YouTube Data) : informations publiques des chaînes et vidéos (aucune donnée te concernant).</li>

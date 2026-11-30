@@ -41,6 +41,10 @@ ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on
   (`search.list`, quota `YOUTUBE_SEARCH_DAILY_UNITS`) → candidates de l'admin, jamais directement dans le relevé.
   Tables `user_competitor_profiles`, `user_watched_competitors`, `channel_candidates` (migration 0005). Aucune
   dépense Apify ni Nexscope.
+- Alertes e-mail des concurrents (`DECISIONS.md` 47-50) : Resend par API REST (`lib/email/send.ts`), un résumé par
+  abonné et par jour au plus à partir de 8 h (`lib/jobs/competitor-digest.ts`, table `email_digests`, migration 0006),
+  désinscription signée `lib/unsubscribe.ts` (`/desinscription`, `/api/desinscription` en un clic RFC 8058), webhook
+  rebonds/plaintes `/api/resend/webhook`. Sans clé : `.data/emails/` en local, rien en production.
 - Enrichissement Amazon : `lib/data/nexscope.ts` (route `amazon-product-history`, domaine 4 = France, 10 crédits par
   appel de 1 à 5 ASIN), `lib/jobs/enrich-amazon.ts` (produits ouverts ou enregistrés + top 50 jamais enrichis, mise à
   jour mensuelle du top 30, lots de 5, plafond 300 crédits par jour réglable dans `/admin`).

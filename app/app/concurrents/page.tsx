@@ -204,6 +204,12 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
               Rien de nouveau pour l’instant. Dès qu’un concurrent surveillé publie une vidéo avec des produits tagués, elle apparaît ici.
             </p>
           )}
+          <p className="border-t border-line px-5 py-2.5 text-xs text-muted">
+            Tu reçois aussi ces nouveautés par e-mail, une fois par jour au plus.{' '}
+            <Link href="/app/compte" className="underline">
+              Régler les alertes e-mail
+            </Link>
+          </p>
         </section>
       )}
 

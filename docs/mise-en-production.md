@@ -22,14 +22,41 @@ Tout est sur la branche `claude/tagtout-youtube-shopping-1yc0bc`. Deux possibili
 
 1. **Créer le projet** : supabase.com › New project. Région : **Europe**, de préférence Paris (`eu-west-3`) ou
    Francfort. Note le mot de passe de la base dans ton gestionnaire de mots de passe.
-2. **Créer les tables** : SQL Editor › New query, colle puis exécute, **dans cet ordre** :
-   1. `supabase/migrations/0001_init.sql`
-   2. `supabase/migrations/0002_amazon_enrichment.sql`
-   3. `supabase/migrations/0003_app_settings.sql`
-   4. `supabase/migrations/0004_cost_control.sql`
-   5. `supabase/migrations/0005_competitors.sql`
+2. **Créer les tables** : lance les fichiers de `supabase/migrations/` **dans l'ordre**, un par un (voir
+   « Lancer une migration » juste en dessous) :
+   1. `0001_init.sql`
+   2. `0002_amazon_enrichment.sql`
+   3. `0003_app_settings.sql`
+   4. `0004_cost_control.sql` (file des vidéos, renonciation au droit de rétractation)
+   5. `0005_competitors.sql` (Mes concurrents, chaînes candidates)
+   6. `0006_email_alerts.sql` (alertes e-mail des concurrents)
 
-   Chaque fichier peut être relancé sans risque (il ne recrée pas ce qui existe).
+   Chaque fichier peut être relancé sans risque : il ne recrée pas ce qui existe et ne supprime rien.
+
+   **Lancer une migration, clic par clic**
+   1. Sur GitHub, ouvre le fichier, par exemple https://github.com/elky431-debug/YouTrack/blob/claude/tagtout-youtube-shopping-1yc0bc/supabase/migrations/0004_cost_control.sql
+      (remplace la fin de l'adresse par le nom du fichier suivant).
+   2. En haut à droite du contenu du fichier, clique sur l'icône **Copy raw file** (deux carrés superposés) : tout le
+      fichier est copié.
+   3. Dans un autre onglet, va sur supabase.com › **Dashboard** › clique sur ton projet Tagtout.
+   4. Dans la barre de gauche, clique sur **SQL Editor** (icône `>_`).
+   5. En haut à gauche, clique sur **+** puis **Create a new snippet** (ou « New query » selon la version).
+   6. Clique dans la grande zone de texte, colle (Ctrl+V, ou Cmd+V sur Mac).
+   7. Clique sur **Run** en bas à droite (ou Ctrl+Entrée / Cmd+Entrée).
+   8. En bas, le résultat doit afficher **Success. No rows returned**. Si Supabase demande une confirmation, clique sur
+      **Run this query** : ces fichiers ne suppriment rien.
+   9. Recommence de l'étape 1 avec le fichier suivant.
+
+   **Vérifier** : un dernier snippet avec cette requête doit renvoyer 9 lignes :
+
+   ```sql
+   select table_name from information_schema.tables
+   where table_schema = 'public' and table_name in ('video_queue', 'user_consents', 'user_competitor_profiles',
+     'user_watched_competitors', 'channel_candidates', 'email_preferences', 'email_digests', 'app_settings', 'products')
+   order by 1;
+   ```
+
+   Erreur « relation "public.profiles" does not exist » : la `0001` n'a pas été lancée, commence par elle.
 3. **Connexion par lien e-mail** : Authentication › Sign In / Providers › Email : activé. Laisse les inscriptions
    ouvertes (le compte est créé au premier lien).
 4. **Adresses de retour** : Authentication › URL Configuration
@@ -95,6 +122,31 @@ Tout est sur la branche `claude/tagtout-youtube-shopping-1yc0bc`. Deux possibili
 
 ---
 
+## 2 bis. Resend (e-mails de connexion et alertes des concurrents)
+
+Un compte sert aux deux : le lien de connexion (par Supabase, étape 1.5) et le résumé quotidien des concurrents (un
+e-mail par jour au plus par abonné, désinscription en un clic).
+
+1. **Compte** : resend.com › Sign up (avec l'adresse de ton entreprise).
+2. **Domaine** : Domains › **Add Domain** › saisis `ton-domaine.fr` › Region : **Ireland (eu-west-1)** (données dans
+   l'UE) › Add.
+3. **DNS** : Resend affiche les enregistrements à créer chez ton registraire (ou dans Netlify DNS si tu l'utilises,
+   étape 4) : un `MX` et un `TXT` (SPF) sur `send.ton-domaine.fr`, un `TXT` (DKIM) sur `resend._domainkey`. Ajoute
+   aussi, recommandé par Gmail et Yahoo : un `TXT` sur `_dmarc` avec la valeur `v=DMARC1; p=none;`. Reviens sur Resend ›
+   **Verify DNS Records** : le domaine passe en **Verified** (quelques minutes à quelques heures).
+4. **Clés API** : API Keys › **Create API Key** › Name `Tagtout alertes`, Permission **Sending access**, Domain
+   `ton-domaine.fr` › Add. Copie la clé `re_…` (affichée une seule fois) dans `RESEND_API_KEY` sur Netlify. Crée une
+   seconde clé `Tagtout connexion` pour le SMTP de Supabase (étape 1.5) : chacune peut être révoquée sans couper l'autre.
+5. **Expéditeur** : `EMAIL_FROM` = `Tagtout <alertes@ton-domaine.fr>` (n'importe quelle adresse du domaine vérifié ;
+   la boîte n'a pas besoin d'exister). Pour lire les réponses, mets ton adresse de contact dans `EMAIL_REPLY_TO`.
+6. **Webhook (rebonds et plaintes)** : Webhooks › **Add Webhook** › Endpoint URL
+   `https://ton-domaine.fr/api/resend/webhook`, coche **email.bounced** et **email.complained** › Add. Ouvre le
+   webhook, copie le **Signing Secret** `whsec_…` dans `RESEND_WEBHOOK_SECRET`. Une adresse qui rebondit ou se plaint
+   ne reçoit plus d'alertes (protège la réputation du domaine).
+7. **Suivi** : Domains › ton domaine › Configuration : laisse **Click Tracking** et **Open Tracking** désactivés (pas de
+   pixel de suivi, conforme à la politique de confidentialité).
+8. `CRON_SECRET` doit être rempli sur Netlify : il signe les liens de désinscription.
+
 ## 3. Netlify (hébergement)
 
 1. **Créer le site** : app.netlify.com › Add new site › Import an existing project › GitHub › `YouTrack`.
@@ -121,6 +173,10 @@ Tout est sur la branche `claude/tagtout-youtube-shopping-1yc0bc`. Deux possibili
    | `YOUTUBE_SEARCH_DAILY_UNITS` | `2000` (part du quota YouTube gardée pour découvrir des chaînes : 20 recherches par jour) |
    | `WHOP_API_KEY` | étape 2.2 (secret) |
    | `WHOP_WEBHOOK_SECRET` | étape 2.3 (secret) |
+   | `RESEND_API_KEY` | étape 2 bis.4 (secret) |
+   | `EMAIL_FROM` | `Tagtout <alertes@ton-domaine.fr>` (étape 2 bis.5) |
+   | `EMAIL_REPLY_TO` | ton adresse de contact (facultatif) |
+   | `RESEND_WEBHOOK_SECRET` | étape 2 bis.6 (secret) |
 
    Les variables `NEXT_PUBLIC_…` sont lues au moment du build : après les avoir changées, relance un déploiement
    (Deploys › Trigger deploy).
@@ -139,8 +195,9 @@ Tout est sur la branche `claude/tagtout-youtube-shopping-1yc0bc`. Deux possibili
      pour `www` vers `<ton-site>.netlify.app`.
 3. Attends la propagation (quelques minutes à quelques heures). Netlify crée le certificat HTTPS tout seul (Domain
    management › HTTPS).
-4. **E-mails** : chez Resend, ajoute ton domaine et crée les enregistrements DNS qu'il demande (SPF, DKIM) ; sans ça,
-   les liens de connexion arrivent dans les indésirables.
+4. **E-mails** : enregistrements DNS de Resend (étape 2 bis.3 : SPF, DKIM, DMARC) ; sans eux, les liens de connexion et
+   les alertes arrivent dans les indésirables. Change aussi l'adresse du webhook Resend si tu l'avais créé avec le
+   `.netlify.app`.
 5. **Remettre partout la bonne adresse** :
    - Netlify : `NEXT_PUBLIC_SITE_URL=https://ton-domaine.fr`, puis redéploie ;
    - Supabase : Site URL et Redirect URLs (étape 1.4) ;

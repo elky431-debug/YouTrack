@@ -9,6 +9,8 @@ import type {
   ChannelCandidate,
   ChannelScan,
   CompetitorProfile,
+  EmailDigest,
+  EmailPreferences,
   CronRun,
   DailyView,
   Earning,
@@ -583,6 +585,63 @@ export class SupabaseRepo implements Repo {
   async setCandidateStatus(id: string, status: CandidateStatus, atIso: string) {
     const { error } = await this.client.from('channel_candidates').update({ status, decided_at: atIso }).eq('id', id);
     fail('chaînes candidates', error);
+  }
+
+  async listAllWatchedCompetitors() {
+    const out: WatchedCompetitor[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await this.client.from('user_watched_competitors').select('*').range(from, from + 999);
+      fail('concurrents surveillés', error);
+      out.push(...((data ?? []) as WatchedCompetitor[]));
+      if (!data || data.length < 1000) return out;
+    }
+  }
+
+  // E-mails ------------------------------------------------------------------------------------------------------------
+
+  async getEmailPreferences(userId: string) {
+    const { data, error } = await this.client.from('email_preferences').select('*').eq('user_id', userId).maybeSingle();
+    fail('préférences e-mail', error);
+    return (data ?? null) as EmailPreferences | null;
+  }
+
+  async setEmailPreferences(userId: string, patch: Partial<Pick<EmailPreferences, 'competitor_alerts' | 'unsubscribed_at' | 'bounced_at'>>) {
+    const { error } = await this.client.from('email_preferences').upsert({ user_id: userId, ...patch, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    fail('préférences e-mail', error);
+  }
+
+  async claimDigest(userId: string, kind: string, day: string) {
+    const { data, error } = await this.client
+      .from('email_digests')
+      .upsert({ user_id: userId, kind, day, status: 'en_cours' }, { onConflict: 'user_id,kind,day', ignoreDuplicates: true })
+      .select('id');
+    fail('résumés e-mail', error);
+    return (data ?? []).length > 0;
+  }
+
+  async finishDigest(userId: string, kind: string, day: string, patch: Partial<Pick<EmailDigest, 'status' | 'video_ids' | 'provider_id' | 'message' | 'sent_at'>>) {
+    const { error } = await this.client.from('email_digests').update(patch).eq('user_id', userId).eq('kind', kind).eq('day', day);
+    fail('résumés e-mail', error);
+  }
+
+  async lastDigestAt(userId: string, kind: string) {
+    const { data, error } = await this.client
+      .from('email_digests')
+      .select('sent_at')
+      .eq('user_id', userId)
+      .eq('kind', kind)
+      .in('status', ['envoye', 'simule'])
+      .not('sent_at', 'is', null)
+      .order('sent_at', { ascending: false })
+      .limit(1);
+    fail('résumés e-mail', error);
+    return ((data ?? [])[0] as { sent_at: string } | undefined)?.sent_at ?? null;
+  }
+
+  async listDigests(options: { sinceDay: string }) {
+    const { data, error } = await this.client.from('email_digests').select('*').gte('day', options.sinceDay).order('created_at', { ascending: false }).limit(2000);
+    fail('résumés e-mail', error);
+    return (data ?? []) as EmailDigest[];
   }
 
   async getSetting(key: string) {

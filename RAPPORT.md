@@ -66,7 +66,7 @@ Page « Mes concurrents » sous Produits gagnants, mise en avant sur l'accueil a
 
 | Sujet | Ce que fait le code | Où le changer |
 | --- | --- | --- |
-| Alerte « Surveiller ce concurrent » | Dans l'appli seulement (pastille du menu + liste « Nouveautés ») ; pas d'e-mail, faute de service d'e-mail branché. | `lib/competitors.ts` |
+| Alerte « Surveiller ce concurrent » | Dans l'appli (pastille + « Nouveautés ») et par e-mail via Resend : un résumé par jour au plus, à 8 h, désinscription en un clic (validé le 30 novembre). | `lib/jobs/competitor-digest.ts` |
 | Concurrent pas encore relevé chaque jour | Proposé à l'admin (« Chaînes candidates ») : c'est toi qui décides de payer son scan. | `/admin` |
 | Découverte de chaînes | 10 recherches YouTube par jour à 7 h (sur 20 permises), chaînes françaises d'au moins 500 abonnés. | `lib/jobs/discover.ts` |
 | Niches proposées | Les 12 catégories des produits (Cuisine, Maison, Bricolage, Jardin, Beauté, Santé, High-tech, Mode, Sport, Enfants, Animaux, Auto). | `lib/categories.ts` |
