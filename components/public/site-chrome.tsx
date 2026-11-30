@@ -44,7 +44,7 @@ export function SiteHeader({ locale, signedIn = false, links = true }: { locale:
               <Link href="/connexion" className="hidden px-2 py-2 text-sm text-fg/75 transition-colors hover:text-fg sm:inline">
                 {m.site.nav.login}
               </Link>
-              <LinkButton href="/connexion?suite=/abonnement" size="sm" arrow>
+              <LinkButton href="/inscription" size="sm" arrow>
                 {m.site.nav.start}
               </LinkButton>
             </>

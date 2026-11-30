@@ -183,7 +183,7 @@ export function isSupabaseConfigured(): boolean {
   return Boolean(env.supabaseUrl && env.supabaseAnonKey && env.supabaseServiceKey);
 }
 
-/** Mode local : aucune clé Supabase, base JSON + lien de connexion affiché à l'écran. */
+/** Mode local : aucune clé Supabase, base JSON, comptes locaux (mot de passe), lien « mot de passe oublié » affiché à l'écran. */
 export function isLocalMode(): boolean {
   return !isSupabaseConfigured();
 }
@@ -194,7 +194,7 @@ export function isPublicDeployment(): boolean {
   return /^https:\/\//.test(env.siteUrl) && !/^https:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(env.siteUrl);
 }
 
-/** Le lien de connexion affiché à l'écran n'est permis que sur une machine de développement. */
+/** Connexion du mode local (comptes locaux, lien affiché à l'écran) permise seulement sur une machine de développement. */
 export function isLocalLoginAllowed(): boolean {
   return isLocalMode() && !isPublicDeployment();
 }

@@ -23,8 +23,9 @@ export default function ConfidentialitePage() {
         <h2>Ce que nous collectons sur toi, et pourquoi</h2>
         <ul>
           <li>
-            <strong>Compte</strong> : ton adresse e-mail, pour te connecter par lien envoyé par e-mail et te joindre au sujet de ton
-            abonnement (exécution du contrat).
+            <strong>Compte</strong> : ton adresse e-mail et ton mot de passe, pour te connecter, et ton adresse pour te joindre au
+            sujet de ton abonnement (exécution du contrat). Le mot de passe n’est jamais conservé en clair : seule son empreinte
+            chiffrée est gardée par Supabase.
           </li>
           <li>
             <strong>Abonnement</strong> : offre, statut, dates et identifiant chez Whop. Pour relier ton paiement à ton compte, ton
@@ -73,7 +74,7 @@ export default function ConfidentialitePage() {
           <li>Netlify : hébergement du site (États-Unis).</li>
           <li>Whop : encaissement des abonnements, reçus, gestion de l’abonnement et programme d’affiliation (États-Unis).</li>
           <li>
-            Resend : envoi du lien de connexion et des alertes de tes concurrents (ton adresse e-mail et le contenu de l’e-mail),
+            Resend : envoi des e-mails de réinitialisation du mot de passe et des alertes de tes concurrents (ton adresse e-mail et le contenu de l’e-mail),
             <Todo>région choisie chez Resend, par exemple Irlande (UE)</Todo>.
           </li>
           <li>Apify : relevé des pages publiques de YouTube (aucune donnée te concernant).</li>
@@ -109,7 +110,7 @@ export default function ConfidentialitePage() {
         <h2>Cookies</h2>
         <p>
           {BRAND} utilise uniquement des cookies strictement nécessaires : ta session de connexion, pendant une heure au plus la
-          page à rouvrir après le lien de connexion, et la langue que tu as choisie avec le sélecteur (un an). Aucun cookie publicitaire, aucun outil de mesure d’audience, aucun pixel :
+          page à rouvrir après un lien reçu par e-mail, et la langue que tu as choisie avec le sélecteur (un an). Aucun cookie publicitaire, aucun outil de mesure d’audience, aucun pixel :
           aucun bandeau de consentement n’est donc nécessaire.
         </p>
       </section>

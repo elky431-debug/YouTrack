@@ -68,7 +68,7 @@ export default async function Home({ searchParams }: { searchParams: { pays?: st
   const site = m.site;
   const market: Market = isMarket(searchParams.pays?.toUpperCase()) ? (searchParams.pays!.toUpperCase() as Market) : marketForLocale(locale);
   const [user, foundersLeft] = await Promise.all([getSessionUser(), remainingSeats('fondateur', market).catch(() => null)]);
-  const cta = user ? '/app/concurrents' : '/connexion?suite=/abonnement';
+  const cta = user ? '/app/concurrents' : '/inscription';
   return (
     <div className="min-h-dvh">
       <SiteHeader locale={locale} signedIn={Boolean(user)} />

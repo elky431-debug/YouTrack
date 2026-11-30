@@ -17,8 +17,9 @@ export function PrivacyEn() {
         <h2>What we collect about you, and why</h2>
         <ul>
           <li>
-            <strong>Account</strong>: your email address, to log you in with an emailed link and contact you about your subscription
-            (performance of the contract).
+            <strong>Account</strong>: your email address and password, to log you in, and your address to contact you about your
+            subscription (performance of the contract). The password is never stored in clear text: Supabase only keeps its
+            encrypted hash.
           </li>
           <li>
             <strong>Subscription</strong>: plan, status, dates and Whop ID. To link your payment to your account, your {BRAND} ID and email
@@ -60,7 +61,7 @@ export function PrivacyEn() {
           <li>Netlify: website hosting (United States).</li>
           <li>Whop: subscription payments, receipts, subscription management and affiliate program (United States).</li>
           <li>
-            Resend: sending the login link and competitor alerts (your email address and the email content),{' '}
+            Resend: sending password reset emails and competitor alerts (your email address and the email content),{' '}
             <Todo locale="en">region chosen at Resend, e.g. Ireland (EU)</Todo>.
           </li>
           <li>Apify: reading public YouTube pages (no data about you).</li>
@@ -95,7 +96,7 @@ export function PrivacyEn() {
       <section>
         <h2>Cookies</h2>
         <p>
-          {BRAND} only uses strictly necessary cookies: your login session, for up to one hour the page to reopen after the login link, and
+          {BRAND} only uses strictly necessary cookies: your login session, for up to one hour the page to reopen after a link received by email, and
           the language you chose with the selector (one year). No advertising cookie, no audience measurement tool, no pixel: no consent
           banner is therefore needed.
         </p>

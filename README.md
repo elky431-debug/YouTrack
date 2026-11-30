@@ -19,7 +19,8 @@ npm run dev
 ```
 
 Ouvre http://localhost:3000, clique « Connexion » et entre `demo@tagtout.local` (abonné fondateur) ou
-`admin@tagtout.local` (admin). En local, le lien de connexion s'affiche à l'écran, la base est un fichier JSON
+`admin@tagtout.local` (admin), mot de passe `tagtout-local`, ou crée un compte sur `/inscription`. En local, le lien
+« mot de passe oublié » s'affiche à l'écran, la base est un fichier JSON
 (`.data/local-db.json`), les données sont des **données d'exemple** (signalées par un bandeau tant qu'il en reste dans
 la base) et le paiement est simulé. Pour travailler sur de vraies données sans clé Apify, importe un export (ci-dessous).
 
@@ -86,8 +87,8 @@ Résumé :
    par défaut est `s-r/youtube-shopping-scraper` ; ses champs de sortie sont reconnus, mais son entrée (adresses de
    chaînes) reste à confirmer : si l'actor attend d'autres noms de champs, règle `APIFY_INPUT_JSON`.
 2. **Supabase** : crée le projet, applique `supabase/migrations/0001_init.sql` puis `0002_amazon_enrichment.sql` (éditeur SQL ou `supabase db push`),
-   active la connexion par lien magique (Auth › Providers › Email) et ajoute `<site>/auth/callback` aux adresses de
-   retour. Pour l'admin : ajoute ton adresse à `ADMIN_EMAILS` et pose `{"role": "admin"}` dans `app_metadata` de ton
+   active la connexion par e-mail et mot de passe sans confirmation d'e-mail (Auth › Providers › Email, « Confirm
+   email » désactivé) et ajoute `<site>/**` aux adresses de retour (détail : `docs/mise-en-production.md`). Pour l'admin : ajoute ton adresse à `ADMIN_EMAILS` et pose `{"role": "admin"}` dans `app_metadata` de ton
    compte (Auth › Users).
 3. **Whop** : mets `WHOP_API_KEY`, puis :
 

@@ -5,7 +5,7 @@ import { SESSION_COOKIE_OPTIONS } from './cookies';
 
 /**
  * Client Supabase lié aux cookies de la requête (clé anon) : sert uniquement à l'authentification
- * (lien magique, Google, lecture de la session). Les données passent par `lib/db`.
+ * (e-mail et mot de passe, réinitialisation, lecture de la session). Les données passent par `lib/db`.
  */
 export function createSupabaseServerClient() {
   const cookieStore = cookies();

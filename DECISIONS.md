@@ -292,3 +292,25 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
     (`DB_SIZE_LIMIT_MB`), alerte rouge au-delà de 400 Mo (`DB_SIZE_ALERT_MB`). Sans la migration : « Taille pas encore
     lisible ». En local : taille du fichier JSON. La migration 0009 redonne aussi tous les droits de la clé serveur sur
     les tables de `public` (les nouveaux projets ne les accordent plus toujours d'office).
+
+## Connexion par e-mail et mot de passe (30 novembre 2026)
+
+72. **E-mail + mot de passe** à la place du lien magique (décision 13 remplacée) : `/inscription` (e-mail, mot de passe,
+    confirmation), `/connexion` (e-mail, mot de passe), 8 caractères au moins, 72 octets au plus (limite de bcrypt chez
+    Supabase), règle commune `checkPassword` (`lib/auth/password.ts`) vérifiée côté serveur, réglée aussi chez Supabase
+    (`password_min_length`). Server actions `signIn`, `signUp`, `requestPasswordReset`, `updatePassword`
+    (`app/connexion/actions.ts`) ; messages d'erreur de Supabase traduits par leur code, jamais affichés bruts. Après
+    l'inscription : `/abonnement` ; après la connexion : la page demandée (`suite`), sinon `/app`. Les boutons
+    « Commencer » de l'accueil mènent à `/inscription`.
+73. **Pas de confirmation d'e-mail** (`mailer_autoconfirm`, réglé par l'API de gestion) : le compte est actif et connecté
+    tout de suite. Si Supabase redemandait une confirmation (pas de session au retour de `signUp`), l'inscription le
+    dit au lieu de faire croire à une connexion. Adresse déjà inscrite : message « connecte-toi ou Mot de passe oublié ».
+74. **Mot de passe oublié** : `resetPasswordForEmail` avec retour vers `<adresse publique>/auth/callback?suite=
+    /nouveau-mot-de-passe` (`NEXT_PUBLIC_SITE_URL`, sinon `URL` de Netlify, jamais localhost en ligne ; sinon l'adresse
+    de la requête), adresse autorisée par « Redirect URLs » (`https://monumental-lebkuchen-41c99c.netlify.app/**`) et
+    Site URL réglée sur Netlify. Même réponse que le compte existe ou non. Le lien (PKCE) s'ouvre dans le navigateur de
+    la demande ; `/auth/callback` ouvre la session, `/nouveau-mot-de-passe` enregistre le nouveau mot de passe (aussi
+    dans Mon compte). Le modèle d'e-mail de Supabase n'est modifiable qu'avec un SMTP personnel sur le forfait gratuit ;
+    l'envoi intégré ne sert que les membres de l'organisation Supabase (2 e-mails par heure) : brancher Resend en SMTP
+    avant l'ouverture. Mode local : comptes et empreintes scrypt dans la base JSON, comptes de démo du seed avec le mot
+    de passe `tagtout-local`, lien de réinitialisation affiché à l'écran.

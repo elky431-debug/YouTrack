@@ -91,19 +91,23 @@ acceptés si les nouveaux sont vides).
    ```
 
    Erreur « relation "public.profiles" does not exist » : la `0001` n'a pas été lancée, commence par elle.
-4. **Connexion par lien e-mail** : Authentication › Sign In / Providers › Email : activé. Laisse les inscriptions
-   ouvertes (le compte est créé au premier lien).
+4. **Connexion par e-mail et mot de passe** (réglée le 30 novembre par l'API de gestion de Supabase) :
+   Authentication › Sign In / Providers › Email : activé, **Confirm email désactivé** (le compte est actif tout de suite
+   après l'inscription), longueur minimale du mot de passe : **8**. Inscription sur `/inscription`, connexion sur
+   `/connexion`, « Mot de passe oublié ? » sur `/mot-de-passe-oublie`, nouveau mot de passe sur `/nouveau-mot-de-passe`
+   et dans Mon compte.
 5. **Adresses de retour** : Authentication › URL Configuration
-   - Site URL : `https://ton-domaine.fr`
-   - Redirect URLs : `https://ton-domaine.fr/auth/callback`, `https://<ton-site>.netlify.app/auth/callback` et
-     `http://localhost:3000/auth/callback`
-6. **Envoi des e-mails (indispensable)** : l'envoi intégré de Supabase est limité à quelques e-mails par heure, inutilisable
-   pour un lancement. Project Settings › Authentication › SMTP Settings › Enable custom SMTP. Avec Resend :
-   hôte `smtp.resend.com`, port `465`, utilisateur `resend`, mot de passe = une clé API Resend, expéditeur
-   `connexion@ton-domaine.fr` (le domaine doit être vérifié chez Resend, étape 2 bis).
-7. **Modèle de l'e-mail** : Authentication › Emails › Magic Link. Exemple en français :
-   - Objet : `Ton lien de connexion à Tagtout`
-   - Corps : `Clique pour te connecter : <a href="{{ .ConfirmationURL }}">me connecter à Tagtout</a>. Le lien expire dans une heure.`
+   - Site URL : `https://monumental-lebkuchen-41c99c.netlify.app` (ton domaine quand il sera branché)
+   - Redirect URLs : `https://monumental-lebkuchen-41c99c.netlify.app/**` (ajoute `https://ton-domaine.fr/**` plus tard)
+   Le lien de l'e-mail « mot de passe oublié » renvoie vers `<adresse du site>/auth/callback`, jamais vers localhost.
+6. **Envoi des e-mails (indispensable avant d'ouvrir)** : l'envoi intégré de Supabase n'envoie qu'aux membres de ton
+   organisation Supabase, 2 e-mails par heure au plus, et ne permet pas de modifier les modèles d'e-mail sur le forfait
+   gratuit. Pour que « Mot de passe oublié » marche pour tes clients : Project Settings › Authentication › SMTP Settings ›
+   Enable custom SMTP. Avec Resend : hôte `smtp.resend.com`, port `465`, utilisateur `resend`, mot de passe = une clé
+   API Resend, expéditeur `connexion@ton-domaine.fr` (le domaine doit être vérifié chez Resend, étape 2 bis).
+7. **Modèle de l'e-mail** (une fois le SMTP branché) : Authentication › Emails › Reset Password. Exemple en français :
+   - Objet : `Tagtout : choisis un nouveau mot de passe`
+   - Corps : `Clique ici pour choisir un nouveau mot de passe : <a href="{{ .ConfirmationURL }}">nouveau mot de passe</a>. Le lien est valable une heure ; ouvre-le dans le navigateur où tu as fait la demande.`
 8. **Clés** : Project Settings › **API Keys** (onglet des nouvelles clés, pas « Legacy API Keys »). Recopie :
    - l'adresse du projet (`https://<id>.supabase.co`, aussi dans Project Settings › Data API) → `NEXT_PUBLIC_SUPABASE_URL`
    - **Publishable key** (`sb_publishable_…`) → `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (publique : prévue pour être vue)
@@ -176,7 +180,7 @@ acceptés si les nouveaux sont vides).
 
 ## 2 bis. Resend (e-mails de connexion et alertes des concurrents)
 
-Un compte sert aux deux : le lien de connexion (par Supabase, étape 1.6) et le résumé quotidien des concurrents (un
+Un compte sert aux deux : l'e-mail « mot de passe oublié » (par Supabase, étape 1.6) et le résumé quotidien des concurrents (un
 e-mail par jour au plus par abonné, désinscription en un clic).
 
 1. **Compte** : resend.com › Sign up (avec l'adresse de ton entreprise).
@@ -209,7 +213,7 @@ e-mail par jour au plus par abonné, désinscription en un clic).
 
    | Variable | Valeur |
    | --- | --- |
-   | `NEXT_PUBLIC_SITE_URL` | `https://ton-domaine.fr` (le `.netlify.app` en attendant le domaine) |
+   | `NEXT_PUBLIC_SITE_URL` | `https://monumental-lebkuchen-41c99c.netlify.app` (sans `/` final ; ton domaine quand il sera branché) : liens des e-mails, retour du paiement Whop, lien « mot de passe oublié » |
    | `NEXT_PUBLIC_SUPABASE_URL` | adresse du projet Supabase de Tagtout, `https://<id>.supabase.co` (étape 1.8) |
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | clé `sb_publishable_…` (étape 1.8) |
    | `SUPABASE_SECRET_KEY` | clé `sb_secret_…` (étape 1.8, secret) |
@@ -301,6 +305,6 @@ Depuis ton ordinateur, dans le dossier du projet, avec dans `.env.local` les cl�
 - [ ] Adhérer à un médiateur de la consommation (obligatoire pour vendre à des particuliers)
 - [ ] Faire relire les CGV
 - [ ] Tester un abonnement de bout en bout (étape 2.7)
-- [ ] Vérifier la réception du lien de connexion sur Gmail et Outlook
+- [ ] Vérifier la réception de l'e-mail « mot de passe oublié » sur Gmail et Outlook (après le SMTP de l'étape 1.6)
 - [ ] Vérifier `/admin` : chaînes surveillées, dernier relevé, Nexscope, coûts du mois
 - [ ] Vérifier sur un vrai paiement que le reçu Whop mentionne la demande d'accès immédiat (sinon l'envoyer par e-mail)

@@ -1,6 +1,7 @@
 import { Bell, BellOff, ExternalLink, LogOut } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { NewPasswordForm } from '@/components/auth/auth-forms';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { SubmitButton } from '@/components/ui/submit-button';
@@ -43,6 +44,23 @@ export default async function AccountPage({ searchParams }: { searchParams: { ge
               {m.common.logout}
             </button>
           </form>
+        </section>
+
+        <section id="mot-de-passe" className={`${card} scroll-mt-24`}>
+          <h2 className="text-lg font-bold">{t.passwordTitle}</h2>
+          <p className="mb-4 mt-1 text-sm text-muted">{t.passwordText}</p>
+          <div className="max-w-sm">
+            <NewPasswordForm
+              className="btn-secondary"
+              labels={{
+                password: m.auth.reset.password,
+                passwordHint: m.auth.signup.passwordHint,
+                confirm: m.auth.signup.confirm,
+                submit: m.auth.reset.submit,
+                submitting: m.auth.reset.submitting,
+              }}
+            />
+          </div>
         </section>
 
         <section id="pays" className={`${card} scroll-mt-24`}>

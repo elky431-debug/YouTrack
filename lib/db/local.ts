@@ -29,6 +29,7 @@ import type {
 } from './types';
 import type { Market } from '@/lib/markets';
 import { randomId, randomToken } from '@/lib/utils';
+import { hashLocalPassword, verifyLocalPassword } from '@/lib/auth/password';
 
 /**
  * Base de données locale (fichier JSON) utilisée quand Supabase n'est pas configuré.
@@ -39,7 +40,11 @@ interface LocalUser {
   id: string;
   email: string;
   created_at: string;
+  /** Empreinte scrypt du mot de passe (mode local) ; absente pour les comptes de démo du seed. */
+  password_hash?: string;
 }
+
+export type LocalAuthResult = { ok: true; user: { id: string; email: string } } | { ok: false; reason: 'exists' | 'invalidCredentials' };
 
 interface MagicToken {
   token: string;
@@ -205,6 +210,40 @@ export class LocalRepo implements Repo {
       }
       return user;
     });
+  }
+
+  /** Inscription du mode local : compte créé et actif tout de suite. */
+  async localSignUp(email: string, password: string): Promise<LocalAuthResult> {
+    const normalized = email.trim().toLowerCase();
+    return this.write((d) => {
+      if (d.users.some((u) => u.email === normalized)) return { ok: false, reason: 'exists' } as const;
+      const user = { id: randomId(), email: normalized, created_at: new Date().toISOString(), password_hash: hashLocalPassword(password) };
+      d.users.push(user);
+      return { ok: true, user: { id: user.id, email: user.email } } as const;
+    });
+  }
+
+  /** Connexion du mode local : e-mail et mot de passe. */
+  async localSignIn(email: string, password: string): Promise<LocalAuthResult> {
+    const normalized = email.trim().toLowerCase();
+    const user = this.read((d) => d.users.find((u) => u.email === normalized) ?? null);
+    if (!user || !verifyLocalPassword(password, user.password_hash)) return { ok: false, reason: 'invalidCredentials' };
+    return { ok: true, user: { id: user.id, email: user.email } };
+  }
+
+  async localSetPassword(userId: string, password: string): Promise<boolean> {
+    return this.write((d) => {
+      const user = d.users.find((u) => u.id === userId);
+      if (!user) return false;
+      user.password_hash = hashLocalPassword(password);
+      return true;
+    });
+  }
+
+  /** Compte local de cette adresse (mot de passe oublié : lien affiché à l'écran seulement s'il existe). */
+  async localUserExists(email: string): Promise<boolean> {
+    const normalized = email.trim().toLowerCase();
+    return this.read((d) => d.users.some((u) => u.email === normalized));
   }
 
   // ---------------------------------------------------------------------------------------------------------------

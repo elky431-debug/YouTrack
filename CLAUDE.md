@@ -26,7 +26,7 @@ ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on
 ## Stack
 
 - Next.js 14 App Router, TypeScript strict, Server Actions. Déploiement Netlify (`netlify.toml`, `netlify/functions/`).
-- Supabase (Postgres + Auth lien magique), migrations dans `supabase/migrations/`. Accès aux données uniquement via
+- Supabase (Postgres + Auth e-mail et mot de passe, sans confirmation d'e-mail ; `DECISIONS.md` 72-74), migrations dans `supabase/migrations/`. Accès aux données uniquement via
   `getRepo()` (`lib/db`) : `SupabaseRepo` (clé serveur) ou `LocalRepo` (fichier JSON, mode local sans clés). Nouvelles
   clés Supabase (`DECISIONS.md` 69) : `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`, anciens noms
   (`…ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) lus en secours. Projet Supabase propre à Tagtout, forfait gratuit :
