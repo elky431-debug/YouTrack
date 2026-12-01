@@ -108,8 +108,11 @@ Page « Mes concurrents » sous Produits gagnants, mise en avant sur l'accueil a
   pour toujours.
 - **Vidéo** : aucune vidéo Tagtout n'existe encore ; le cadre est réservé avec « Vidéo bientôt disponible ». Envoie les
   deux vidéos (créateurs, marques) et je les branche.
-- **Parcours Marque** : `/marques` affiche maintenant l'accueil ouvert sur « Je suis une marque » (même structure que
-  Tracktout avec affilié / vendeur), à la place de la page à part du matin.
+- **Marques sur une page à part** (1er décembre, ta demande) : l'accueil est 100 % créateurs, `/marques` garde le contenu
+  marque et l'offre Marque à 149 €. Le lien « Marques » du menu du haut est gardé (en plus du lien du pied de page).
+- **Logo YouTube Shopping dans le titre** : ajouté à ta demande, avec la mention « Tagtout n'est pas affilié à YouTube ni
+  à Google » dans le pied de page. À savoir : les règles de marque de YouTube encadrent strictement l'usage de leurs
+  logos par des tiers ; le nom « YouTube Shopping » écrit en texte est moins exposé si Google le demande un jour.
 - Noms de chaînes des maquettes inventés (« Maison Malin », « Chez Nina »…), toujours sous l'étiquette « Données
   d'exemple ».
 

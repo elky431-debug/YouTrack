@@ -1,12 +1,10 @@
 'use client';
 
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { SectionHeading } from '@/components/public/section-heading';
 import type { Locale } from '@/lib/db/types';
 import type { Parcours } from '@/lib/landing/parcours';
 import type { ScreenTexts } from './demo-screens';
 import { Showcase, type FeatureText } from './features-showcase';
-import { ParcoursToggle, useParcours } from './parcours';
 
 export interface ShowcaseCopy {
   eyebrow: string;
@@ -17,51 +15,30 @@ export interface ShowcaseCopy {
 }
 
 /**
- * Vitrine des fonctionnalités en deux versions (reprise de Tracktout) : la bascule « Je suis créateur · Je suis une
- * marque » de la page, puis le titre, la liste et l'aperçu de la version choisie, en fondu (aucun si « réduire les
- * animations »). Changer de version remet la liste sur son premier onglet.
+ * Vitrine des fonctionnalités (reprise de Tracktout) : titre, liste d'onglets et aperçu de l'appli. Version créateur sur
+ * l'accueil, version marque sur `/marques` (menu de l'appli avec les outils de l'offre Marque).
  */
 export function FeaturesSection({
+  audience,
   copy,
   features,
   screens,
   locale,
   sample,
-  toggle,
-  parcoursLabels,
   headingId,
 }: {
-  copy: Record<Parcours, ShowcaseCopy>;
-  features: Record<Parcours, FeatureText[]>;
+  audience: Parcours;
+  copy: ShowcaseCopy;
+  features: FeatureText[];
   screens: ScreenTexts;
   locale: Locale;
   sample: string;
-  toggle: string;
-  parcoursLabels: Record<Parcours, string>;
   headingId: string;
 }) {
-  const reduce = useReducedMotion();
-  const { espace } = useParcours();
-  const c = copy[espace];
   return (
     <div>
-      <ParcoursToggle labels={parcoursLabels} label={toggle} size="md" className="mb-10" />
-      {/* Même arbre avec ou sans animations (pas d'écart à l'hydratation) : le fondu dure 0 si « réduire les animations ». */}
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={espace} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.22, ease: 'easeOut' }}>
-          <SectionHeading id={headingId} eyebrow={c.eyebrow} title={c.title} accent={c.accent} subtitle={c.subtitle} className="mb-12" />
-          <Showcase
-            key={espace}
-            features={features[espace]}
-            screens={screens}
-            locale={locale}
-            label={c.tabs}
-            idPrefix={espace}
-            sample={sample}
-            brandTools={espace === 'marque'}
-          />
-        </motion.div>
-      </AnimatePresence>
+      <SectionHeading id={headingId} eyebrow={copy.eyebrow} title={copy.title} accent={copy.accent} subtitle={copy.subtitle} className="mb-12" />
+      <Showcase features={features} screens={screens} locale={locale} label={copy.tabs} idPrefix={audience} sample={sample} brandTools={audience === 'marque'} />
     </div>
   );
 }

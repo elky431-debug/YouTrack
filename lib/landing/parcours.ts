@@ -1,4 +1,4 @@
-/** Parcours de l'accueil : un créateur (affilié YouTube Shopping) ou une marque. */
+/** Public d'une page : créateur (accueil) ou marque (`/marques`). */
 export const PARCOURS = ['createur', 'marque'] as const;
 export type Parcours = (typeof PARCOURS)[number];
 

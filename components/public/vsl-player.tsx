@@ -3,12 +3,10 @@
 import { Play } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { LogoMark } from '@/components/brand/logo';
-import { useParcoursOptional } from '@/components/landing/parcours';
 import type { Parcours } from '@/lib/landing/parcours';
 
 /**
- * Vidéo de présentation de l'accueil (repris de Tracktout) : une vidéo par parcours (créateur, marque), qui suit le
- * choix de la page.
+ * Vidéo de présentation (reprise de Tracktout) : une vidéo pour l'accueil des créateurs, une pour la page des marques.
  * - Lecteur propre : la miniature et un gros bouton de lecture ; rien n'est lu tout seul.
  * - Au clic : lecture du début avec le son et les contrôles natifs. `preload="metadata"` : seule la durée est lue avant.
  * - Tant qu'une vidéo n'est pas fournie (`video: null`), le cadre est réservé : logo, titre et « Vidéo bientôt
@@ -25,15 +23,13 @@ export const VSL_FILES: Record<Parcours, { video: string | null; poster: string 
 };
 
 export interface VslTexts {
-  /** Titre de la vidéo de chaque parcours (lecteurs d'écran, cadre réservé). */
+  /** Titre de la vidéo de chaque page (lecteurs d'écran, cadre réservé). */
   title: Record<Parcours, string>;
   play: string;
   soon: string;
 }
 
-export function VslPlayer({ texts, espace: forced }: { texts: VslTexts; espace?: Parcours }) {
-  const parcours = useParcoursOptional();
-  const espace = forced ?? parcours?.espace ?? 'createur';
+export function VslPlayer({ texts, espace }: { texts: VslTexts; espace: Parcours }) {
   return <Player key={espace} espace={espace} texts={texts} />;
 }
 

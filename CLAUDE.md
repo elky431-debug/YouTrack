@@ -94,12 +94,12 @@ ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on
   (`lib/ai/scripts.ts`, SDK Anthropic, `ANTHROPIC_API_KEY`), produits qui décollent (`lib/trending.ts`, résumé du jour),
   espion 10 par jour, export CSV (`/api/export/<liste>`). Marque : radar (`lib/brand-radar.ts`, `/app/marque`), recherche
   de créateurs (`lib/creators.ts`, `/app/createurs`, listes), page publique `/marques`. Aucun coût Apify ni Nexscope.
-- **Accueil façon Tracktout** (`DECISIONS.md` 82-85) : `components/landing/landing-page.tsx` (partagé par `/` et
-  `/marques`), bascule Créateur / Marque (`?espace=`), constellation, vidéo par-dessus les cartes qui défilent
+- **Accueil façon Tracktout** (`DECISIONS.md` 82-88) : `components/landing/landing-page.tsx` (`audience`) : `/` 100 %
+  créateurs (titre « Automatise ton business » + logo YouTube Shopping `public/logos/youtube-shopping/`, « de A à Z. »),
+  `/marques` pour les marques (offre Marque seule). Constellation, vidéo par-dessus les cartes qui défilent
   (`lib/landing-cards.ts` : vrais produits dès 18, sinon les 36 photos de Tracktout dans `public/landing/produits/`, sans
   chiffres), espace vidéo `VSL_FILES` (`components/public/vsl-player.tsx`), vitrine à onglets (11 écrans animés, textes
-  `landing.*` des dictionnaires), FAQ. Motion (`motion/react`) pour les animations, toujours sans mouvement si
-  « réduire les animations ».
+  `landing.*` des dictionnaires), FAQ. Motion (`motion/react`), toujours sans mouvement si « réduire les animations ».
 - Calculs purs et testés : `lib/gains.ts` (vues gagnées 7/30 j), `lib/ranking.ts` (classement, fiche, espion),
   `lib/csv.ts` (import des gains), `lib/earnings.ts`, `lib/merchants.ts`, `lib/categories.ts`.
 - Paiement : Whop (`lib/billing/whop.ts`, webhook `/api/whop/webhook`), offres dans `lib/plans.ts` ; simulé en local.
@@ -108,7 +108,8 @@ ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on
   statuts seulement), classes `.btn-primary`, `.btn-secondary`, `.btn-ink`, `.card`, `.feature-card`, `.icon-chip`,
   `.eyebrow`, `.table-head`, `.field`. Coque `components/app/shell.tsx` (barre latérale 64 → 256 px au survol, tiroir et
   barre du bas sur téléphone), `PageHeader`, `LinkButton`. Logo = étiquette de prix (`components/brand/logo.tsx`),
-  jamais le logo ni le bouton lecture de YouTube. Police Sora, Recharts pour la courbe, icônes lucide-react.
+  jamais le logo ni le bouton lecture de YouTube (le logo YouTube Shopping n'apparaît que dans le titre de l'accueil,
+  `DECISIONS.md` 87). Police Sora, Recharts pour la courbe, icônes lucide-react.
 
 ## Façon de travailler
 

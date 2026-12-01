@@ -65,7 +65,7 @@ export const fr = {
       terms: 'CGV',
       privacy: 'Confidentialité',
       brands: 'Pour les marques',
-      disclaimer: 'Tagtout est un service indépendant : il n’est ni édité, ni approuvé par YouTube ou Google. YouTube est une marque de Google LLC. Aucune promesse de gains, aucun cookie publicitaire.',
+      disclaimer: 'Tagtout n’est pas affilié à YouTube ni à Google. YouTube et YouTube Shopping sont des marques de Google LLC. Aucune promesse de gains, aucun cookie publicitaire.',
       links: 'Liens du pied de page',
     },
   },
@@ -73,24 +73,23 @@ export const fr = {
     metaTitle: 'Ce que tes concurrents taguent sur YouTube',
     metaDescription:
       'Créateur YouTube Shopping : vois ce que tes concurrents taguent et les vues que ça leur rapporte. Marque : vois quels créateurs taguent tes produits et ceux de tes concurrents.',
-    parcoursLabel: 'Choisis ton parcours',
-    parcours: { createur: 'Je suis créateur', marque: 'Je suis une marque' },
     hero: {
       createur: {
-        title: 'Vois ce que tes concurrents taguent,',
-        accent: 'tague ce qui fait des vues.',
-        subtitle:
-          'Tagtout relève chaque jour les vidéos YouTube Shopping des créateurs de ta niche : leurs produits tagués, les vues de leurs vidéos, et les produits que tu ne tagues pas encore.',
-        benefits: ['Tes concurrents classés par vues', 'Les produits qu’ils taguent et pas toi', 'Le gain estimé par vente, avant de te lancer'],
-        cta: 'Commencer en créateur',
+        title: 'Automatise ton business',
+        logoAlt: 'YouTube Shopping',
+        accent: 'de A à Z.',
+        subtitle: 'Tagtout trouve les produits qui marchent, te montre ce que taguent tes concurrents et écrit tes scripts de Shorts.',
+        benefits: ['Les produits qui marchent, classés par vues', 'Ce que taguent tes concurrents, et pas toi', 'Tes scripts de Shorts, prêts à tourner'],
+        cta: 'Créer mon compte',
       },
       marque: {
-        title: 'Vois qui tague tes produits,',
-        accent: 'et ceux de tes concurrents.',
+        title: 'Vois qui parle de tes produits sur YouTube,',
+        logoAlt: '',
+        accent: 'et de ceux de tes concurrents.',
         subtitle:
           'Suis tes produits et jusqu’à 5 concurrents sur YouTube Shopping : les créateurs qui les taguent, leurs vidéos et leurs vues, puis trouve les chaînes qui correspondent à ta marque.',
         benefits: ['Les créateurs qui taguent tes produits', 'Une alerte à chaque nouveau créateur', 'Recherche de créateurs, listes et export'],
-        cta: 'Commencer en marque',
+        cta: 'Créer mon compte marque',
       },
     },
     open: 'Ouvrir Tagtout',
@@ -117,7 +116,6 @@ export const fr = {
     showcase: {
       createur: { eyebrow: 'Fonctionnalités', title: 'Ta concurrence sur YouTube,', accent: 'vidéo par vidéo.', subtitle: 'Un aperçu de l’appli, avec des données d’exemple.', tabs: 'Fonctionnalités de Tagtout' },
       marque: { eyebrow: 'Fonctionnalités marque', title: 'Qui tague tes produits,', accent: 'et ceux de tes concurrents.', subtitle: 'Un aperçu de l’espace marque, avec des données d’exemple.', tabs: 'Fonctionnalités de l’offre Marque' },
-      toggle: 'Version de la vitrine',
       sample: 'Données d’exemple',
     },
     features: {
@@ -251,10 +249,12 @@ export const fr = {
       createurs: { eyebrow: 'Marque', title: 'Recherche de créateurs', niche: 'Niche : Maison', country: 'Pays : France', minViews: 'Vues moyennes ≥ 10 k', channel: 'Chaîne', subscribers: 'Abonnés', avgViews: 'Vues moy.', tagged: 'Produits', progress: 'Progression', add: 'Ajouter', channels: ['Maison Malin', 'Léa range tout', 'Chez Nina', 'Le Coin Déco', 'Les astuces de Sam'] },
       listes: { eyebrow: 'Marque', title: 'Mes listes', lists: ['À contacter', 'Déjà testés'], members: 'créateurs', export: 'Exporter en CSV', csvHeader: 'Chaîne;Lien;Abonnés;Vues moyennes;Produits tagués', channels: ['Maison Malin', 'Chez Nina', 'Le Coin Déco'] },
     },
-    pricing: { eyebrow: 'Offres', title: 'Trois offres,', accent: 'sans engagement.', subtitle: 'Créateur pour suivre ta niche, Pro pour aller plus vite, Marque pour suivre tes produits.' },
+    pricing: {
+      createur: { eyebrow: 'Offres', title: 'Deux offres,', accent: 'sans engagement.', subtitle: 'Créateur pour suivre ta niche, Pro pour aller plus vite.' },
+      marque: { eyebrow: 'Offre Marque', title: 'Une offre,', accent: 'sans engagement.', subtitle: 'Toute l’offre Pro, avec en plus le radar marque et la recherche de créateurs.' },
+    },
     faqTitle: 'Questions fréquentes',
     faqSubtitle: 'Tout ce qu’il faut savoir avant de commencer.',
-    faqToggle: 'Questions des créateurs ou des marques',
     faq: {
       createur: [
         { q: 'Tagtout se connecte-t-il à mon compte YouTube ?', a: 'Jamais. Aucun mot de passe, aucune connexion à ta chaîne : tout vient des vidéos publiques, leurs produits tagués et leurs vues.' },

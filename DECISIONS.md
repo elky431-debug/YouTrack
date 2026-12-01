@@ -368,3 +368,18 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
     qu'aucun fichier n'est fourni (`VSL_FILES` à `null`), le cadre est réservé (logo, titre, « Vidéo bientôt disponible »),
     sans bouton de lecture. Ajouter une vidéo : `public/videos/tagtout-<parcours>.mp4` + miniature, chemins dans
     `VSL_FILES`, changer `VSL_VERSION`.
+
+## Accueil 100 % créateurs, page Marques séparée (1er décembre 2026)
+
+86. **Plus de bascule Créateur / Marque** (remplace la 84) : `/` est 100 % créateurs (vidéo, chiffres, vitrine, offres
+    Créateur et Pro, FAQ créateurs) ; `/marques` reprend la même structure pour les marques (offre Marque seule).
+    `LandingPage({ audience })`, `?espace=marque` sur l'accueil redirige vers `/marques`. Lien « Pour les marques » dans
+    le pied de page (et « Marques » dans le menu du site).
+87. **Logo YouTube Shopping dans le titre de l'accueil** (demande du 1er décembre) : « Automatise ton business » +
+    logo, puis « de A à Z. » en rouge. Fichier fourni, fond gris retiré (« couleur vers transparence », bruit JPEG
+    effacé), PNG transparent 1025 × 164 dans `public/logos/youtube-shopping/youtube-shopping.png`, `alt="YouTube
+    Shopping"`. Calé sur le texte : capitales du logo à 0,7 em (celles de Sora), ligne de base du logo sur celle du
+    titre (`HeroIntro`, prop `logo`). Sur téléphone, il passe seul sur sa ligne, à la hauteur du texte. Le logo de Tagtout
+    reste l'étiquette de prix : le logo YouTube Shopping n'apparaît qu'ici, avec la mention du pied de page.
+88. **Mention du pied de page** : « Tagtout n'est pas affilié à YouTube ni à Google. YouTube et YouTube Shopping sont des
+    marques de Google LLC. » (+ « Aucune promesse de gains, aucun cookie publicitaire. »), en français et en anglais.

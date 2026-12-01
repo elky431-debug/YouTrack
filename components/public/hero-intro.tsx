@@ -2,14 +2,15 @@
 
 import { Check } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
+import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { EASE } from '@/components/motion/reveal';
 import { AnnouncementPill } from '@/components/ui/announcement-pill';
 
 /**
  * Chargement du héros, en séquence (moins de 1,4 s, courbe [0.22, 1, 0.36, 1]) :
- * pastille → titre mot par mot → partie en dégradé qui glisse depuis la gauche en se défloutant
- * → sous-titre → boutons → mention. Sans mouvement si « réduire les animations ».
+ * pastille → titre mot par mot (puis le logo éventuel, posé sur la ligne du texte) → partie en dégradé qui glisse depuis
+ * la gauche en se défloutant → sous-titre → boutons → mention. Sans mouvement si « réduire les animations ».
  */
 export function HeroIntro({
   pill,
@@ -20,8 +21,14 @@ export function HeroIntro({
   footnote,
   benefits,
   headingLevel = 1,
+  logo,
   children,
 }: {
+  /**
+   * Logo à la fin de la ligne noire, à la hauteur du texte : `baseline` = part de l'image au-dessus de sa ligne de base
+   * (le reste descend sous la ligne, comme les jambages), `capHeight` = hauteur des capitales du logo en part de l'image.
+   */
+  logo?: { src: string; alt: string; width: number; height: number; baseline: number; capHeight: number };
   /** Trois bénéfices sous le sous-titre (landing en deux parcours, décision 329). */
   benefits?: string[];
   /** 2 pour la version cachée d'un héros doublé (un seul titre de niveau 1 par page). */
@@ -39,7 +46,9 @@ export function HeroIntro({
   const words = title.split(' ');
   const wordsStart = 0.15;
   const step = 0.06;
-  const accentStart = wordsStart + words.length * step + 0.04;
+  const accentStart = wordsStart + (words.length + (logo ? 1 : 0)) * step + 0.04;
+  // Capitales du logo à la hauteur des capitales de Sora (≈ 0,7 em) ; ligne de base du logo sur celle du texte.
+  const logoHeight = logo ? 0.7 / logo.capHeight : 0;
 
   const fade = (delay: number, y = 20, duration = 0.5) =>
     reduced
@@ -56,7 +65,8 @@ export function HeroIntro({
 
       <Heading level={headingLevel} className="mb-8 text-[2.6rem]/[1.05] font-bold tracking-tight min-[400px]:text-5xl/[1.05] sm:text-6xl/[1.05] md:text-7xl/[1.05]">
         <span className="sr-only">
-          {title} {accent}
+          {title} {logo ? `${logo.alt} ` : ''}
+          {accent}
         </span>
         <span aria-hidden="true">
           {words.map((word, i) => (
@@ -71,6 +81,26 @@ export function HeroIntro({
               </motion.span>{' '}
             </span>
           ))}
+          {logo ? (
+            <motion.span
+              className="inline-block max-w-full"
+              style={{ verticalAlign: `-${((1 - logo.baseline) * logoHeight).toFixed(3)}em` }}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={reduced ? { duration: 0.25 } : { duration: 0.5, delay: wordsStart + words.length * step, ease: EASE }}
+            >
+              <Image
+                src={logo.src}
+                alt={logo.alt}
+                width={logo.width}
+                height={logo.height}
+                priority
+                sizes="(min-width: 768px) 460px, 300px"
+                className="block w-auto max-w-full"
+                style={{ height: `${logoHeight.toFixed(3)}em` }}
+              />
+            </motion.span>
+          ) : null}
           <br />
           <motion.span
             className="text-gradient-live inline-block pr-[0.12em] italic"

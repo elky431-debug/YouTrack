@@ -64,7 +64,7 @@ export const en: Messages = {
       terms: 'Terms of sale',
       privacy: 'Privacy',
       brands: 'For brands',
-      disclaimer: 'Tagtout is an independent service: it is not published or endorsed by YouTube or Google. YouTube is a trademark of Google LLC. No earnings promises, no advertising cookies.',
+      disclaimer: 'Tagtout is not affiliated with YouTube or Google. YouTube and YouTube Shopping are trademarks of Google LLC. No earnings promises, no advertising cookies.',
       links: 'Footer links',
     },
   },
@@ -72,24 +72,23 @@ export const en: Messages = {
     metaTitle: 'What your competitors tag on YouTube',
     metaDescription:
       'YouTube Shopping creator: see what your competitors tag and the views it brings them. Brand: see which creators tag your products and your competitors’.',
-    parcoursLabel: 'Choose your path',
-    parcours: { createur: 'I’m a creator', marque: 'I’m a brand' },
     hero: {
       createur: {
-        title: 'See what your competitors tag,',
-        accent: 'tag what gets views.',
-        subtitle:
-          'Every day, Tagtout reads the YouTube Shopping videos of the creators in your niche: the products they tag, their video views, and the products you don’t tag yet.',
-        benefits: ['Your competitors ranked by views', 'The products they tag and you don’t', 'Estimated earnings per sale before you start'],
-        cta: 'Start as a creator',
+        title: 'Automate your business',
+        logoAlt: 'YouTube Shopping',
+        accent: 'from A to Z.',
+        subtitle: 'Tagtout finds the products that work, shows you what your competitors tag and writes your Shorts scripts.',
+        benefits: ['Products that work, ranked by views', 'What your competitors tag and you don’t', 'Your Shorts scripts, ready to film'],
+        cta: 'Create my account',
       },
       marque: {
-        title: 'See who tags your products,',
-        accent: 'and your competitors’.',
+        title: 'See who talks about your products on YouTube,',
+        logoAlt: '',
+        accent: 'and about your competitors’.',
         subtitle:
           'Track your products and up to 5 competitors on YouTube Shopping: the creators who tag them, their videos and views, then find the channels that fit your brand.',
         benefits: ['The creators who tag your products', 'An alert for every new creator', 'Creator search, lists and export'],
-        cta: 'Start as a brand',
+        cta: 'Create my brand account',
       },
     },
     open: 'Open Tagtout',
@@ -116,7 +115,6 @@ export const en: Messages = {
     showcase: {
       createur: { eyebrow: 'Features', title: 'Your competition on YouTube,', accent: 'video by video.', subtitle: 'A preview of the app, with sample data.', tabs: 'Tagtout features' },
       marque: { eyebrow: 'Brand features', title: 'Who tags your products,', accent: 'and your competitors’.', subtitle: 'A preview of the brand space, with sample data.', tabs: 'Brand plan features' },
-      toggle: 'Showcase version',
       sample: 'Sample data',
     },
     features: {
@@ -250,10 +248,12 @@ export const en: Messages = {
       createurs: { eyebrow: 'Brand', title: 'Creator search', niche: 'Niche: Home', country: 'Country: United States', minViews: 'Avg views ≥ 10K', channel: 'Channel', subscribers: 'Subscribers', avgViews: 'Avg views', tagged: 'Products', progress: 'Growth', add: 'Add', channels: ['Smart Home Hacks', 'Tidy with Lea', 'At Nina’s', 'The Decor Corner', 'Sam’s Tips'] },
       listes: { eyebrow: 'Brand', title: 'My lists', lists: ['To contact', 'Already tested'], members: 'creators', export: 'Export as CSV', csvHeader: 'Channel,Link,Subscribers,Average views,Tagged products', channels: ['Smart Home Hacks', 'At Nina’s', 'The Decor Corner'] },
     },
-    pricing: { eyebrow: 'Plans', title: 'Three plans,', accent: 'cancel anytime.', subtitle: 'Creator to follow your niche, Pro to move faster, Brand to track your products.' },
+    pricing: {
+      createur: { eyebrow: 'Plans', title: 'Two plans,', accent: 'cancel anytime.', subtitle: 'Creator to follow your niche, Pro to move faster.' },
+      marque: { eyebrow: 'Brand plan', title: 'One plan,', accent: 'cancel anytime.', subtitle: 'The whole Pro plan, plus the brand radar and creator search.' },
+    },
     faqTitle: 'Frequently asked questions',
     faqSubtitle: 'Everything to know before you start.',
-    faqToggle: 'Questions from creators or brands',
     faq: {
       createur: [
         { q: 'Does Tagtout connect to my YouTube account?', a: 'Never. No password, no access to your channel: everything comes from public videos, their tagged products and their views.' },

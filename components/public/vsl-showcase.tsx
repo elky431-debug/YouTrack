@@ -1,5 +1,6 @@
 import { ProductCardCompact } from '@/components/landing/product-card-compact';
 import type { Locale } from '@/lib/db/types';
+import type { Parcours } from '@/lib/landing/parcours';
 import type { LandingCard } from '@/lib/landing-cards';
 import { cardRows, DURATIONS } from '@/lib/landing/rows';
 import { VslPlayer, type VslTexts } from './vsl-player';
@@ -15,8 +16,10 @@ export function VslShowcase({
   label,
   notice,
   vsl,
+  espace,
   cardLabels,
 }: {
+  espace: Parcours;
   cards: LandingCard[];
   locale: Locale;
   label: string;
@@ -50,7 +53,7 @@ export function VslShowcase({
         {/* Vidéo centrée sur la pile de cartes ; seule elle reçoit les clics dans sa zone. */}
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
           <div className="vsl-frame pointer-events-auto">
-            <VslPlayer texts={vsl} />
+            <VslPlayer texts={vsl} espace={espace} />
           </div>
         </div>
       </div>
