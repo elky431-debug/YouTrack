@@ -1,0 +1,326 @@
+[
+ {
+  "id": "illustration-01",
+  "image": "/landing/produits/01.webp",
+  "category": "Beauté",
+  "name": {
+   "fr": "Parfum homme Papillon 50 ml",
+   "en": "Papillon men's perfume 50 ml"
+  }
+ },
+ {
+  "id": "illustration-02",
+  "image": "/landing/produits/02.webp",
+  "category": "High-tech",
+  "name": {
+   "fr": "Câble pliable USB-C avec support",
+   "en": "Foldable USB-C cable with stand"
+  }
+ },
+ {
+  "id": "illustration-03",
+  "image": "/landing/produits/03.webp",
+  "category": "Mode",
+  "name": {
+   "fr": "Manteau Luna",
+   "en": "Luna coat"
+  }
+ },
+ {
+  "id": "illustration-04",
+  "image": "/landing/produits/04.webp",
+  "category": "Enfants",
+  "name": {
+   "fr": "Tapis de jeu bébé pliable rembourré",
+   "en": "Foldable padded baby play mat"
+  }
+ },
+ {
+  "id": "illustration-05",
+  "image": "/landing/produits/05.webp",
+  "category": "Maison",
+  "name": {
+   "fr": "Étendoir vertical pliable quatre niveaux",
+   "en": "Four-tier foldable drying rack"
+  }
+ },
+ {
+  "id": "illustration-06",
+  "image": "/landing/produits/06.webp",
+  "category": "Animaux",
+  "name": {
+   "fr": "Bac à litière avec stérilisation UV",
+   "en": "Litter box with UV sterilisation"
+  }
+ },
+ {
+  "id": "illustration-07",
+  "image": "/landing/produits/07.webp",
+  "category": "Sport",
+  "name": {
+   "fr": "Bonnet de sport noir FK Wind",
+   "en": "FK Wind black sports beanie"
+  }
+ },
+ {
+  "id": "illustration-08",
+  "image": "/landing/produits/08.webp",
+  "category": "Beauté",
+  "name": {
+   "fr": "Correcteur effet liftant NYX",
+   "en": "NYX lifting concealer"
+  }
+ },
+ {
+  "id": "illustration-09",
+  "image": "/landing/produits/09.webp",
+  "category": "High-tech",
+  "name": {
+   "fr": "Aspirateur portable USB 3-en-1",
+   "en": "3-in-1 USB handheld vacuum"
+  }
+ },
+ {
+  "id": "illustration-10",
+  "image": "/landing/produits/10.webp",
+  "category": "Mode",
+  "name": {
+   "fr": "Ensemble noir et blanc authentique",
+   "en": "Black and white tracksuit set"
+  }
+ },
+ {
+  "id": "illustration-11",
+  "image": "/landing/produits/11.webp",
+  "category": "Enfants",
+  "name": {
+   "fr": "Kit d’essai de couches",
+   "en": "Diaper trial kit"
+  }
+ },
+ {
+  "id": "illustration-12",
+  "image": "/landing/produits/12.webp",
+  "category": "Maison",
+  "name": {
+   "fr": "Calendrier de l’Avent mochi squishy",
+   "en": "Squishy mochi Advent calendar"
+  }
+ },
+ {
+  "id": "illustration-13",
+  "image": "/landing/produits/13.webp",
+  "category": "Animaux",
+  "name": {
+   "fr": "Support réglable pour gamelles de chat",
+   "en": "Adjustable cat bowl stand"
+  }
+ },
+ {
+  "id": "illustration-14",
+  "image": "/landing/produits/14.webp",
+  "category": "Sport",
+  "name": {
+   "fr": "Bande de résistance avec pédales",
+   "en": "Resistance band with pedals"
+  }
+ },
+ {
+  "id": "illustration-15",
+  "image": "/landing/produits/15.webp",
+  "category": "Beauté",
+  "name": {
+   "fr": "Lingettes intimes Rose Mystik",
+   "en": "Rose Mystik intimate wipes"
+  }
+ },
+ {
+  "id": "illustration-16",
+  "image": "/landing/produits/16.webp",
+  "category": "High-tech",
+  "name": {
+   "fr": "Console portable rétro X9",
+   "en": "X9 retro handheld console"
+  }
+ },
+ {
+  "id": "illustration-17",
+  "image": "/landing/produits/17.webp",
+  "category": "Mode",
+  "name": {
+   "fr": "Manteau long en fausse fourrure",
+   "en": "Long faux fur coat"
+  }
+ },
+ {
+  "id": "illustration-18",
+  "image": "/landing/produits/18.webp",
+  "category": "Enfants",
+  "name": {
+   "fr": "Brosse à dents bébé en U",
+   "en": "U-shaped baby toothbrush"
+  }
+ },
+ {
+  "id": "illustration-19",
+  "image": "/landing/produits/19.webp",
+  "category": "Maison",
+  "name": {
+   "fr": "Spray nettoyant multi-usages Mr Proper",
+   "en": "Mr Proper multi-purpose spray"
+  }
+ },
+ {
+  "id": "illustration-20",
+  "image": "/landing/produits/20.webp",
+  "category": "Animaux",
+  "name": {
+   "fr": "Bac à litière inox avec couvercle",
+   "en": "Covered stainless steel litter box"
+  }
+ },
+ {
+  "id": "illustration-21",
+  "image": "/landing/produits/21.webp",
+  "category": "Sport",
+  "name": {
+   "fr": "Bande de résistance avec pédales",
+   "en": "Resistance band with pedals"
+  }
+ },
+ {
+  "id": "illustration-22",
+  "image": "/landing/produits/22.webp",
+  "category": "Beauté",
+  "name": {
+   "fr": "Trio eaux de parfum 50 ml",
+   "en": "Trio of 50 ml eaux de parfum"
+  }
+ },
+ {
+  "id": "illustration-23",
+  "image": "/landing/produits/23.webp",
+  "category": "High-tech",
+  "name": {
+   "fr": "Console portable rétro SF3500",
+   "en": "SF3500 retro handheld console"
+  }
+ },
+ {
+  "id": "illustration-24",
+  "image": "/landing/produits/24.webp",
+  "category": "Mode",
+  "name": {
+   "fr": "Jean taille haute coupe droite",
+   "en": "High-waisted straight-leg jeans"
+  }
+ },
+ {
+  "id": "illustration-25",
+  "image": "/landing/produits/25.webp",
+  "category": "Enfants",
+  "name": {
+   "fr": "Peluche Coranique interactive",
+   "en": "Interactive Quran plush toy"
+  }
+ },
+ {
+  "id": "illustration-26",
+  "image": "/landing/produits/26.webp",
+  "category": "Maison",
+  "name": {
+   "fr": "Adoucissant Lenor Spring Awakening",
+   "en": "Lenor Spring Awakening softener"
+  }
+ },
+ {
+  "id": "illustration-27",
+  "image": "/landing/produits/27.webp",
+  "category": "Animaux",
+  "name": {
+   "fr": "Fontaine automatique AquaFlow pour animaux",
+   "en": "AquaFlow automatic pet fountain"
+  }
+ },
+ {
+  "id": "illustration-28",
+  "image": "/landing/produits/28.webp",
+  "category": "Sport",
+  "name": {
+   "fr": "Projecteur solaire rechargeable magnétique",
+   "en": "Magnetic rechargeable solar floodlight"
+  }
+ },
+ {
+  "id": "illustration-29",
+  "image": "/landing/produits/29.webp",
+  "category": "Beauté",
+  "name": {
+   "fr": "Parfum AYAT 50 ml",
+   "en": "AYAT perfume 50 ml"
+  }
+ },
+ {
+  "id": "illustration-30",
+  "image": "/landing/produits/30.webp",
+  "category": "High-tech",
+  "name": {
+   "fr": "Bracelet connecté de suivi sportif",
+   "en": "Fitness tracker band"
+  }
+ },
+ {
+  "id": "illustration-31",
+  "image": "/landing/produits/31.webp",
+  "category": "Mode",
+  "name": {
+   "fr": "Cagoule en maille",
+   "en": "Knitted balaclava"
+  }
+ },
+ {
+  "id": "illustration-32",
+  "image": "/landing/produits/32.webp",
+  "category": "Enfants",
+  "name": {
+   "fr": "Tire-lait mains libres Momcozy S9 Pro",
+   "en": "Momcozy S9 Pro hands-free breast pump"
+  }
+ },
+ {
+  "id": "illustration-33",
+  "image": "/landing/produits/33.webp",
+  "category": "Maison",
+  "name": {
+   "fr": "Lessive liquide Dash 2 en 1",
+   "en": "Dash 2-in-1 liquid detergent"
+  }
+ },
+ {
+  "id": "illustration-34",
+  "image": "/landing/produits/34.webp",
+  "category": "Animaux",
+  "name": {
+   "fr": "Balle interactive automatique pour chat",
+   "en": "Automatic interactive cat ball"
+  }
+ },
+ {
+  "id": "illustration-35",
+  "image": "/landing/produits/35.webp",
+  "category": "Sport",
+  "name": {
+   "fr": "Renforceur de préhension avec écran LCD",
+   "en": "Grip strengthener with LCD screen"
+  }
+ },
+ {
+  "id": "illustration-36",
+  "image": "/landing/produits/36.webp",
+  "category": "Beauté",
+  "name": {
+   "fr": "Savon noir traditionnel nigérian",
+   "en": "Traditional Nigerian black soap"
+  }
+ }
+]

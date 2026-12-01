@@ -245,3 +245,160 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ------------------------------------------------------------------------------------------------------------------
+   Accueil façon Tracktout (DECISIONS.md 82-85) : titre à dégradé vivant, onglets de la vitrine, cartes qui défilent
+   derrière la vidéo. Repris de Tracktout, aux couleurs de Tagtout (rouge, blanc, noir).
+   ------------------------------------------------------------------------------------------------------------------ */
+
+/* Fin du grand titre : dégradé rouge qui glisse lentement en boucle (6 s). */
+.text-gradient-live {
+  background-image: linear-gradient(90deg, #e60000, #ff4d4d, #b8000d, #e60000);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: gradient-shift 6s linear infinite;
+}
+@keyframes gradient-shift {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 200% 50%;
+  }
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Barre de progression de l'onglet actif de la vitrine (avance automatique). */
+.tab-progress {
+  transform-origin: left;
+  animation: tab-progress 7s linear forwards;
+}
+@keyframes tab-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Défilé : deux copies de chaque rangée, translation de −50 % en boucle. */
+.marquee-row {
+  display: flex;
+  width: 100%;
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+}
+.marquee-left {
+  animation: marquee-left 65s linear infinite;
+}
+.marquee-right {
+  animation: marquee-right 65s linear infinite;
+}
+@keyframes marquee-left {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes marquee-right {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* Vidéo posée par-dessus des rangées de cartes produits (components/public/vsl-showcase.tsx). Cartes de 240 × 90 px
+   sous 768 px, 300 × 110 px au-delà ; rangées collées, 10 px d'écart. Vidéo : pleine largeur moins 16 px de marge sous
+   768 px, 60 % de l'écran (1000 px au plus) au-delà. Le nombre de rangées suit la hauteur de la vidéo pour que la pile
+   la dépasse d'environ 40 px au-dessus et en dessous (mêmes seuils que Tracktout). */
+.vsl-stage .vsl-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.vsl-stage .vsl-row {
+  height: 90px;
+}
+@media (min-width: 768px) {
+  .vsl-stage .vsl-row {
+    height: 110px;
+  }
+}
+.vsl-stage .vsl-row:nth-child(n + 4) {
+  display: none;
+}
+@media (min-width: 463px) {
+  .vsl-stage .vsl-row:nth-child(4) {
+    display: flex;
+  }
+}
+@media (min-width: 641px) {
+  .vsl-stage .vsl-row:nth-child(5) {
+    display: flex;
+  }
+}
+@media (min-width: 768px) {
+  .vsl-stage .vsl-row:nth-child(n + 4) {
+    display: none;
+  }
+}
+@media (min-width: 895px) {
+  .vsl-stage .vsl-row:nth-child(4) {
+    display: flex;
+  }
+}
+@media (min-width: 1251px) {
+  .vsl-stage .vsl-row:nth-child(5) {
+    display: flex;
+  }
+}
+@media (min-width: 1606px) {
+  .vsl-stage .vsl-row:nth-child(6) {
+    display: flex;
+  }
+}
+.vsl-stage .vsl-frame {
+  width: calc(100vw - 32px);
+}
+@media (min-width: 768px) {
+  .vsl-stage .vsl-frame {
+    width: min(60vw, 1000px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-gradient-live {
+    animation: none;
+  }
+  .tab-progress {
+    animation: none;
+    transform: scaleX(1);
+  }
+  /* Fixe : plus de défilement automatique ni de copie de boucle. */
+  .marquee-track {
+    animation: none !important;
+    transform: none;
+  }
+  .marquee-row {
+    overflow-x: hidden;
+  }
+  .marquee-group[aria-hidden='true'] {
+    display: none;
+  }
+}

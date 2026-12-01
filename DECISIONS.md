@@ -346,3 +346,25 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
     anglais, BOM UTF-8, cellules commençant par = + - @ neutralisées (injection de formules).
 81. **Espion** : limite par niveau (3 analyses par jour en Créateur, 10 en Pro et Marque) ; le budget Apify quotidien de
     l'espion ne change pas (aucune dépense en plus : au-delà du budget, les analyses attendent le lendemain).
+
+## Accueil façon Tracktout (1er décembre 2026)
+
+82. **Accueil repris de Tracktout** (`components/landing/`, `components/public/`) : constellation animée et titre mot par
+    mot (`HeroIntro`, Motion), vidéo posée par-dessus 6 rangées de cartes produits qui défilent (`VslShowcase`, mêmes
+    gabarits et seuils CSS que Tracktout), bandeau de chiffres qui comptent, vitrine à onglets avec fenêtres d'appli
+    animées (`FeaturesSection`, `Showcase`, `DemoWindow`, 11 écrans), offres, FAQ. Couleurs de Tagtout (rouge, blanc,
+    noir), dépendance `motion` ajoutée (même version que Tracktout). Chiffres du bandeau tirés du code (`LIMITS`,
+    `MAX_COMPETITORS`, nombre de marchés), aucun chiffre d'usage.
+83. **Cartes qui défilent** (`lib/landing-cards.ts`, cache d'une heure par marché) : vrais produits Tagtout du marché
+    (classés par vues sur 7 jours, top 5 retiré comme sur Tracktout, photo d'un domaine autorisé qui répond, sans
+    promotion interdite en France, catégories mélangées) dès qu'il y en a 18 ; sinon les 36 photos des cartes de secours
+    de Tracktout, téléchargées une fois et rangées dans `public/landing/produits/` (WebP 192 px, 229 Ko au total), en
+    cartes d'illustration sans aucun chiffre et signalées sous la section. Données d'exemple jamais prises pour réelles.
+84. **Deux parcours** (`lib/landing/parcours.ts`, `components/landing/parcours.tsx`) : « Je suis créateur · Je suis une
+    marque » en haut du héros ; toute la page suit (titre, bénéfices, vidéo, chiffres, vitrine, FAQ, boutons). Choix :
+    `?espace=` puis la mémoire de l'appareil (`tagtout_parcours`), sinon créateur. `/marques` = la même page ouverte sur le
+    parcours Marque (sa propre balise de titre). Lien « Fonctionnalités » du menu du site vers `#comment`.
+85. **Espace vidéo** (`components/public/vsl-player.tsx`) : une vidéo par parcours, lecture au clic avec le son. Tant
+    qu'aucun fichier n'est fourni (`VSL_FILES` à `null`), le cadre est réservé (logo, titre, « Vidéo bientôt disponible »),
+    sans bouton de lecture. Ajouter une vidéo : `public/videos/tagtout-<parcours>.mp4` + miniature, chemins dans
+    `VSL_FILES`, changer `VSL_VERSION`.

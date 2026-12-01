@@ -98,6 +98,21 @@ Page « Mes concurrents » sous Produits gagnants, mise en avant sur l'accueil a
   de créateurs (filtres, fiches, listes, export CSV), liens publics seulement, aucune adresse e-mail.
 - Page « Pour les marques » (`/marques`). Aucun coût Apify ni Nexscope en plus : tout vient de la base.
 
+## Accueil façon Tracktout (1er décembre 2026)
+
+- **Mêmes photos que Tracktout pour les cartes qui défilent** (demande du 1er décembre) : les 36 photos des cartes de
+  secours de Tracktout sont copiées dans Tagtout. Ce sont des produits TikTok Shop : elles sont montrées en cartes
+  d'illustration, sans prix ni chiffres, avec la mention « photos de produits d'exemple ». Dès que la base de production
+  compte 18 vrais produits tagués avec photo (elle est vide aujourd'hui), les cartes passent toutes seules aux vrais
+  produits Tagtout, comme Tracktout le fait avec son radar. À confirmer si tu préfères garder les photos de Tracktout
+  pour toujours.
+- **Vidéo** : aucune vidéo Tagtout n'existe encore ; le cadre est réservé avec « Vidéo bientôt disponible ». Envoie les
+  deux vidéos (créateurs, marques) et je les branche.
+- **Parcours Marque** : `/marques` affiche maintenant l'accueil ouvert sur « Je suis une marque » (même structure que
+  Tracktout avec affilié / vendeur), à la place de la page à part du matin.
+- Noms de chaînes des maquettes inventés (« Maison Malin », « Chez Nina »…), toujours sous l'étiquette « Données
+  d'exemple ».
+
 ## À faire avant le lancement (dans l'ordre du plan)
 
 1. **Tester l'actor Apify sur 10 chaînes** (`npm run apify:test`) : le format de sortie de `s-r/youtube-shopping-scraper`

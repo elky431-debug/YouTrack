@@ -20,11 +20,8 @@ export function SiteHeader({ locale, signedIn = false, links = true }: { locale:
         <Logo />
         {links && (
           <nav aria-label={m.site.nav.siteNav} className="hidden items-center gap-8 text-sm md:flex">
-            <Link href="/#concurrents" className="text-muted transition-colors hover:text-fg">
-              {m.site.nav.competitors}
-            </Link>
-            <Link href="/#espion" className="text-muted transition-colors hover:text-fg">
-              {m.site.nav.spy}
+            <Link href="/#comment" className="text-muted transition-colors hover:text-fg">
+              {m.site.nav.features}
             </Link>
             <Link href="/marques" className="text-muted transition-colors hover:text-fg">
               {m.site.nav.brands}
