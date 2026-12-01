@@ -51,6 +51,10 @@ export function PrivacyEn() {
           Shopping affiliate market. This information is already public; no private data is collected. If you own a channel and no longer
           want it listed, write to the address above: it will be removed and no longer checked.
         </p>
+        <p>
+          The Brand plan (brand radar, creator search, lists) shows the same public information and each channel’s public link. No
+          creator email address or contact detail is collected or shown.
+        </p>
       </section>
       <section>
         <h2>Our processors</h2>
@@ -67,6 +71,10 @@ export function PrivacyEn() {
           <li>Apify: reading public YouTube pages (no data about you).</li>
           <li>Google (YouTube Data API): public channel and video information (no data about you).</li>
           <li>Nexscope: prices, ratings and ranks of Amazon products (no data about you).</li>
+          <li>
+            Anthropic (United States): generates the Short scripts of the Pro plan. Only the product (title, merchant, price,
+            category) and the public titles of the videos that tag it are sent, never your email address or earnings.
+          </li>
         </ul>
         <p>
           Some are located outside the European Union; transfers are covered by the European Commission’s standard contractual clauses or

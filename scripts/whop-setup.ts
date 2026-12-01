@@ -5,11 +5,14 @@ import { env, isWhopConfigured } from '@/lib/env';
 import { ALL_OFFERS } from '@/lib/plans';
 
 /**
- * Crée chez Whop, sans doublon, le produit « Tagtout » et ses quatre offres mensuelles, prix TTC :
- *  - France, en euros : tagtout_mensuel (24,90 €) et fondateur_mensuel (14,90 €) ;
- *  - États-Unis, en dollars : tagtout_monthly_usd (29 $) et founder_monthly_usd (17 $).
- * Avec --webhook=https://… : le webhook des abonnements. Ne modifie jamais une offre existante : un écart est signalé.
- * L'affiliation à 30 % se règle dans le tableau de bord Whop.
+ * Crée ou met à jour chez Whop, sans doublon, le produit « Tagtout » et ses huit offres mensuelles, prix TTC
+ * (`lib/plans.ts`) :
+ *  - France, en euros : tagtout_mensuel (Créateur, 34,99 €), fondateur_mensuel (14,90 €), pro_mensuel (57,99 €),
+ *    marque_mensuel (149 €) ;
+ *  - États-Unis, en dollars : tagtout_monthly_usd (Creator, 39,99 $), founder_monthly_usd (17 $), pro_monthly_usd
+ *    (64,99 $), brand_monthly_usd (169 $).
+ * Une offre existante dont le prix ou le nom a changé est mise à jour (les nouveaux paiements prennent le nouveau prix).
+ * Avec --webhook=https://… : le webhook des abonnements. L'affiliation à 30 % se règle dans le tableau de bord Whop.
  */
 type Loose = Record<string, unknown>;
 
@@ -30,10 +33,14 @@ async function main() {
   const list = await whopRequest<{ data?: Loose[] }>('GET', '/variants', { query: { account_id: accountId, billing_types: ['renewal'], first: 100 } });
   const existing = new Map((list.data ?? []).filter((v) => typeof v.sku === 'string').map((v) => [String(v.sku), v]));
   const TITLES: Record<string, string> = {
-    tagtout_mensuel: 'Tagtout',
+    tagtout_mensuel: 'Créateur',
     fondateur_mensuel: 'Offre fondateur',
-    tagtout_monthly_usd: 'Tagtout (US)',
+    pro_mensuel: 'Pro',
+    marque_mensuel: 'Marque',
+    tagtout_monthly_usd: 'Creator (US)',
     founder_monthly_usd: 'Founder offer (US)',
+    pro_monthly_usd: 'Pro (US)',
+    brand_monthly_usd: 'Brand (US)',
   };
   for (const info of ALL_OFFERS) {
     const currency = info.currency.toLowerCase();
@@ -56,7 +63,22 @@ async function main() {
       });
       console.log(`✓ ${info.sku} créée : ${String(variant!.id)}`);
     }
-    const v = variant!;
+    let v = variant!;
+    const title = TITLES[info.sku] ?? info.sku;
+    const samePrice = toCents(v.renewal_price) === info.priceCents && String(v.currency).toLowerCase() === currency;
+    if (!samePrice || v.title !== title) {
+      if (String(v.currency).toLowerCase() !== currency) {
+        console.log(`✗ ${info.sku} : devise ${String(v.currency)} au lieu de ${currency}, à corriger dans le tableau de bord Whop.`);
+        continue;
+      }
+      try {
+        v = await whopRequest('PATCH', `/variants/${encodeURIComponent(String(v.id))}`, { body: { title, renewal_price: info.priceCents / 100, override_tax_type: 'inclusive' } });
+        console.log(`✓ ${info.sku} mise à jour : ${title}, ${info.priceCents / 100} ${currency}`);
+      } catch (error) {
+        console.log(`✗ ${info.sku} : mise à jour refusée par Whop (${error instanceof Error ? error.message : String(error)}). Change le prix à ${info.priceCents / 100} ${currency} dans le tableau de bord Whop.`);
+        continue;
+      }
+    }
     const ok = toCents(v.renewal_price) === info.priceCents && String(v.currency).toLowerCase() === currency;
     console.log(`${ok ? '✓' : '✗'} ${info.sku} · ${String(v.renewal_price)} ${String(v.currency)}${ok ? '' : ` (attendu ${info.priceCents / 100} ${currency})`}`);
   }

@@ -42,7 +42,8 @@ function isFresh(channel: Channel, now: Date): boolean {
  * base. Sinon : ses 10 dernières vidéos sont lues gratuitement (API YouTube Data) et seules celles jamais scannées
  * partent chez Apify, en un passage. Renvoie l'identifiant de la chaîne (la page de résultats suit l'analyse).
  */
-export async function requestChannelScan(repo: Repo, userId: string, input: string, now = new Date(), market: Market = DEFAULT_MARKET): Promise<string> {
+/** `dailyLimit` : analyses de nouvelles chaînes par 24 heures (3 en Créateur, 10 en Pro et Marque : `lib/entitlements.ts`). */
+export async function requestChannelScan(repo: Repo, userId: string, input: string, now = new Date(), market: Market = DEFAULT_MARKET, dailyLimit = SPY_DAILY_LIMIT): Promise<string> {
   const ref = parseChannelUrl(input);
   if (!ref) throw new SpyError('Adresse de chaîne non reconnue. Colle un lien du type youtube.com/@pseudo ou youtube.com/channel/UC…', 'adresse');
   const provider = getProvider();
@@ -95,8 +96,8 @@ export async function requestChannelScan(repo: Repo, userId: string, input: stri
   }
 
   const since = new Date(now.getTime() - 24 * 3_600_000).toISOString();
-  if ((await repo.listChannelScans(userId, since)).length >= SPY_DAILY_LIMIT) {
-    throw new SpyError(`Tu as lancé ${SPY_DAILY_LIMIT} analyses de nouvelles chaînes ces dernières 24 heures. Réessaie plus tard (les chaînes déjà analysées restent consultables).`, 'quota');
+  if ((await repo.listChannelScans(userId, since)).length >= dailyLimit) {
+    throw new SpyError(`Tu as lancé ${dailyLimit} analyses de nouvelles chaînes ces dernières 24 heures. Réessaie plus tard (les chaînes déjà analysées restent consultables).`, 'quota');
   }
   const budget = await apifyBudgetLeft(repo, 'espion', now, channel.market ?? market);
   if (budget < 0.01) {

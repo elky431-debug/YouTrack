@@ -12,6 +12,10 @@ import type {
   EmailPreferences,
   CronRun,
   DailyView,
+  AiScript,
+  BrandTracker,
+  CreatorList,
+  CreatorListItem,
   DatabaseSize,
   Earning,
   EarningInput,
@@ -77,6 +81,10 @@ export interface LocalData {
   channel_candidates: ChannelCandidate[];
   email_preferences: EmailPreferences[];
   email_digests: EmailDigest[];
+  ai_scripts: AiScript[];
+  brand_trackers: BrandTracker[];
+  creator_lists: CreatorList[];
+  creator_list_items: CreatorListItem[];
 }
 
 export function emptyLocalData(): LocalData {
@@ -104,6 +112,10 @@ export function emptyLocalData(): LocalData {
     channel_candidates: [],
     email_preferences: [],
     email_digests: [],
+    ai_scripts: [],
+    brand_trackers: [],
+    creator_lists: [],
+    creator_list_items: [],
   };
 }
 
@@ -471,6 +483,93 @@ export class LocalRepo implements Repo {
   async listDailyViews(options: { videoIds?: string[]; sinceDay?: string }) {
     const ids = options.videoIds ? new Set(options.videoIds) : null;
     return this.read((d) => d.daily_views.filter((r) => (!ids || ids.has(r.video_id)) && (!options.sinceDay || r.day >= options.sinceDay)));
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Offre Pro : scripts Short ; offre Marque : radar et listes de créateurs
+  // ---------------------------------------------------------------------------------------------------------------
+
+  async addAiScript(row: Omit<AiScript, 'id' | 'created_at'>) {
+    const script: AiScript = { ...row, id: randomId(), created_at: new Date().toISOString() };
+    this.write((d) => {
+      d.ai_scripts.push(script);
+    });
+    return script;
+  }
+
+  async listAiScripts(userId: string, options: { productId?: string; limit?: number } = {}) {
+    return this.read((d) =>
+      d.ai_scripts
+        .filter((s) => s.user_id === userId && (!options.productId || s.product_id === options.productId))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .slice(0, options.limit ?? 50),
+    );
+  }
+
+  async countAiScripts(userId: string, sinceIso: string) {
+    return this.read((d) => d.ai_scripts.filter((s) => s.user_id === userId && s.created_at >= sinceIso).length);
+  }
+
+  async listBrandTrackers(userId: string) {
+    return this.read((d) => d.brand_trackers.filter((t) => t.user_id === userId).sort((a, b) => a.created_at.localeCompare(b.created_at)));
+  }
+
+  async listAllBrandTrackers() {
+    return this.read((d) => [...d.brand_trackers]);
+  }
+
+  async saveBrandTracker(row: Omit<BrandTracker, 'id' | 'created_at' | 'updated_at'> & { id?: string }) {
+    const now = new Date().toISOString();
+    return this.write((d) => {
+      const existing = row.id ? d.brand_trackers.find((t) => t.id === row.id && t.user_id === row.user_id) : undefined;
+      if (existing) {
+        Object.assign(existing, { name: row.name, market: row.market, asins: row.asins, keywords: row.keywords, kind: row.kind, updated_at: now });
+        return { ...existing };
+      }
+      const created: BrandTracker = { ...row, id: randomId(), created_at: now, updated_at: now };
+      d.brand_trackers.push(created);
+      return created;
+    });
+  }
+
+  async deleteBrandTracker(userId: string, id: string) {
+    this.write((d) => {
+      d.brand_trackers = d.brand_trackers.filter((t) => !(t.user_id === userId && t.id === id));
+    });
+  }
+
+  async listCreatorLists(userId: string) {
+    return this.read((d) =>
+      d.creator_lists
+        .filter((l) => l.user_id === userId)
+        .sort((a, b) => a.created_at.localeCompare(b.created_at))
+        .map((l) => ({ ...l, items: d.creator_list_items.filter((i) => i.list_id === l.id) })),
+    );
+  }
+
+  async createCreatorList(userId: string, name: string) {
+    const list: CreatorList = { id: randomId(), user_id: userId, name, created_at: new Date().toISOString() };
+    this.write((d) => {
+      d.creator_lists.push(list);
+    });
+    return list;
+  }
+
+  async deleteCreatorList(userId: string, listId: string) {
+    this.write((d) => {
+      const owned = d.creator_lists.some((l) => l.id === listId && l.user_id === userId);
+      if (!owned) return;
+      d.creator_lists = d.creator_lists.filter((l) => l.id !== listId);
+      d.creator_list_items = d.creator_list_items.filter((i) => i.list_id !== listId);
+    });
+  }
+
+  async setCreatorInList(userId: string, listId: string, channelId: string, inList: boolean) {
+    this.write((d) => {
+      if (!d.creator_lists.some((l) => l.id === listId && l.user_id === userId)) return;
+      d.creator_list_items = d.creator_list_items.filter((i) => !(i.list_id === listId && i.channel_id === channelId));
+      if (inList) d.creator_list_items.push({ list_id: listId, channel_id: channelId, added_at: new Date().toISOString() });
+    });
   }
 
   async deleteDailyViewsBefore(day: string) {

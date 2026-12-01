@@ -43,14 +43,24 @@ export function TermsEn() {
         <h2>3. Plans and prices</h2>
         <ul>
           <li>
-            <strong>Tagtout</strong>: {formatPlanPrice('tagtout', 'US', 'en')} per month (United States) or {formatPlanPrice('tagtout', 'FR', 'en')} per
-            month (France), every feature.
+            <strong>Creator</strong>: {formatPlanPrice('tagtout', 'US', 'en')} per month (United States) or {formatPlanPrice('tagtout', 'FR', 'en')} per
+            month (France): my competitors, winning products, channel spy (3 analyses per day), earnings tracking, competitor alerts.
           </li>
           <li>
             <strong>Founder offer</strong>: {formatPlanPrice('fondateur', 'US', 'en')} per month (United States) or{' '}
-            {formatPlanPrice('fondateur', 'FR', 'en')} per month (France), the same features, limited to the first {PLANS.fondateur.seats}{' '}
+            {formatPlanPrice('fondateur', 'FR', 'en')} per month (France), the Creator features, limited to the first {PLANS.fondateur.seats}{' '}
             subscriptions in each country. The founder price is guaranteed as long as the subscription is not canceled; after a
-            cancellation, a new subscription is at the current Tagtout price.
+            cancellation, a new subscription is at the current Creator price.
+          </li>
+          <li>
+            <strong>Pro</strong>: {formatPlanPrice('pro', 'US', 'en')} per month (United States) or {formatPlanPrice('pro', 'FR', 'en')} per month
+            (France): the Creator plan, plus “taking off” alerts, the AI Short script generator (30 scripts per month), channel spy with
+            10 analyses per day and CSV export of lists.
+          </li>
+          <li>
+            <strong>Brand</strong>: {formatPlanPrice('marque', 'US', 'en')} per month (United States) or {formatPlanPrice('marque', 'FR', 'en')} per
+            month (France): the Pro plan, plus the brand radar (tracked products and up to 5 competitors) and creator search. Only public
+            information about channels is shown; no creator email address is collected.
           </li>
         </ul>
         <p>

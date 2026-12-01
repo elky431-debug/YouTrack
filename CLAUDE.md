@@ -89,6 +89,11 @@ ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on
   `DECISIONS.md` 66-67). **Promotion interdite en France** (réglage `promotion_interdite_fr`, nicotine par défaut,
   `DECISIONS.md` 68) : badge rouge (`ProductFlagBadge`, `productFlags`), exclus des produits gagnants FR
   (`RankingFilters.exclude`) et du top Nexscope, visibles ailleurs.
+- **Offres** (`DECISIONS.md` 75-81, migration 0010) : Créateur (`tagtout`, `fondateur`), Pro, Marque ; droits dans
+  `lib/entitlements.ts` (`viewer.tier`, `viewer.limits`), toujours vérifiés côté serveur. Pro : scripts Short IA
+  (`lib/ai/scripts.ts`, SDK Anthropic, `ANTHROPIC_API_KEY`), produits qui décollent (`lib/trending.ts`, résumé du jour),
+  espion 10 par jour, export CSV (`/api/export/<liste>`). Marque : radar (`lib/brand-radar.ts`, `/app/marque`), recherche
+  de créateurs (`lib/creators.ts`, `/app/createurs`, listes), page publique `/marques`. Aucun coût Apify ni Nexscope.
 - Calculs purs et testés : `lib/gains.ts` (vues gagnées 7/30 j), `lib/ranking.ts` (classement, fiche, espion),
   `lib/csv.ts` (import des gains), `lib/earnings.ts`, `lib/merchants.ts`, `lib/categories.ts`.
 - Paiement : Whop (`lib/billing/whop.ts`, webhook `/api/whop/webhook`), offres dans `lib/plans.ts` ; simulé en local.

@@ -210,15 +210,11 @@ export default async function Home({ searchParams }: { searchParams: { pays?: st
               locale={locale}
               market={market}
               foundersLeft={foundersLeft}
-              action={(plan, disabled) =>
-                disabled ? (
-                  <span className="btn-secondary w-full opacity-60">{m.pricing.full}</span>
-                ) : (
-                  <LinkButton href={cta} variant={plan === 'fondateur' ? 'primary' : 'secondary'} className="w-full" arrow={plan === 'fondateur'}>
-                    {plan === 'fondateur' ? m.pricing.takeFounder : m.pricing.takeTagtout}
-                  </LinkButton>
-                )
-              }
+              action={(plan, { featured }) => (
+                <LinkButton href={plan === 'marque' ? '/marques' : cta} variant={featured ? 'primary' : 'secondary'} className="w-full" arrow={featured}>
+                  {m.pricing.take[plan]}
+                </LinkButton>
+              )}
             />
           </div>
         </section>

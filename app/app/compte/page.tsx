@@ -140,6 +140,11 @@ export default async function AccountPage({ searchParams }: { searchParams: { ge
                 <SubmitButton className="btn-secondary">{t.cancelLocal}</SubmitButton>
               </form>
             )}
+            {viewer.tier !== 'marque' && (
+              <Link href="/abonnement" className="btn-ghost">
+                {t.changePlan}
+              </Link>
+            )}
           </div>
           {plan === 'fondateur' && <p className="mt-4 text-xs text-muted">{t.founder}</p>}
         </section>

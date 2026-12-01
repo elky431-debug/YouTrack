@@ -9,6 +9,10 @@ import type {
   ChannelScan,
   CronRun,
   DailyView,
+  AiScript,
+  BrandTracker,
+  CreatorList,
+  CreatorListItem,
   DatabaseSize,
   Earning,
   EarningInput,
@@ -131,6 +135,23 @@ export interface Repo {
 
   /** Tous les concurrents surveillés, tous abonnés confondus (résumés e-mail). */
   listAllWatchedCompetitors(): Promise<WatchedCompetitor[]>;
+
+  // Offre Pro : scripts Short générés par IA
+  addAiScript(row: Omit<AiScript, 'id' | 'created_at'>): Promise<AiScript>;
+  listAiScripts(userId: string, options?: { productId?: string; limit?: number }): Promise<AiScript[]>;
+  /** Scripts générés depuis `sinceIso` (quota du mois). */
+  countAiScripts(userId: string, sinceIso: string): Promise<number>;
+
+  // Offre Marque : radar marque et listes de créateurs
+  listBrandTrackers(userId: string): Promise<BrandTracker[]>;
+  listAllBrandTrackers(): Promise<BrandTracker[]>;
+  saveBrandTracker(row: Omit<BrandTracker, 'id' | 'created_at' | 'updated_at'> & { id?: string }): Promise<BrandTracker>;
+  deleteBrandTracker(userId: string, id: string): Promise<void>;
+  listCreatorLists(userId: string): Promise<Array<CreatorList & { items: CreatorListItem[] }>>;
+  createCreatorList(userId: string, name: string): Promise<CreatorList>;
+  deleteCreatorList(userId: string, listId: string): Promise<void>;
+  /** Ajoute ou retire une chaîne d'une liste de l'abonné (sans effet sur la liste d'un autre). */
+  setCreatorInList(userId: string, listId: string, channelId: string, inList: boolean): Promise<void>;
 
   // E-mails (alertes des concurrents)
   getEmailPreferences(userId: string): Promise<EmailPreferences | null>;

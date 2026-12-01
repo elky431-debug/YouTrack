@@ -5,6 +5,8 @@ import { notFound } from 'next/navigation';
 import { AppearanceChart } from '@/components/charts/appearance-chart';
 import { SaveButton } from '@/components/products/save-button';
 import { ProductFlagBadge, ProductFlagNotice } from '@/components/products/product-flags';
+import { ScriptCard, ScriptGenerator, type ScriptLabels } from '@/components/products/script-generator';
+import { LinkButton } from '@/components/ui/button';
 import { FormatBadge } from '@/components/ui/format-badge';
 import { Rating } from '@/components/ui/rating';
 import { Stat } from '@/components/ui/stat';
@@ -13,7 +15,7 @@ import { ProductThumb, VideoThumb } from '@/components/ui/thumb';
 import { requireSubscriber } from '@/lib/auth/session';
 import { getCatalog } from '@/lib/catalog';
 import { estimateGainPerSale, getCommissionRates } from '@/lib/commission';
-import { addDays, dayOf, parisDay } from '@/lib/dates';
+import { addDays, dayOf, monthStartIso, parisDay } from '@/lib/dates';
 import { getRepo } from '@/lib/db';
 import { toMarket } from '@/lib/markets';
 import { appearanceCurve, productVideos, productViewsPerDay, snapshotDays, viewsPerDay } from '@/lib/ranking';
@@ -40,6 +42,24 @@ export default async function ProductPage({ params, searchParams }: { params: { 
   const market = toMarket(product.market ?? viewer.market);
   const [catalog, saved, rates, flagRules] = await Promise.all([getCatalog(market), repo.listSavedProducts(viewer.user.id), getCommissionRates(repo, market), getFlagRules(repo)]);
   const flags = productFlags(product, market, flagRules);
+  const scriptLimit = viewer.limits.scriptsPerMonth;
+  const [scriptsUsed, previousScripts] =
+    scriptLimit > 0
+      ? await Promise.all([repo.countAiScripts(viewer.user.id, new Date(monthStartIso()).toISOString()), repo.listAiScripts(viewer.user.id, { productId: product.id, limit: 3 })])
+      : [0, []];
+  const sc = m.scripts;
+  const scriptLabels: ScriptLabels = {
+    generate: sc.generate,
+    generating: sc.generating,
+    hook: sc.hook,
+    beats: sc.beats,
+    description: sc.description,
+    copy: sc.copy,
+    copied: sc.copied,
+    simulated: sc.simulated,
+    previous: sc.previous,
+    review: sc.review,
+  };
   // Promotion interdite en France : pas de gain estimé (rien qui pousse à le promouvoir).
   const gain = flags.prohibited ? null : estimateGainPerSale(product, rates);
   const flagged = Boolean(flags.prohibited || flags.sensitive);
@@ -130,6 +150,40 @@ export default async function ProductPage({ params, searchParams }: { params: { 
             </p>
           </section>
         )
+      )}
+
+      {/* Offre Pro : script Short par IA (jamais pour un produit à la promotion interdite en France). */}
+      {!flags.prohibited && (
+        <section className="mb-6 rounded-2xl border border-line bg-bg p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold">{sc.title}</h2>
+              <p className="mt-1 max-w-2xl text-sm text-muted">{scriptLimit > 0 ? sc.intro : sc.locked}</p>
+            </div>
+            {scriptLimit > 0 && <span className="rounded-full bg-surface px-3 py-1 text-xs font-semibold tabular-nums text-muted">{sc.quota(scriptsUsed, scriptLimit)}</span>}
+          </div>
+          <div className="mt-5">
+            {scriptLimit > 0 ? (
+              <div className="space-y-5">
+                <ScriptGenerator productId={product.id} labels={scriptLabels} />
+                {previousScripts.length > 0 && (
+                  <div>
+                    <h3 className="mb-3 text-sm font-semibold">{sc.previous}</h3>
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      {previousScripts.map((s) => (
+                        <ScriptCard key={s.id} script={s} labels={scriptLabels} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <LinkButton href="/abonnement" variant="secondary" size="sm" arrow>
+                {m.pricing.upgrade(m.pricing.plans.pro.name)}
+              </LinkButton>
+            )}
+          </div>
+        </section>
       )}
 
       <section className="overflow-hidden rounded-2xl border border-line bg-bg">

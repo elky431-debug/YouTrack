@@ -11,7 +11,6 @@ import { getRepo } from '@/lib/db';
 import type { Catalog, Channel } from '@/lib/db/types';
 import type { Formatters } from '@/lib/format';
 import { messages, type Messages } from '@/lib/i18n';
-import { SPY_DAILY_LIMIT } from '@/lib/jobs/spy';
 import { viewerContext } from '@/lib/viewer-i18n';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -68,14 +67,15 @@ export default async function SpyPage() {
     .filter((c): c is Channel => Boolean(c))
     .slice(0, 12);
   const watched = catalog.channels.filter((c) => c.watched).sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
-  const left = Math.max(0, SPY_DAILY_LIMIT - recentScans.length);
+  const limit = viewer.limits.spyPerDay;
+  const left = Math.max(0, limit - recentScans.length);
 
   return (
     <>
       <PageHeader eyebrow={t.eyebrow} title={t.title} description={t.description} />
       <section className="mb-6 rounded-2xl border border-line bg-bg p-6">
         <SpyForm labels={{ label: t.label, placeholder: t.placeholder, submit: t.submit, analysing: t.analysing }} />
-        <p className="mt-3 text-xs text-muted">{t.help(left, SPY_DAILY_LIMIT)}</p>
+        <p className="mt-3 text-xs text-muted">{t.help(left, limit)}</p>
       </section>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="overflow-hidden rounded-2xl border border-line bg-bg">

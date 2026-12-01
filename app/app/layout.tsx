@@ -6,6 +6,7 @@ import { unseenNewsCount } from '@/lib/competitors';
 import { hasSampleData } from '@/lib/data/sample';
 import { getRepo } from '@/lib/db';
 import { messages } from '@/lib/i18n';
+import { isPaidPlan } from '@/lib/plans';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // Pastille « Mes concurrents » : nouvelles vidéos avec produits de ses concurrents surveillés, pas encore vues.
   const news = unseenNewsCount(catalog, watched);
   const plans = messages(viewer.locale).nav.plan;
-  const plan = viewer.isAdmin ? plans.admin : viewer.freeAccess ? plans.free : viewer.profile.plan === 'fondateur' ? plans.fondateur : plans.tagtout;
+  const own = viewer.profile.plan;
+  const plan = viewer.isAdmin ? plans.admin : viewer.freeAccess && !isPaidPlan(own) ? plans.free : isPaidPlan(own) ? plans[own] : plans.tagtout;
   return (
     <AppShell
       user={{ email: viewer.user.email, initial: (viewer.user.email[0] ?? '?').toUpperCase(), plan }}
@@ -24,6 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       badges={{ '/app/concurrents': news }}
       locale={viewer.locale}
       market={viewer.market}
+      brandTools={viewer.limits.brandRadar}
     >
       {children}
     </AppShell>

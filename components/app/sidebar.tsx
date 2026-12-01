@@ -1,6 +1,6 @@
 'use client';
 
-import { Bookmark, LogOut, Menu, ScanSearch, Shield, Swords, TrendingUp, UserRound, Wallet, X, type LucideIcon } from 'lucide-react';
+import { Bookmark, LogOut, Menu, Radar, ScanSearch, Shield, Swords, TrendingUp, UserRound, UsersRound, Wallet, X, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -12,6 +12,8 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   products: TrendingUp,
   competitors: Swords,
   spy: ScanSearch,
+  brand: Radar,
+  creators: UsersRound,
   earnings: Wallet,
   saved: Bookmark,
   account: UserRound,

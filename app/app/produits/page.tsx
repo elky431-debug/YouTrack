@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { RankingFiltersBar } from '@/components/products/filters';
 import { SaveButton } from '@/components/products/save-button';
+import { ExportButton } from '@/components/products/export-button';
 import { ProductFlagBadge } from '@/components/products/product-flags';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Missing } from '@/components/ui/missing';
@@ -99,10 +100,18 @@ export default async function WinningProductsPage({ searchParams }: { searchPara
         </EmptyState>
       ) : (
         <>
-          <p className="mb-3 text-sm text-muted">
-            {t.count(f.number(ranked.length), ranked.length)}
-            {ranked.length > shown.length ? ` · ${t.shown(shown.length)}` : ''}
-          </p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted">
+              {t.count(f.number(ranked.length), ranked.length)}
+              {ranked.length > shown.length ? ` · ${t.shown(shown.length)}` : ''}
+            </p>
+            <ExportButton
+              href={`/api/export/produits?${new URLSearchParams(Object.entries(searchParams).flatMap(([k, v]) => (typeof v === 'string' ? [[k, v]] : []))).toString()}`}
+              allowed={viewer.limits.csvExport}
+              label={m.exports.button}
+              locked={m.exports.locked}
+            />
+          </div>
           {/* Tableau (ordinateur) */}
           <div className="hidden overflow-hidden rounded-2xl border border-line bg-bg md:block">
             <table className="w-full">

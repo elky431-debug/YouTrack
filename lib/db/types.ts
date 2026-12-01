@@ -2,7 +2,7 @@
 
 import type { Market } from '@/lib/markets';
 
-export type PlanId = 'aucun' | 'tagtout' | 'fondateur';
+export type PlanId = 'aucun' | 'tagtout' | 'fondateur' | 'pro' | 'marque';
 export type PaidPlanId = Exclude<PlanId, 'aucun'>;
 
 export type Locale = 'fr' | 'en';
@@ -257,4 +257,55 @@ export interface EmailDigest {
   message: string | null;
   created_at: string;
   sent_at: string | null;
+}
+
+/** Script Short généré par IA (offre Pro). */
+export interface ScriptBeat {
+  /** Repère de temps, par exemple « 0-3 s ». */
+  time: string;
+  text: string;
+}
+export interface AiScriptContent {
+  hook: string;
+  beats: ScriptBeat[];
+  description: string;
+  /** Exemple sans IA (mode local sans clé). */
+  simulated?: boolean;
+}
+export interface AiScript {
+  id: string;
+  user_id: string;
+  product_id: string | null;
+  product_title: string;
+  locale: Locale;
+  content: AiScriptContent;
+  model: string | null;
+  created_at: string;
+}
+
+/** Radar marque (offre Marque) : la marque elle-même ou un concurrent, reconnus par ASIN ou mot-clé. */
+export type BrandTrackerKind = 'marque' | 'concurrent';
+export interface BrandTracker {
+  id: string;
+  user_id: string;
+  kind: BrandTrackerKind;
+  name: string;
+  market: Market;
+  asins: string[];
+  keywords: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+/** Liste de créateurs (offre Marque) : chaînes publiques seulement. */
+export interface CreatorList {
+  id: string;
+  user_id: string;
+  name: string;
+  created_at: string;
+}
+export interface CreatorListItem {
+  list_id: string;
+  channel_id: string;
+  added_at: string;
 }

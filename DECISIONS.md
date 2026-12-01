@@ -314,3 +314,35 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
     l'envoi intégré ne sert que les membres de l'organisation Supabase (2 e-mails par heure) : brancher Resend en SMTP
     avant l'ouverture. Mode local : comptes et empreintes scrypt dans la base JSON, comptes de démo du seed avec le mot
     de passe `tagtout-local`, lien de réinitialisation affiché à l'écran.
+
+## Offres Créateur, Pro et Marque (1er décembre 2026)
+
+75. **Trois niveaux** (`lib/plans.ts`, `lib/entitlements.ts`) : Créateur (`tagtout`, identifiant gardé pour les abonnements
+    existants, et `fondateur`), Pro (`pro`), Marque (`marque`). Droits vérifiés côté serveur par `viewer.tier` et
+    `viewer.limits` (pages, actions, export, résumé quotidien). Plusieurs abonnements : le plus haut niveau l'emporte.
+    Admin = Marque ; accès offert = Pro. Un abonné peut prendre une offre supérieure depuis `/abonnement` (seules les
+    offres au-dessus de la sienne y sont proposées). Migration 0010 : nouvelles valeurs de plan, tables `ai_scripts`,
+    `brand_trackers`, `creator_lists`, `creator_list_items` (RLS sans règle : serveur seulement).
+76. **Scripts Short par IA** (`lib/ai/scripts.ts`, offre Pro, 30 par mois) : SDK officiel `@anthropic-ai/sdk`, modèle
+    `claude-opus-5-5` (`ANTHROPIC_MODEL`), effort `medium`, sortie JSON validée par Zod (`betaZodOutputFormat`), repli
+    serveur en cas de refus (`fallbacks: 'default'`). Données envoyées : produit (titre, marchand, prix, catégorie, note)
+    et titres des vidéos qui le taguent, les plus vues d'abord (les descriptions des vidéos ne sont pas relevées). La
+    mention « Publicité » (France) ou « #ad » (États-Unis) est imposée en tête de description et rajoutée si l'IA l'oublie.
+    Aucun script pour un produit à la promotion interdite en France. Sans clé : script d'exemple signalé en local,
+    indisponible en ligne. Quota compté depuis le 1er du mois (heure de Paris).
+77. **Produits qui décollent** (`lib/trending.ts`, offre Pro) : 3 créateurs atteints alors qu'il y en avait moins 48 h
+    avant, ou vues des mêmes vidéos doublées en 48 h (relevés de vues de l'API YouTube, 1 000 vues au moins avant).
+    Calcul une fois par jour et par pays (`decolle:<pays>:<jour>`), 10 produits au plus, un produit signalé une fois par
+    semaine, envoyé dans le résumé e-mail du jour (toujours un seul e-mail par jour).
+78. **Radar marque** (`lib/brand-radar.ts`, offre Marque) : la marque et 5 concurrents au plus par pays, reconnus par ASIN
+    (ou lien `/dp/…`) et mots-clés (mots entiers du titre). Produits, créateurs, vidéos, vues 7 et 30 jours, nouveaux
+    créateurs sur 30 jours ; alerte dans le résumé du jour quand un créateur tague pour la première fois un produit suivi
+    (depuis le résumé précédent, 24 h pour le premier).
+79. **Recherche de créateurs** (`lib/creators.ts`, offre Marque) : chaînes de la base qui taguent des produits ; filtres
+    niche (déduite des produits et titres), pays de la chaîne, vues moyennes des vidéos avec produits, produits tagués,
+    marchand, progression ; fiche créateur, listes, export CSV. Liens publics des chaînes seulement, aucune adresse e-mail.
+80. **Export CSV** (`/api/export/<liste>`, `lib/csv-export.ts`) : Pro et Marque pour produits gagnants (filtres de
+    l'adresse), enregistrés, concurrents ; Marque pour créateurs, listes et radar. Point-virgule en français, virgule en
+    anglais, BOM UTF-8, cellules commençant par = + - @ neutralisées (injection de formules).
+81. **Espion** : limite par niveau (3 analyses par jour en Créateur, 10 en Pro et Marque) ; le budget Apify quotidien de
+    l'espion ne change pas (aucune dépense en plus : au-delà du budget, les analyses attendent le lendemain).

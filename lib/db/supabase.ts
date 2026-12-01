@@ -14,6 +14,10 @@ import type {
   EmailPreferences,
   CronRun,
   DailyView,
+  AiScript,
+  BrandTracker,
+  CreatorList,
+  CreatorListItem,
   DatabaseSize,
   Earning,
   EarningInput,
@@ -324,6 +328,96 @@ export class SupabaseRepo implements Repo {
       ? await this.byIds<Record<string, unknown>>('daily_views', 'video_id', options.videoIds, '*', extra)
       : await this.all<Record<string, unknown>>((from, to) => extra(this.client.from('daily_views').select('*')).order('day').range(from, to), 'vues du jour');
     return rows.map((r) => ({ video_id: String(r.video_id), day: String(r.day), views: Number(r.views) }));
+  }
+
+  async addAiScript(row: Omit<AiScript, 'id' | 'created_at'>) {
+    const { data, error } = await this.client.from('ai_scripts').insert(row).select('*').single();
+    fail('script', error);
+    return data as AiScript;
+  }
+
+  async listAiScripts(userId: string, options: { productId?: string; limit?: number } = {}) {
+    let q = this.client.from('ai_scripts').select('*').eq('user_id', userId);
+    if (options.productId) q = q.eq('product_id', options.productId);
+    const { data, error } = await q.order('created_at', { ascending: false }).limit(options.limit ?? 50);
+    fail('scripts', error);
+    return (data ?? []) as AiScript[];
+  }
+
+  async countAiScripts(userId: string, sinceIso: string) {
+    const { count, error } = await this.client.from('ai_scripts').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', sinceIso);
+    fail('scripts du mois', error);
+    return count ?? 0;
+  }
+
+  async listBrandTrackers(userId: string) {
+    const { data, error } = await this.client.from('brand_trackers').select('*').eq('user_id', userId).order('created_at');
+    fail('radar marque', error);
+    return (data ?? []) as BrandTracker[];
+  }
+
+  async listAllBrandTrackers() {
+    const out: BrandTracker[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await this.client.from('brand_trackers').select('*').range(from, from + 999);
+      fail('radar marque', error);
+      out.push(...((data ?? []) as BrandTracker[]));
+      if (!data || data.length < 1000) return out;
+    }
+  }
+
+  async saveBrandTracker(row: Omit<BrandTracker, 'id' | 'created_at' | 'updated_at'> & { id?: string }) {
+    const now = new Date().toISOString();
+    const { id, ...fields } = row;
+    if (id) {
+      const { data, error } = await this.client.from('brand_trackers').update({ ...fields, updated_at: now }).eq('id', id).eq('user_id', row.user_id).select('*').single();
+      fail('radar marque', error);
+      return data as BrandTracker;
+    }
+    const { data, error } = await this.client.from('brand_trackers').insert({ ...fields, updated_at: now }).select('*').single();
+    fail('radar marque', error);
+    return data as BrandTracker;
+  }
+
+  async deleteBrandTracker(userId: string, id: string) {
+    const { error } = await this.client.from('brand_trackers').delete().eq('user_id', userId).eq('id', id);
+    fail('radar marque', error);
+  }
+
+  async listCreatorLists(userId: string) {
+    const { data, error } = await this.client.from('creator_lists').select('*').eq('user_id', userId).order('created_at');
+    fail('listes de créateurs', error);
+    const lists = (data ?? []) as CreatorList[];
+    if (!lists.length) return [];
+    const { data: items, error: itemsError } = await this.client.from('creator_list_items').select('*').in('list_id', lists.map((l) => l.id));
+    fail('listes de créateurs', itemsError);
+    const all = (items ?? []) as CreatorListItem[];
+    return lists.map((l) => ({ ...l, items: all.filter((i) => i.list_id === l.id) }));
+  }
+
+  async createCreatorList(userId: string, name: string) {
+    const { data, error } = await this.client.from('creator_lists').insert({ user_id: userId, name }).select('*').single();
+    fail('liste de créateurs', error);
+    return data as CreatorList;
+  }
+
+  async deleteCreatorList(userId: string, listId: string) {
+    const { error } = await this.client.from('creator_lists').delete().eq('user_id', userId).eq('id', listId);
+    fail('liste de créateurs', error);
+  }
+
+  async setCreatorInList(userId: string, listId: string, channelId: string, inList: boolean) {
+    // La liste doit appartenir à l'abonné (les listes des autres ne sont jamais touchées).
+    const { data, error } = await this.client.from('creator_lists').select('id').eq('id', listId).eq('user_id', userId).maybeSingle();
+    fail('liste de créateurs', error);
+    if (!data) return;
+    if (inList) {
+      const { error: e } = await this.client.from('creator_list_items').upsert({ list_id: listId, channel_id: channelId }, { onConflict: 'list_id,channel_id', ignoreDuplicates: true });
+      fail('liste de créateurs', e);
+    } else {
+      const { error: e } = await this.client.from('creator_list_items').delete().eq('list_id', listId).eq('channel_id', channelId);
+      fail('liste de créateurs', e);
+    }
   }
 
   async deleteDailyViewsBefore(day: string) {

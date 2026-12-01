@@ -89,6 +89,15 @@ Page « Mes concurrents » sous Produits gagnants, mise en avant sur l'accueil a
 - Badge **« Catégorie sensible »** (santé, compléments, nicotine, finance, médicaments) avec le rappel de la mention
   publicité / collaboration commerciale ; liste modifiable dans l'admin.
 
+## Offres Créateur, Pro et Marque (1er décembre 2026)
+
+- Créateur 34,99 € (39,99 $), Pro 57,99 € (64,99 $), Marque 149 € (169 $) par mois ; offre fondateur gardée.
+- Pro : alertes « produit qui décolle » dans l'e-mail du jour, générateur de scripts Short par IA (30 par mois),
+  espion à 10 analyses par jour, export CSV des listes.
+- Marque : radar marque (ASIN, liens Amazon ou nom de marque + 5 concurrents, alerte de nouveau créateur) et recherche
+  de créateurs (filtres, fiches, listes, export CSV), liens publics seulement, aucune adresse e-mail.
+- Page « Pour les marques » (`/marques`). Aucun coût Apify ni Nexscope en plus : tout vient de la base.
+
 ## À faire avant le lancement (dans l'ordre du plan)
 
 1. **Tester l'actor Apify sur 10 chaînes** (`npm run apify:test`) : le format de sortie de `s-r/youtube-shopping-scraper`
@@ -103,7 +112,12 @@ Page « Mes concurrents » sous Produits gagnants, mise en avant sur l'accueil a
 
 | Sujet | Ce que fait le code | Où le changer |
 | --- | --- | --- |
-| Prix | Tagtout 24,90 €/mois, fondateur 14,90 €/mois à vie, TTC, sans essai gratuit ni plan gratuit (comme Tracktout). | `lib/plans.ts` |
+| Prix | Créateur 34,99 € / 39,99 $, Pro 57,99 € / 64,99 $, Marque 149 € / 169 $ par mois, TTC, sans essai gratuit ni plan gratuit. | `lib/plans.ts` |
+| Offre fondateur | Gardée : le niveau Créateur à 14,90 € / 17 $ à vie, 100 ventes par pays, affichée dans la carte Créateur tant qu'il reste des places. | `lib/plans.ts` |
+| Contenu de Marque | Marque inclut tout le Pro (scripts, alertes, espion 10 par jour, exports), en plus du radar et de la recherche de créateurs. | `lib/entitlements.ts` |
+| Accès offert (formateurs) | Niveau Pro (pas Marque). Admin : niveau Marque. | `lib/entitlements.ts` |
+| « Passe de 1 à 3 créateurs » | Alerte quand un produit atteint 3 créateurs alors qu'il en avait moins 48 h plus tôt ; « vues doublées » seulement à partir de 1 000 vues 48 h avant. Un produit n'est signalé qu'une fois par semaine. | `lib/trending.ts` |
+| Changement d'offre | Un abonné Créateur ou Pro peut prendre une offre supérieure depuis Compte ; il résilie lui-même l'ancienne dans Whop (message affiché). | `/abonnement` |
 | Places fondateur | **100 ventes** au total (confirmé le 30 novembre) : une résiliation ne libère pas de place. | `remainingSeats` dans `lib/billing/index.ts` |
 | Espion | 3 nouvelles analyses payantes par abonné et par 24 h ; une chaîne analysée il y a moins de 7 jours est servie sans nouvelle analyse (et ne compte pas). 10 dernières vidéos lues, seules les jamais scannées partent chez Apify. | `lib/jobs/spy.ts` |
 | Chaînes espionnées | Elles ne comptent pas dans les produits gagnants tant que l'admin ne les surveille pas (pour garder un classement 100 % « créateurs français »). | `/admin` |

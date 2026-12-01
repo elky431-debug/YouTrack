@@ -10,6 +10,7 @@ import { remainingSeats } from '@/lib/billing';
 import { isWhopConfigured } from '@/lib/env';
 import { messages } from '@/lib/i18n';
 import { isMarket, MARKETS, type Market } from '@/lib/markets';
+import { isPaidPlan } from '@/lib/plans';
 import { WAIVER_TEXTS } from '@/lib/withdrawal';
 import { choosePlan } from './actions';
 
@@ -21,17 +22,20 @@ export const dynamic = 'force-dynamic';
 
 export default async function SubscribePage({ searchParams }: { searchParams: { erreur?: string; pays?: string } }) {
   const viewer = await requireViewer('/abonnement');
-  if (viewer.hasAccess) redirect('/app');
+  // Déjà au plus haut niveau : rien à choisir. Sinon, un abonné voit seulement les offres supérieures à la sienne.
+  if (viewer.tier === 'marque') redirect('/app');
   const { locale } = viewer;
   const m = messages(locale);
   const t = m.subscribe;
   const asked = searchParams.pays?.toUpperCase();
   const market: Market = isMarket(asked) ? asked : viewer.market;
   const foundersLeft = await remainingSeats('fondateur', market);
+  const only: Array<'tagtout' | 'pro' | 'marque'> | undefined = viewer.tier === 'pro' ? ['marque'] : viewer.tier === 'createur' ? ['pro', 'marque'] : undefined;
+  const currentName = viewer.tier ? (isPaidPlan(viewer.profile.plan) ? m.pricing.plans[viewer.profile.plan].name : m.nav.plan.free) : null;
   const error = searchParams.erreur && searchParams.erreur in t.errors ? t.errors[searchParams.erreur as keyof typeof t.errors] : null;
   return (
     <main id="contenu" className="min-h-dvh bg-surface px-4 py-10">
-      <div className="mx-auto max-w-4xl">
+      <div className="mx-auto max-w-6xl">
         <div className="mb-10 flex items-center justify-between">
           <Logo />
           <form action="/auth/deconnexion" method="post">
@@ -46,6 +50,13 @@ export default async function SubscribePage({ searchParams }: { searchParams: { 
         {error && (
           <div className="mb-6">
             <Notice tone="error">{error}</Notice>
+          </div>
+        )}
+        {currentName && (
+          <div className="mb-6">
+            <Notice tone="info">
+              {t.current(currentName)} {t.upgradeNote}
+            </Notice>
           </div>
         )}
         <section className="mb-6 flex flex-col gap-3 rounded-2xl border border-line bg-bg p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -71,7 +82,8 @@ export default async function SubscribePage({ searchParams }: { searchParams: { 
             locale={locale}
             market={market}
             foundersLeft={foundersLeft}
-            action={(plan, disabled) => (
+            only={only}
+            action={(plan, { disabled, featured }) => (
               <form action={choosePlan}>
                 <input type="hidden" name="plan" value={plan} />
                 <input type="hidden" name="pays" value={market} />
@@ -80,12 +92,7 @@ export default async function SubscribePage({ searchParams }: { searchParams: { 
                     {m.pricing.full}
                   </button>
                 ) : (
-                  <GatedSubmit
-                    featured={plan === 'fondateur'}
-                    label={plan === 'fondateur' ? m.pricing.takeFounder : m.pricing.takeTagtout}
-                    pending={t.opening}
-                    hint={t.checkFirst}
-                  />
+                  <GatedSubmit featured={featured} label={m.pricing.take[plan]} pending={t.opening} hint={t.checkFirst} />
                 )}
               </form>
             )}

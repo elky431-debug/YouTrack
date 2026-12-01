@@ -2,7 +2,7 @@ import { getRepo, type Repo } from '@/lib/db';
 import type { PaidPlanId, PlanId, Profile, Subscription } from '@/lib/db/types';
 import { isLocalLoginAllowed, isWhopConfigured } from '@/lib/env';
 import { DEFAULT_MARKET, type Market } from '@/lib/markets';
-import { PLANS } from '@/lib/plans';
+import { PLAN_PRIORITY, PLANS } from '@/lib/plans';
 import { BillingUnavailableError, createWhopCheckout, whopManageUrl, WHOP_ORDERS_URL, type MembershipChange } from './whop';
 
 export { BillingUnavailableError } from './whop';
@@ -26,12 +26,13 @@ export async function remainingSeats(plan: PaidPlanId, market: Market = DEFAULT_
   return Math.max(0, seats - (await repo.countPlanSales(plan, market)));
 }
 
-/** Plan du compte d'après ses abonnements en cours : fondateur l'emporte (même accès, prix gardé). */
+/**
+ * Plan du compte d'après ses abonnements en cours : le plus haut niveau l'emporte (Marque, puis Pro) ; au niveau
+ * Créateur, l'offre fondateur l'emporte (même accès, prix gardé).
+ */
 export function planFromSubscriptions(subs: Subscription[]): PlanId {
   const live = subs.filter((s) => LIVE.includes(s.status));
-  if (live.some((s) => s.plan === 'fondateur')) return 'fondateur';
-  if (live.some((s) => s.plan === 'tagtout')) return 'tagtout';
-  return 'aucun';
+  return PLAN_PRIORITY.find((p) => live.some((s) => s.plan === p)) ?? 'aucun';
 }
 
 /** Enregistre un abonnement (webhook Whop, paiement simulé, accès offert) et met à jour le plan du compte. */

@@ -113,7 +113,10 @@ describe('résumé quotidien des concurrents', () => {
 
   it('une seule fois par jour, à partir de 8 h (Paris)', async () => {
     expect(await dailyCompetitorDigests(repo, new Date('2026-11-30T06:30:00Z'))).toBeNull(); // 7 h 30 à Paris
-    const later = new Date(Math.max(Date.now() + 120_000, Date.parse('2026-11-30T07:30:00Z')));
+    // Après 8 h à Paris, quelle que soit l'heure à laquelle le test tourne (le repère du résumé suit l'horloge réelle).
+    const parisHour = (d: Date) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(d));
+    let later = new Date(Math.max(Date.now() + 120_000, Date.parse('2026-11-30T07:30:00Z')));
+    while (parisHour(later) < 8) later = new Date(later.getTime() + 3_600_000);
     const first = await dailyCompetitorDigests(repo, later);
     expect(first?.users).toBe(3);
     expect(await dailyCompetitorDigests(repo, new Date(later.getTime() + 15 * 60_000))).toBeNull();

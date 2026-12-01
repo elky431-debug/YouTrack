@@ -26,6 +26,9 @@ export function SiteHeader({ locale, signedIn = false, links = true }: { locale:
             <Link href="/#espion" className="text-muted transition-colors hover:text-fg">
               {m.site.nav.spy}
             </Link>
+            <Link href="/marques" className="text-muted transition-colors hover:text-fg">
+              {m.site.nav.brands}
+            </Link>
             <Link href="/#offres" className="text-muted transition-colors hover:text-fg">
               {m.site.nav.pricing}
             </Link>
@@ -71,6 +74,9 @@ export function SiteFooter({ locale }: { locale: Locale }) {
           </Link>
           <Link href="/confidentialite" className="transition-colors hover:text-fg">
             {m.privacy}
+          </Link>
+          <Link href="/marques" className="transition-colors hover:text-fg">
+            {m.brands}
           </Link>
         </nav>
         <p className="text-xs text-subtle">

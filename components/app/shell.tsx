@@ -18,7 +18,10 @@ export function AppShell({
   badges = {},
   locale,
   market,
+  brandTools = false,
 }: {
+  /** Offre Marque : radar marque et recherche de créateurs dans le menu. */
+  brandTools?: boolean;
   children: ReactNode;
   user: ShellUser;
   isAdmin: boolean;
@@ -33,6 +36,12 @@ export function AppShell({
     { href: '/app/concurrents', icon: 'competitors', label: m.nav.competitors, short: m.nav.short.competitors, bottom: true, badge: badges['/app/concurrents'] },
     { href: '/app/espion', icon: 'spy', label: m.nav.spy, short: m.nav.short.spy, bottom: true },
     { href: '/app/gains', icon: 'earnings', label: m.nav.earnings, short: m.nav.short.earnings, bottom: true },
+    ...(brandTools
+      ? [
+          { href: '/app/marque', icon: 'brand' as const, label: m.nav.brand, short: m.nav.short.brand },
+          { href: '/app/createurs', icon: 'creators' as const, label: m.nav.creators, short: m.nav.short.creators },
+        ]
+      : []),
     { href: '/app/enregistres', icon: 'saved', label: m.nav.saved, short: m.nav.saved },
     { href: '/app/compte', icon: 'account', label: m.nav.account, short: m.nav.short.account, bottom: !isAdmin },
     ...(isAdmin ? [{ href: '/admin', icon: 'admin' as const, label: m.nav.admin, short: m.nav.short.admin, admin: true, bottom: true }] : []),

@@ -2,6 +2,7 @@ import { Bookmark } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SaveButton } from '@/components/products/save-button';
+import { ExportButton } from '@/components/products/export-button';
 import { ProductFlagBadge } from '@/components/products/product-flags';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
@@ -39,7 +40,12 @@ export default async function SavedPage() {
 
   return (
     <>
-      <PageHeader eyebrow={t.eyebrow} title={t.title} description={t.description} />
+      <PageHeader
+        eyebrow={t.eyebrow}
+        title={t.title}
+        description={t.description}
+        actions={items.length > 0 ? <ExportButton href="/api/export/enregistres" allowed={viewer.limits.csvExport} label={m.exports.button} locked={m.exports.locked} /> : undefined}
+      />
       {items.length === 0 ? (
         <EmptyState
           icon={Bookmark}

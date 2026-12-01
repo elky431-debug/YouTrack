@@ -88,6 +88,14 @@ export const env = {
     return raw !== '' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 2000;
   },
   /** Clé Nexscope (enrichissement des produits Amazon : prix, note, avis, catégorie). Absente : pas d'enrichissement. */
+  /** Clé de l'API Claude (Anthropic) : générateur de scripts Short de l'offre Pro. Serveur seulement. */
+  get anthropicApiKey() {
+    return read('ANTHROPIC_API_KEY');
+  },
+  /** Modèle Claude des scripts (défaut : claude-opus-5-5). */
+  get anthropicModel() {
+    return read('ANTHROPIC_MODEL') || 'claude-opus-5-5';
+  },
   get nexscopeApiKey() {
     return read('NEXSCOPE_API_KEY');
   },

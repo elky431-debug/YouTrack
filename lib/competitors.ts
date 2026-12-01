@@ -47,14 +47,14 @@ export function deduceNiche(input: { productCategories: Array<string | null>; ti
   return { niche: best ? best[0] : null, scores, products, titles };
 }
 
-interface ChannelIndex {
+export interface ChannelIndex {
   videosByChannel: Map<string, Video[]>;
   productsByVideo: Map<string, Product[]>;
   firstTagByVideo: Map<string, string>;
 }
 
 /** Vidéos avec produits de chaque chaîne, produits de chaque vidéo, premier tag de chaque vidéo. */
-function indexCatalog(catalog: Catalog): ChannelIndex {
+export function indexCatalog(catalog: Catalog): ChannelIndex {
   const productById = new Map(catalog.products.map((p) => [p.id, p]));
   const productsByVideo = new Map<string, Product[]>();
   const firstTagByVideo = new Map<string, string>();

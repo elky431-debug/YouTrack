@@ -64,6 +64,10 @@ export default function ConfidentialitePage() {
           privée n’est collectée. Si tu es l’auteur d’une chaîne et que tu ne veux plus y figurer, écris à l’adresse ci-dessus :
           elle est retirée et n’est plus relevée.
         </p>
+        <p>
+          L’offre Marque (radar marque, recherche de créateurs, listes) montre ces mêmes informations publiques et le lien public de
+          chaque chaîne. Aucune adresse e-mail ni coordonnée de créateur n’est collectée ni affichée.
+        </p>
       </section>
       <section>
         <h2>Nos sous-traitants</h2>
@@ -80,6 +84,10 @@ export default function ConfidentialitePage() {
           <li>Apify : relevé des pages publiques de YouTube (aucune donnée te concernant).</li>
           <li>Google (API YouTube Data) : informations publiques des chaînes et vidéos (aucune donnée te concernant).</li>
           <li>Nexscope : prix, notes et classements des produits Amazon (aucune donnée te concernant).</li>
+          <li>
+            Anthropic (États-Unis) : génération des scripts Short de l’offre Pro. Seuls le produit (titre, marchand, prix,
+            catégorie) et les titres publics des vidéos qui le taguent sont envoyés, jamais ton adresse e-mail ni tes gains.
+          </li>
         </ul>
         <p>
           Certains sont établis hors de l’Union européenne ; les transferts sont encadrés par les clauses contractuelles types de la

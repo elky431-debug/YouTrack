@@ -44,7 +44,9 @@ describe('webhook Whop', () => {
     // Offres en dollars (marché US) : par la variante, les métadonnées ou le prix et la devise.
     expect(normalizeWhopMembership({ id: 'mem_5', status: 'active', variant_id: 'plan_us' }, new Map([['plan_us', OFFERS.US.fondateur]]))?.subscription).toMatchObject({ plan: 'fondateur', market: 'US' });
     expect(normalizeWhopMembership({ id: 'mem_6', status: 'active', metadata: { plan: 'tagtout', market: 'US' } })?.subscription.market).toBe('US');
-    expect(normalizeWhopMembership({ id: 'mem_7', status: 'active', renewal_price: '29', currency: 'usd' })?.subscription).toMatchObject({ plan: 'tagtout', market: 'US' });
+    expect(normalizeWhopMembership({ id: 'mem_7', status: 'active', renewal_price: '39.99', currency: 'usd' })?.subscription).toMatchObject({ plan: 'tagtout', market: 'US' });
+    expect(normalizeWhopMembership({ id: 'mem_8', status: 'active', renewal_price: '149', currency: 'eur' })?.subscription).toMatchObject({ plan: 'marque', market: 'FR' });
+    expect(normalizeWhopMembership({ id: 'mem_9', status: 'active', metadata: { plan: 'pro', market: 'US' } })?.subscription).toMatchObject({ plan: 'pro', market: 'US' });
   });
 
   it('corps du paiement : métadonnées recopiées par Whop', () => {
@@ -105,12 +107,17 @@ describe('accès', () => {
 
   it('prix par pays : euros en France, dollars aux États-Unis', () => {
     const plain = (s: string) => s.replace(/\s/g, ' ');
-    expect(plain(formatOfferPrice(OFFERS.FR.tagtout, 'fr'))).toBe('24,90 €');
+    expect(plain(formatOfferPrice(OFFERS.FR.tagtout, 'fr'))).toBe('34,99 €');
     expect(plain(formatOfferPrice(OFFERS.FR.fondateur, 'fr'))).toBe('14,90 €');
-    expect(formatOfferPrice(OFFERS.US.tagtout, 'en')).toBe('$29');
+    expect(plain(formatOfferPrice(OFFERS.FR.pro, 'fr'))).toBe('57,99 €');
+    expect(plain(formatOfferPrice(OFFERS.FR.marque, 'fr'))).toBe('149 €');
+    expect(formatOfferPrice(OFFERS.US.tagtout, 'en')).toBe('$39.99');
     expect(formatOfferPrice(OFFERS.US.fondateur, 'en')).toBe('$17');
+    expect(formatOfferPrice(OFFERS.US.pro, 'en')).toBe('$64.99');
+    expect(formatOfferPrice(OFFERS.US.marque, 'en')).toBe('$169');
     expect(offerFromSku('founder_monthly_usd')).toMatchObject({ plan: 'fondateur', market: 'US', priceCents: 1700, currency: 'USD' });
-    expect(offerFromSku('tagtout_mensuel')).toMatchObject({ plan: 'tagtout', market: 'FR', priceCents: 2490, currency: 'EUR' });
+    expect(offerFromSku('tagtout_mensuel')).toMatchObject({ plan: 'tagtout', market: 'FR', priceCents: 3499, currency: 'EUR' });
+    expect(offerFromSku('brand_monthly_usd')).toMatchObject({ plan: 'marque', market: 'US', priceCents: 16900 });
   });
 
   it('paiement simulé en local : accès immédiat', async () => {

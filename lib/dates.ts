@@ -21,3 +21,8 @@ export function dayOf(iso: string | null | undefined): string | null {
   const t = Date.parse(iso);
   return Number.isFinite(t) ? parisDay(new Date(t)) : null;
 }
+
+/** Début du mois en cours, heure de Paris (à une heure près l'été) : quotas mensuels (scripts Short). */
+export function monthStartIso(now = new Date()): string {
+  return `${parisDay(now).slice(0, 7)}-01T00:00:00+01:00`;
+}

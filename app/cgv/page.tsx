@@ -49,14 +49,25 @@ export default function CgvPage() {
         <h2>3. Offres et prix</h2>
         <ul>
           <li>
-            <strong>Tagtout</strong> : {formatPlanPrice('tagtout', 'FR')} par mois (France) ou {formatPlanPrice('tagtout', 'US')} par mois
-            (États-Unis), toutes les fonctionnalités.
+            <strong>Créateur</strong> : {formatPlanPrice('tagtout', 'FR')} par mois (France) ou {formatPlanPrice('tagtout', 'US')} par mois
+            (États-Unis) : mes concurrents, produits gagnants, espion de chaînes (3 analyses par jour), suivi des gains, alertes des
+            concurrents.
           </li>
           <li>
             <strong>Offre fondateur</strong> : {formatPlanPrice('fondateur', 'FR')} par mois (France) ou {formatPlanPrice('fondateur', 'US')}{' '}
-            par mois (États-Unis), les mêmes fonctionnalités, réservée aux {PLANS.fondateur.seats} premières souscriptions de chaque
-            pays. Le prix fondateur est garanti tant que l’abonnement n’est pas résilié ; après une résiliation, un nouvel abonnement
-            se fait au prix de l’offre Tagtout en vigueur.
+            par mois (États-Unis), les fonctionnalités de l’offre Créateur, réservée aux {PLANS.fondateur.seats} premières souscriptions
+            de chaque pays. Le prix fondateur est garanti tant que l’abonnement n’est pas résilié ; après une résiliation, un nouvel
+            abonnement se fait au prix de l’offre Créateur en vigueur.
+          </li>
+          <li>
+            <strong>Pro</strong> : {formatPlanPrice('pro', 'FR')} par mois (France) ou {formatPlanPrice('pro', 'US')} par mois (États-Unis) :
+            l’offre Créateur, plus les alertes « produit qui décolle », le générateur de scripts Short par intelligence artificielle
+            (30 scripts par mois), l’espion de chaînes à 10 analyses par jour et l’export CSV des listes.
+          </li>
+          <li>
+            <strong>Marque</strong> : {formatPlanPrice('marque', 'FR')} par mois (France) ou {formatPlanPrice('marque', 'US')} par mois
+            (États-Unis) : l’offre Pro, plus le radar marque (produits suivis et jusqu’à 5 concurrents) et la recherche de créateurs.
+            Seules des informations publiques sur les chaînes sont affichées ; aucune adresse e-mail de créateur n’est collectée.
           </li>
         </ul>
         <p>

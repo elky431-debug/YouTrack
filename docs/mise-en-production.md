@@ -41,6 +41,7 @@ acceptés si les nouveaux sont vides).
    7. `0007_markets.sql` (France / États-Unis : pays des chaînes, produits, abonnements, pays et langue des abonnés)
    8. `0008_earning_kind.sql` (Mes gains : revenus directs ou indirects)
    9. `0009_database_size.sql` (taille de la base dans l'admin, droits de la clé serveur)
+   10. `0010_offres_pro_marque.sql` (offres Pro et Marque : scripts IA, radar marque, listes de créateurs)
 
    Chaque fichier peut être relancé sans risque : il ne recrée pas ce qui existe et ne supprime rien.
 
@@ -153,13 +154,16 @@ acceptés si les nouveaux sont vides).
    npm run whop:setup -- --webhook=https://ton-domaine.fr
    ```
 
-   Il crée, sans doublon :
+   Il crée, sans doublon, et met à jour le prix et le nom d'une offre existante :
    - le produit « Tagtout » ;
-   - l'offre `tagtout_mensuel` : 24,90 €/mois (France) ;
-   - l'offre `fondateur_mensuel` : 14,90 €/mois (France) ;
-   - l'offre `tagtout_monthly_usd` : 29 $/mois (États-Unis) ;
-   - l'offre `founder_monthly_usd` : 17 $/mois (États-Unis) ;
+   - France, en euros : `tagtout_mensuel` (Créateur, 34,99 €/mois), `fondateur_mensuel` (14,90 €/mois),
+     `pro_mensuel` (Pro, 57,99 €/mois), `marque_mensuel` (Marque, 149 €/mois) ;
+   - États-Unis, en dollars : `tagtout_monthly_usd` (Creator, 39,99 $/mois), `founder_monthly_usd` (17 $/mois),
+     `pro_monthly_usd` (Pro, 64,99 $/mois), `brand_monthly_usd` (Brand, 169 $/mois) ;
    - le webhook `https://ton-domaine.fr/api/whop/webhook` (événements d'abonnement).
+
+   Un changement de prix vaut pour les nouveaux paiements ; si Whop refuse la mise à jour d'une offre existante, le
+   script l'indique et il suffit de changer le prix dans le tableau de bord Whop (Products › Tagtout › l'offre).
 
    Recopie le secret du webhook (Developer › Webhooks › le webhook › secret `ws_…`) dans `WHOP_WEBHOOK_SECRET`.
    Tant que le domaine n'est pas branché, tu peux mettre l'adresse `https://<ton-site>.netlify.app`, puis relancer la
@@ -238,6 +242,8 @@ e-mail par jour au plus par abonné, désinscription en un clic).
    | `EMAIL_FROM` | `Tagtout <alertes@ton-domaine.fr>` (étape 2 bis.5) |
    | `EMAIL_REPLY_TO` | ton adresse de contact (facultatif) |
    | `RESEND_WEBHOOK_SECRET` | étape 2 bis.6 (secret) |
+   | `ANTHROPIC_API_KEY` | clé de l'API Claude, console.anthropic.com › Settings › API Keys (secret) : générateur de scripts Short de l'offre Pro |
+   | `ANTHROPIC_MODEL` | `claude-opus-5-5` (facultatif : c'est la valeur par défaut) |
 
    Les variables `NEXT_PUBLIC_…` sont lues au moment du build : après les avoir changées, relance un déploiement
    (Deploys › Trigger deploy). Ne mets **pas** les anciennes variables `NEXT_PUBLIC_SUPABASE_ANON_KEY` ni

@@ -7,6 +7,7 @@ import { WatchButton } from '@/components/competitors/watch-button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Notice } from '@/components/ui/notice';
 import { PageHeader } from '@/components/ui/page-header';
+import { ExportButton } from '@/components/products/export-button';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { CardTitle, IconChip } from '@/components/ui/surface';
 import { ChannelAvatar, VideoThumb } from '@/components/ui/thumb';
@@ -212,6 +213,10 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">{rows.length ? t.countInNiche(f.number(rows.length), rows.length) : t.nicheChannels}</h2>
+        <div className="flex flex-wrap items-center gap-2">
+        {rows.length > 0 && (
+          <ExportButton href={`/api/export/concurrents${sort === 'progression' ? '?tri=progression' : ''}`} allowed={viewer.limits.csvExport} label={m.exports.button} locked={m.exports.locked} />
+        )}
         <nav aria-label={t.sort} className="inline-flex rounded-xl border border-line-strong p-1">
           {(['vues', 'progression'] as const).map((id) => (
             <Link
@@ -224,6 +229,7 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
             </Link>
           ))}
         </nav>
+        </div>
       </div>
 
       {rows.length === 0 ? (

@@ -1,5 +1,5 @@
 /** Entrées du menu de l'appli : produits gagnants, mes concurrents juste en dessous, espion, gains, enregistrés, compte. */
-export type NavIcon = 'products' | 'competitors' | 'spy' | 'earnings' | 'saved' | 'account' | 'admin';
+export type NavIcon = 'products' | 'competitors' | 'spy' | 'earnings' | 'saved' | 'account' | 'admin' | 'brand' | 'creators';
 
 export interface NavItem {
   href: string;

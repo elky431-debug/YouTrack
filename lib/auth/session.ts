@@ -5,6 +5,7 @@ import { getRepo } from '@/lib/db';
 import type { Locale, Profile } from '@/lib/db/types';
 import { hasFreeAccess, isAdminEmail, isLocalMode } from '@/lib/env';
 import { hasAccess } from '@/lib/plans';
+import { accountTier, limitsOf, type Limits, type Tier } from '@/lib/entitlements';
 import { isLocale, LOCALE_COOKIE, pickLocale } from '@/lib/i18n/config';
 import { isMarket, type Market } from '@/lib/markets';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -30,6 +31,9 @@ export interface Viewer {
   locale: Locale;
   /** Marché affiché : celui du profil, sinon déduit de la langue (anglais : États-Unis). */
   market: Market;
+  /** Niveau d'offre (Créateur, Pro, Marque) et ce qu'il débloque (`lib/entitlements.ts`). */
+  tier: Tier | null;
+  limits: Limits;
 }
 
 /** Langue de la requête en cours : cookie du sélecteur, sinon langue du navigateur. */
@@ -75,7 +79,8 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const chosen = cookies().get(LOCALE_COOKIE)?.value;
   const locale: Locale = isLocale(chosen) ? chosen : isLocale(profile.locale) ? profile.locale : getRequestLocale();
   const market: Market = isMarket(profile.market) ? profile.market : marketForLocale(locale);
-  return { user, profile, isAdmin, freeAccess, hasAccess: isAdmin || freeAccess || hasAccess(profile.plan), locale, market };
+  const tier = accountTier({ plan: profile.plan, isAdmin, freeAccess });
+  return { user, profile, isAdmin, freeAccess, hasAccess: isAdmin || freeAccess || hasAccess(profile.plan), locale, market, tier, limits: limitsOf(tier) };
 });
 
 export async function requireViewer(next = '/app'): Promise<Viewer> {
