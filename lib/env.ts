@@ -88,13 +88,33 @@ export const env = {
     return raw !== '' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 2000;
   },
   /** Clé Nexscope (enrichissement des produits Amazon : prix, note, avis, catégorie). Absente : pas d'enrichissement. */
-  /** Clé de l'API Claude (Anthropic) : générateur de scripts Short de l'offre Pro. Serveur seulement. */
-  get anthropicApiKey() {
-    return read('ANTHROPIC_API_KEY');
+  /** Clé de l'API OpenAI : générateur de scripts Short de l'offre Pro. Serveur seulement. */
+  get openaiApiKey() {
+    return read('OPENAI_API_KEY');
   },
-  /** Modèle Claude des scripts (défaut : claude-opus-5-5). */
-  get anthropicModel() {
-    return read('ANTHROPIC_MODEL') || 'claude-opus-5-5';
+  /**
+   * Modèle OpenAI des scripts. Défaut : gpt-6-luna, le moins cher des modèles en service qui gèrent les sorties JSON
+   * structurées, au français correct (comparaison mesurée par Tracktout, ses décisions 115-116 ; DECISIONS.md 92).
+   */
+  get openaiModel() {
+    return read('OPENAI_MODEL') || 'gpt-6-luna';
+  },
+  /** Raisonnement des appels (`reasoning.effort`) : « low » par défaut (deux fois plus rapide, moins de jetons facturés). */
+  get openaiReasoningEffort(): 'none' | 'low' | 'medium' | 'high' | null {
+    const value = read('OPENAI_REASONING_EFFORT').toLowerCase() || 'low';
+    return value === 'none' || value === 'low' || value === 'medium' || value === 'high' ? value : null;
+  },
+  /** Plafond des dépenses OpenAI du mois, en dollars (10 $ par défaut) : au-delà, plus aucun script jusqu'au 1er. */
+  get openaiMonthlyBudgetUsd() {
+    const raw = read('OPENAI_MONTHLY_BUDGET_USD');
+    const n = Number(raw);
+    return raw !== '' && Number.isFinite(n) && n >= 0 ? n : 10;
+  },
+  /** Prix d'un modèle hors de la table connue, en dollars par million de jetons (entrée, sortie). */
+  get openaiPriceOverride(): { input: number; output: number } | null {
+    const input = Number(read('OPENAI_PRICE_INPUT_PER_MTOK'));
+    const output = Number(read('OPENAI_PRICE_OUTPUT_PER_MTOK'));
+    return input > 0 && output > 0 ? { input, output } : null;
   },
   get nexscopeApiKey() {
     return read('NEXSCOPE_API_KEY');

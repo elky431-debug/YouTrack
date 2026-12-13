@@ -91,7 +91,8 @@ ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on
   (`RankingFilters.exclude`) et du top Nexscope, visibles ailleurs.
 - **Offres** (`DECISIONS.md` 75-81, migration 0010) : Créateur (`tagtout`, `fondateur`), Pro, Marque ; droits dans
   `lib/entitlements.ts` (`viewer.tier`, `viewer.limits`), toujours vérifiés côté serveur. Pro : scripts Short IA
-  (`lib/ai/scripts.ts`, SDK Anthropic, `ANTHROPIC_API_KEY`), produits qui décollent (`lib/trending.ts`, résumé du jour),
+  (`lib/ai/scripts.ts`, SDK OpenAI, `OPENAI_API_KEY`, `OPENAI_MODEL` défaut `gpt-6-luna`, plafond
+  `OPENAI_MONTHLY_BUDGET_USD` 10 $ et coupure automatique, `DECISIONS.md` 92-93), produits qui décollent (`lib/trending.ts`, résumé du jour),
   espion 10 par jour, export CSV (`/api/export/<liste>`), « Monétise tes anciennes vidéos » (`/app/anciennes-videos`,
   `lib/old-videos.ts`, `lib/jobs/old-videos.ts`, API YouTube seulement, 1 chaîne par jour, cache 7 jours, migration 0011,
   `DECISIONS.md` 89-90). Marque : radar (`lib/brand-radar.ts`, `/app/marque`), recherche

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildScriptPrompt, disclosureFor, generateShortScript, simulatedScript, withDisclosure } from '@/lib/ai/scripts';
+import { AiUnavailableError, buildScriptPrompt, disclosureFor, generateShortScript, simulatedScript, withDisclosure } from '@/lib/ai/scripts';
+import { openaiCosts, openaiCostUsd, recordOpenaiCost } from '@/lib/costs';
 import { planFromSubscriptions } from '@/lib/billing';
 import { newRadarCreators, parseIdentifiers, radarGroup, trackerMatches } from '@/lib/brand-radar';
 import { buildCreatorRows, searchCreators } from '@/lib/creators';
@@ -198,11 +199,38 @@ describe('scripts Short', () => {
   });
 
   it('sans clé, en local : script d’exemple signalé', async () => {
-    const r = await generateShortScript(input);
+    const r = await generateShortScript(input, new LocalRepo(null));
     expect(r.model).toBeNull();
     expect(r.content.simulated).toBe(true);
     expect(r.content.description).toMatch(/Publicité/);
     expect(simulatedScript({ ...input, locale: 'en', market: 'US' }).description).toMatch(/#ad/);
+  });
+});
+
+describe('coûts OpenAI et plafond du mois', () => {
+  it('coût = jetons × prix du modèle ; modèle inconnu au prix le plus haut', () => {
+    expect(openaiCostUsd('gpt-6-luna', 1_300, 3_800)).toBeCloseTo(0.00203, 5);
+    expect(openaiCostUsd('gpt-6-luna-2026-11-01', 1_000_000, 0)).toBeCloseTo(0.1, 5);
+    expect(openaiCostUsd('modele-inconnu', 1_000_000, 1_000_000)).toBeCloseTo(35, 5);
+  });
+
+  it('plafond de 10 $ atteint : plus aucun appel jusqu’au 1er du mois', async () => {
+    const repo = new LocalRepo(null);
+    const now = new Date('2026-12-15T10:00:00Z');
+    await recordOpenaiCost(repo, 4, now);
+    expect(await openaiCosts(repo, now)).toMatchObject({ month: 4, budget: 10, blocked: false, alert: false });
+    await recordOpenaiCost(repo, 6, now);
+    expect((await openaiCosts(repo, now)).blocked).toBe(true);
+    const previous = process.env.OPENAI_API_KEY;
+    process.env.OPENAI_API_KEY = 'cle-de-test';
+    try {
+      const script = { product: product('p1', { title: 'Friteuse sans huile', price: 79 }), videos: [], locale: 'fr' as const, market: 'FR' as const };
+      await expect(generateShortScript(script, repo, now)).rejects.toEqual(new AiUnavailableError('budget'));
+    } finally {
+      if (previous === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = previous;
+    }
+    expect((await openaiCosts(repo, new Date('2027-01-02T10:00:00Z'))).blocked).toBe(false);
   });
 });
 

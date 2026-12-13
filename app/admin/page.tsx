@@ -9,7 +9,8 @@ import { SubmitButton } from '@/components/ui/submit-button';
 import { Badge, CardTitle } from '@/components/ui/surface';
 import { ChannelAvatar } from '@/components/ui/thumb';
 import { NICHES } from '@/lib/competitors';
-import { costSummary } from '@/lib/costs';
+import { costSummary, openaiCosts } from '@/lib/costs';
+import { isAiConfigured } from '@/lib/ai/scripts';
 import { getRepo } from '@/lib/db';
 import type { Channel } from '@/lib/db/types';
 import { AMAZON_BATCH, isNexscopeConfigured, readNexscopeBalance } from '@/lib/data/nexscope';
@@ -127,6 +128,7 @@ export default async function AdminPage({ searchParams }: { searchParams: { pays
     </div>
   );
 
+  const ai = await openaiCosts(repo);
   // Comparaison France / États-Unis : inscriptions, abonnés, coûts, chaînes.
   const LIVE = ['active', 'trialing', 'past_due'];
   const profileMarket = (p: { market?: string | null; locale?: string | null }): Market => (isMarket(p.market) ? p.market : p.locale === 'en' ? 'US' : 'FR');
@@ -305,6 +307,33 @@ export default async function AdminPage({ searchParams }: { searchParams: { pays
           <li>
             Nexscope converti au tarif de {usd(env.nexscopeUsdPerCredit * 1000)} pour 1 000 crédits{balance !== null ? ` · solde : ${formatNumber(balance)} crédits` : ''}
           </li>
+        </ul>
+      </section>
+
+      {/* Scripts Short par IA (OpenAI) : plafond à part, coupure automatique. */}
+      <section className={`${card} overflow-hidden ${ai.blocked || ai.alert ? 'border-accent ring-1 ring-accent' : ''}`}>
+        <CardTitle action={<span className="text-xs text-muted">plafond : {usd(ai.budget)} par mois</span>}>Scripts IA (OpenAI)</CardTitle>
+        {(ai.blocked || ai.alert) && (
+          <div className="px-5 pt-4">
+            <Notice tone="error">
+              {ai.blocked
+                ? `Plafond OpenAI du mois atteint (${usd(ai.budget)}) : plus aucun script jusqu’au 1er du mois.`
+                : `Alerte : la projection de fin de mois (${usd(ai.projectedMonth)}) dépasse le plafond OpenAI (${usd(ai.budget)}).`}
+            </Notice>
+          </div>
+        )}
+        <ul className="grid gap-1.5 px-5 py-4 text-sm sm:grid-cols-2">
+          <li>
+            Aujourd’hui : <strong>{usd(ai.today)}</strong> · ce mois-ci : <strong>{usd(ai.month)}</strong>
+          </li>
+          <li>
+            Estimation de fin de mois : <strong className={ai.alert ? 'text-accent-dark' : ''}>{usd(ai.projectedMonth)}</strong> (plafond {usd(ai.budget)}, OPENAI_MONTHLY_BUDGET_USD)
+          </li>
+          <li>
+            Modèle : <strong>{env.openaiModel}</strong> (OPENAI_MODEL) · état :{' '}
+            <strong>{!isAiConfigured() ? 'clé OPENAI_API_KEY absente' : ai.blocked ? 'coupé jusqu’au 1er' : 'actif'}</strong>
+          </li>
+          <li>Coût réel de chaque script : jetons facturés × prix du modèle (≈ 0,002 $ avec gpt-6-luna).</li>
         </ul>
       </section>
 

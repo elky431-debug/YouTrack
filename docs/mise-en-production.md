@@ -243,8 +243,9 @@ e-mail par jour au plus par abonné, désinscription en un clic).
    | `EMAIL_FROM` | `Tagtout <alertes@ton-domaine.fr>` (étape 2 bis.5) |
    | `EMAIL_REPLY_TO` | ton adresse de contact (facultatif) |
    | `RESEND_WEBHOOK_SECRET` | étape 2 bis.6 (secret) |
-   | `ANTHROPIC_API_KEY` | clé de l'API Claude, console.anthropic.com › Settings › API Keys (secret) : générateur de scripts Short de l'offre Pro |
-   | `ANTHROPIC_MODEL` | `claude-opus-5-5` (facultatif : c'est la valeur par défaut) |
+   | `OPENAI_API_KEY` | clé de l'API OpenAI, platform.openai.com › API keys (secret) : générateur de scripts Short de l'offre Pro |
+   | `OPENAI_MODEL` | facultatif : `gpt-6-luna` par défaut (le moins cher avec sorties structurées, français correct) |
+   | `OPENAI_MONTHLY_BUDGET_USD` | `10` : plafond des dépenses OpenAI du mois, scripts coupés au-delà (suivi dans l'admin) |
 
    Les variables `NEXT_PUBLIC_…` sont lues au moment du build : après les avoir changées, relance un déploiement
    (Deploys › Trigger deploy). Ne mets **pas** les anciennes variables `NEXT_PUBLIC_SUPABASE_ANON_KEY` ni

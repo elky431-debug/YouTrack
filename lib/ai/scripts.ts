@@ -1,15 +1,19 @@
-import Anthropic from '@anthropic-ai/sdk';
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import OpenAI from 'openai';
+import { zodTextFormat } from 'openai/helpers/zod';
 import * as z from 'zod/v4';
+import { openaiCosts, openaiCostUsd, recordOpenaiCost } from '@/lib/costs';
+import type { Repo } from '@/lib/db';
 import type { AiScriptContent, Locale, Product, Video } from '@/lib/db/types';
 import { env, isLocalMode } from '@/lib/env';
 import type { Market } from '@/lib/markets';
 
 /**
- * Générateur de scripts Short (offre Pro) : un appel à l'API Claude par script, sortie JSON validée (accroche, déroulé,
- * description avec la mention publicité). S'appuie sur le produit et les titres des vidéos qui marchent le mieux avec
- * lui (les descriptions des vidéos ne sont pas relevées). Aucune promesse de gains, aucun chiffre inventé.
- * Sans clé : script d'exemple signalé en mode local, générateur indisponible en ligne.
+ * Générateur de scripts Short (offre Pro, 30 par mois) : un appel à l'API OpenAI par script (SDK officiel `openai`,
+ * Responses API, sortie JSON stricte tirée du schéma Zod : accroche, déroulé, description avec la mention publicité).
+ * S'appuie sur le produit et les titres des vidéos qui marchent le mieux avec lui. Aucune promesse de gains, aucun
+ * chiffre inventé. `store: false` : la demande n'est pas gardée chez OpenAI.
+ * Coût réel de chaque appel (jetons × prix du modèle) inscrit au registre ; plafond du mois (OPENAI_MONTHLY_BUDGET_USD,
+ * 10 $) atteint : plus aucun appel jusqu'au 1er. Sans clé : script d'exemple signalé en local, indisponible en ligne.
  */
 
 export const SCRIPT_SCHEMA = z.object({
@@ -21,14 +25,14 @@ export const SCRIPT_SCHEMA = z.object({
 });
 
 export class AiUnavailableError extends Error {
-  constructor(readonly reason: 'config' | 'refusal' | 'invalid') {
+  constructor(readonly reason: 'config' | 'refusal' | 'invalid' | 'budget') {
     super(reason);
     this.name = 'AiUnavailableError';
   }
 }
 
 export function isAiConfigured(): boolean {
-  return Boolean(env.anthropicApiKey);
+  return Boolean(env.openaiApiKey);
 }
 
 /** Mention obligatoire en tête de description : loi du 9 juin 2023 (France), règles de la FTC (États-Unis). */
@@ -52,7 +56,7 @@ export interface ScriptInput {
   market: Market;
 }
 
-/** Consignes et données envoyées à Claude. Pur : testé. */
+/** Consignes et données envoyées au modèle. Pur : testé. */
 export function buildScriptPrompt(input: ScriptInput): { system: string; user: string } {
   const { product, videos, locale, market } = input;
   const lang = locale === 'en' ? 'English (US)' : 'français, au tutoiement';
@@ -108,28 +112,45 @@ export function simulatedScript(input: ScriptInput): AiScriptContent {
   };
 }
 
-let client: Anthropic | null = null;
+let client: OpenAI | null = null;
 
-/** Génère un script. Lève `AiUnavailableError` sans clé (en ligne), sur refus ou sortie invalide. */
-export async function generateShortScript(input: ScriptInput): Promise<{ content: AiScriptContent; model: string | null }> {
+/**
+ * Génère un script. Lève `AiUnavailableError` sans clé (en ligne), plafond du mois atteint, refus ou sortie invalide.
+ * `repo` : registre des coûts (plafond vérifié avant, coût réel inscrit après).
+ */
+export async function generateShortScript(input: ScriptInput, repo: Repo, now = new Date()): Promise<{ content: AiScriptContent; model: string | null }> {
   if (!isAiConfigured()) {
     if (isLocalMode()) return { content: simulatedScript(input), model: null };
     throw new AiUnavailableError('config');
   }
-  client ??= new Anthropic({ apiKey: env.anthropicApiKey });
+  if ((await openaiCosts(repo, now)).blocked) throw new AiUnavailableError('budget');
+  client ??= new OpenAI({ apiKey: env.openaiApiKey, maxRetries: 2, timeout: 60_000 });
   const { system, user } = buildScriptPrompt(input);
-  const response = await client.beta.messages.parse({
-    model: env.anthropicModel,
-    max_tokens: 16000,
-    // Refus du modèle principal : la requête est rejouée sur un modèle de repli choisi par l'API.
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    output_config: { effort: 'medium', format: betaZodOutputFormat(SCRIPT_SCHEMA) },
-    system,
-    messages: [{ role: 'user', content: user }],
-  });
-  if (response.stop_reason === 'refusal') throw new AiUnavailableError('refusal');
-  const parsed = response.parsed_output;
+  let response;
+  try {
+    response = await client.responses.parse({
+      model: env.openaiModel,
+      instructions: system,
+      input: user,
+      max_output_tokens: 8_000,
+      store: false,
+      ...(env.openaiReasoningEffort ? { reasoning: { effort: env.openaiReasoningEffort } } : {}),
+      text: { format: zodTextFormat(SCRIPT_SCHEMA, 'script_short') },
+    });
+  } catch (error) {
+    // JSON hors schéma : sortie invalide (nouvel essai possible), pas une panne.
+    if (error instanceof Error && !(error instanceof OpenAI.APIError) && (error.name === 'ZodError' || error instanceof SyntaxError)) throw new AiUnavailableError('invalid');
+    if (error instanceof OpenAI.AuthenticationError || error instanceof OpenAI.PermissionDeniedError || error instanceof OpenAI.NotFoundError) {
+      console.error('[script] OpenAI', error.status, error.message);
+      throw new AiUnavailableError('config');
+    }
+    throw error;
+  }
+  // Coût réel (jetons de raisonnement compris dans la sortie), même si le script est refusé ou incomplet.
+  await recordOpenaiCost(repo, openaiCostUsd(response.model ?? env.openaiModel, response.usage?.input_tokens ?? 0, response.usage?.output_tokens ?? 0), now);
+  const refused = response.output.some((item) => item.type === 'message' && item.content.some((part) => part.type === 'refusal'));
+  if (refused) throw new AiUnavailableError('refusal');
+  const parsed = response.output_parsed;
   if (!parsed || !parsed.hook || !parsed.beats?.length || !parsed.description) throw new AiUnavailableError('invalid');
   return {
     content: {
@@ -137,6 +158,6 @@ export async function generateShortScript(input: ScriptInput): Promise<{ content
       beats: parsed.beats.slice(0, 8).map((b) => ({ time: b.time.trim(), text: b.text.trim() })),
       description: withDisclosure(parsed.description, input.market, input.locale),
     },
-    model: response.model,
+    model: response.model ?? env.openaiModel,
   };
 }

@@ -72,8 +72,9 @@ export function PrivacyEn() {
           <li>Google (YouTube Data API): public channel and video information (no data about you).</li>
           <li>Nexscope: prices, ratings and ranks of Amazon products (no data about you).</li>
           <li>
-            Anthropic (United States): generates the Short scripts of the Pro plan. Only the product (title, merchant, price,
-            category) and the public titles of the videos that tag it are sent, never your email address or earnings.
+            OpenAI (United States): generates the Short scripts of the Pro plan. Only the product (title, merchant, price,
+            category) and the public titles of the videos that tag it are sent, never your email address or earnings;
+            requests are not kept by OpenAI for history (“store” option off).
           </li>
         </ul>
         <p>

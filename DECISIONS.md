@@ -403,3 +403,19 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
     ou rayon particulier) = ≈ X par vente, caché sans prix ou si la promotion est interdite. Mention partout : « estimation,
     le taux réel dépend du marchand » (remplace « le taux réel s'affiche dans YouTube Studio »). Barème inchangé : il suit
     déjà 6 / 5 / 4 / 2,5 / 1 / 3 % (et les rayons particuliers du barème officiel, `DECISIONS.md` 66-67).
+
+## Scripts IA sur OpenAI (13 décembre 2026)
+
+92. **OpenAI à la place d'Anthropic** pour les scripts Short (remplace le fournisseur de la décision 76 ; le reste de la
+    76 est gardé : 30 par mois en Pro, mention publicité imposée, aucun script pour un produit interdit en France).
+    SDK officiel `openai` (Responses API, `responses.parse` + `zodTextFormat` : JSON strict tiré du schéma Zod),
+    `store: false`, raisonnement `low` (`OPENAI_REASONING_EFFORT`). Modèle `OPENAI_MODEL`, par défaut `gpt-6-luna` :
+    le moins cher des modèles en service qui gèrent les sorties structurées (0,10 $ / 0,50 $ par million de jetons), au
+    français correct et au tutoiement ; comparaison mesurée par Tracktout (ses décisions 115-116 : environ 0,002 $ par
+    génération, `gpt-5.5` environ 55 fois plus cher pour un ton plus spontané, pas un meilleur français).
+    `ANTHROPIC_API_KEY` et le SDK Anthropic retirés du code et de la doc.
+93. **Plafond OpenAI** (`lib/costs.ts`) : coût réel de chaque appel = jetons facturés (raisonnement compris) × prix du
+    modèle (table `OPENAI_PRICES`, modèle inconnu : `OPENAI_PRICE_*_PER_MTOK`, sinon le prix le plus haut), inscrit par
+    jour et par mois (Paris), même si le script est refusé ou incomplet. Admin : aujourd'hui, mois, projection, alerte
+    quand la projection dépasse `OPENAI_MONTHLY_BUDGET_USD` (10 $) ; plafond atteint = plus aucun appel jusqu'au 1er,
+    message « en pause » à l'abonné. Plafond à part de celui d'Apify et Nexscope (30 $).

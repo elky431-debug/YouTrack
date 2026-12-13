@@ -85,8 +85,9 @@ export default function ConfidentialitePage() {
           <li>Google (API YouTube Data) : informations publiques des chaînes et vidéos (aucune donnée te concernant).</li>
           <li>Nexscope : prix, notes et classements des produits Amazon (aucune donnée te concernant).</li>
           <li>
-            Anthropic (États-Unis) : génération des scripts Short de l’offre Pro. Seuls le produit (titre, marchand, prix,
-            catégorie) et les titres publics des vidéos qui le taguent sont envoyés, jamais ton adresse e-mail ni tes gains.
+            OpenAI (États-Unis) : génération des scripts Short de l’offre Pro. Seuls le produit (titre, marchand, prix,
+            catégorie) et les titres publics des vidéos qui le taguent sont envoyés, jamais ton adresse e-mail ni tes gains ;
+            les demandes ne sont pas conservées par OpenAI pour l’historique (option « store » désactivée).
           </li>
         </ul>
         <p>

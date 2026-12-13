@@ -128,3 +128,64 @@ export async function monthlyBudgetLeft(repo: Repo, now = new Date()): Promise<n
   const s = await costSummary(repo, now);
   return Math.max(0, s.limit - s.totalMonth);
 }
+
+/**
+ * OpenAI (scripts Short de l'offre Pro) : coût réel de chaque appel = jetons facturés × prix du modèle, par jour et par
+ * mois (Paris), compte unique (France et États-Unis ensemble). Plafond à part : OPENAI_MONTHLY_BUDGET_USD (10 $).
+ * Une fois le plafond du mois atteint, plus aucun script jusqu'au 1er du mois suivant.
+ *
+ * Prix en dollars par million de jetons (doc officielle d'OpenAI lue par Tracktout le 12 novembre 2026, ses décisions
+ * 115-116 ; les jetons de raisonnement sont facturés en sortie). Modèle inconnu : OPENAI_PRICE_INPUT_PER_MTOK et
+ * OPENAI_PRICE_OUTPUT_PER_MTOK, sinon le prix le plus haut de la table (le plafond n'est jamais dépassé sans le voir).
+ */
+export const OPENAI_PRICES: Record<string, { input: number; output: number }> = {
+  'gpt-6-luna': { input: 0.1, output: 0.5 },
+  'gpt-5.6-luna': { input: 0.2, output: 1.2 },
+  'gpt-6.1-terra': { input: 1, output: 5 },
+  'gpt-5.5': { input: 5, output: 30 },
+};
+const PRICE_FALLBACK = { input: 5, output: 30 };
+
+const OPENAI_KEYS = {
+  day: (day: string) => `cout:openai:jour:${day}`,
+  month: (day: string) => `cout:openai:mois:${month(day)}`,
+};
+
+/** Prix du modèle (table, réglage, sinon le plus cher connu). */
+export function openaiPrice(model: string): { input: number; output: number } {
+  const known = OPENAI_PRICES[model] ?? OPENAI_PRICES[model.replace(/-\d{4}-\d{2}-\d{2}$/, '')];
+  return known ?? env.openaiPriceOverride ?? PRICE_FALLBACK;
+}
+
+/** Coût d'un appel en dollars. Pur : testé. */
+export function openaiCostUsd(model: string, inputTokens: number, outputTokens: number): number {
+  const price = openaiPrice(model);
+  return (Math.max(0, inputTokens) * price.input + Math.max(0, outputTokens) * price.output) / 1_000_000;
+}
+
+export async function recordOpenaiCost(repo: Repo, usd: number, now = new Date()): Promise<void> {
+  if (!(usd > 0)) return;
+  const day = parisDay(now);
+  await add(repo, OPENAI_KEYS.day(day), usd);
+  await add(repo, OPENAI_KEYS.month(day), usd);
+}
+
+export interface OpenaiCosts {
+  today: number;
+  month: number;
+  projectedMonth: number;
+  budget: number;
+  /** Projection au-delà du plafond : alerte dans l'admin. */
+  alert: boolean;
+  /** Plafond du mois atteint : plus aucun script. */
+  blocked: boolean;
+}
+
+export async function openaiCosts(repo: Repo, now = new Date()): Promise<OpenaiCosts> {
+  const day = parisDay(now);
+  const [today, monthTotal] = await Promise.all([OPENAI_KEYS.day(day), OPENAI_KEYS.month(day)].map(async (k) => num(await repo.getSetting(k))));
+  const dayOfMonth = Number(day.slice(8, 10));
+  const projectedMonth = dayOfMonth > 0 ? (monthTotal / dayOfMonth) * daysInMonth(day) : monthTotal;
+  const budget = env.openaiMonthlyBudgetUsd;
+  return { today, month: monthTotal, projectedMonth, budget, alert: projectedMonth > budget, blocked: monthTotal >= budget };
+}

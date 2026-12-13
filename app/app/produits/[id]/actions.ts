@@ -37,7 +37,7 @@ export async function generateScript(_prev: ScriptState, formData: FormData): Pr
     .map((i) => i.video)
     .sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
   try {
-    const { content, model } = await generateShortScript({ product, videos, locale: viewer.locale, market });
+    const { content, model } = await generateShortScript({ product, videos, locale: viewer.locale, market }, repo);
     const script = await repo.addAiScript({ user_id: viewer.user.id, product_id: product.id, product_title: product.title, locale: viewer.locale, content, model });
     revalidatePath(`/app/produits/${product.id}`);
     return { status: 'ok', script };
