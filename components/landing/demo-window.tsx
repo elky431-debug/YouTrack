@@ -1,4 +1,4 @@
-import { Bookmark, Lock, Radar, ScanSearch, Swords, TrendingUp, UserRound, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Bookmark, History, Lock, Radar, ScanSearch, Swords, TrendingUp, UserRound, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { LogoMark } from '@/components/brand/logo';
 import type { NavIcon } from '@/components/app/nav';
@@ -9,6 +9,7 @@ const NAV: Array<{ id: NavIcon; icon: LucideIcon; gap?: boolean; brand?: boolean
   { id: 'products', icon: TrendingUp },
   { id: 'competitors', icon: Swords },
   { id: 'spy', icon: ScanSearch },
+  { id: 'oldVideos', icon: History },
   { id: 'brand', icon: Radar, gap: true, brand: true },
   { id: 'creators', icon: UsersRound, brand: true },
   { id: 'earnings', icon: Wallet, gap: true },

@@ -33,6 +33,10 @@ export async function dailyMaintenance(repo: Repo, now = new Date()): Promise<Pr
   const day = parisDay(now);
   if (await repo.getSetting(DONE_KEY(day))) return null;
   const result = await pruneDailyViews(repo, now);
+  // « Anciennes vidéos » : analyses gardées 7 jours (un jour de marge), puis supprimées.
+  await repo.deleteVideoAnalysesBefore(new Date(now.getTime() - 8 * 86_400_000).toISOString()).catch((error) => {
+    console.warn('[entretien] anciennes vidéos', error instanceof Error ? error.message : error);
+  });
   await repo.setSetting(DONE_KEY(day), result);
   return result;
 }

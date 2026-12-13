@@ -116,6 +116,16 @@ Page « Mes concurrents » sous Produits gagnants, mise en avant sur l'accueil a
 - Noms de chaînes des maquettes inventés (« Maison Malin », « Chez Nina »…), toujours sous l'étiquette « Données
   d'exemple ».
 
+## Anciennes vidéos et calculateur (13 décembre 2026)
+
+- « Vues chez les autres créateurs » = vues totales des vidéos des autres chaînes de la base qui taguent le produit ; un
+  produit tagué par personne d'autre n'est pas proposé.
+- « 1 analyse par jour » = une nouvelle chaîne par jour ; rouvrir une chaîne déjà analysée (7 jours) est gratuit. Une
+  analyse faite par un autre abonné sur la même chaîne depuis moins de 7 jours est réutilisée.
+- Fonction ouverte aux offres Pro et Marque (Marque inclut Pro) ; le Créateur voit la page avec l'invitation à passer Pro.
+- Barème du calculateur : celui que tu avais déjà donné (identique à ta liste), rayons particuliers gardés (livres 5 %,
+  bijoux 5 %, cartes cadeaux 0 %…).
+
 ## À faire avant le lancement (dans l'ordre du plan)
 
 1. **Tester l'actor Apify sur 10 chaînes** (`npm run apify:test`) : le format de sortie de `s-r/youtube-shopping-scraper`

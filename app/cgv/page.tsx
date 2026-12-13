@@ -62,7 +62,8 @@ export default function CgvPage() {
           <li>
             <strong>Pro</strong> : {formatPlanPrice('pro', 'FR')} par mois (France) ou {formatPlanPrice('pro', 'US')} par mois (États-Unis) :
             l’offre Créateur, plus les alertes « produit qui décolle », le générateur de scripts Short par intelligence artificielle
-            (30 scripts par mois), l’espion de chaînes à 10 analyses par jour et l’export CSV des listes.
+            (30 scripts par mois), l’espion de chaînes à 10 analyses par jour, l’export CSV des listes et « Monétise tes anciennes
+            vidéos » (une nouvelle chaîne analysée par jour).
           </li>
           <li>
             <strong>Marque</strong> : {formatPlanPrice('marque', 'FR')} par mois (France) ou {formatPlanPrice('marque', 'US')} par mois

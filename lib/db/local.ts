@@ -13,6 +13,7 @@ import type {
   CronRun,
   DailyView,
   AiScript,
+  VideoAnalysis,
   BrandTracker,
   CreatorList,
   CreatorListItem,
@@ -82,6 +83,7 @@ export interface LocalData {
   email_preferences: EmailPreferences[];
   email_digests: EmailDigest[];
   ai_scripts: AiScript[];
+  video_analyses: VideoAnalysis[];
   brand_trackers: BrandTracker[];
   creator_lists: CreatorList[];
   creator_list_items: CreatorListItem[];
@@ -113,6 +115,7 @@ export function emptyLocalData(): LocalData {
     email_preferences: [],
     email_digests: [],
     ai_scripts: [],
+    video_analyses: [],
     brand_trackers: [],
     creator_lists: [],
     creator_list_items: [],
@@ -508,6 +511,44 @@ export class LocalRepo implements Repo {
 
   async countAiScripts(userId: string, sinceIso: string) {
     return this.read((d) => d.ai_scripts.filter((s) => s.user_id === userId && s.created_at >= sinceIso).length);
+  }
+
+  async addVideoAnalysis(row: Omit<VideoAnalysis, 'id' | 'created_at'>) {
+    const analysis: VideoAnalysis = { ...row, id: randomId(), created_at: new Date().toISOString() };
+    this.write((d) => {
+      d.video_analyses.push(analysis);
+    });
+    return analysis;
+  }
+
+  async listVideoAnalyses(userId: string, sinceIso: string) {
+    return this.read((d) =>
+      d.video_analyses
+        .filter((a) => a.user_id === userId && a.created_at >= sinceIso)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .map(({ videos: _videos, ...summary }) => summary),
+    );
+  }
+
+  async getVideoAnalysis(id: string) {
+    return this.read((d) => d.video_analyses.find((a) => a.id === id) ?? null);
+  }
+
+  async findChannelVideoAnalysis(channelId: string, sinceIso: string) {
+    return this.read(
+      (d) =>
+        d.video_analyses
+          .filter((a) => a.channel_id === channelId && !a.sample && a.fetched_at >= sinceIso)
+          .sort((a, b) => b.fetched_at.localeCompare(a.fetched_at))[0] ?? null,
+    );
+  }
+
+  async deleteVideoAnalysesBefore(beforeIso: string) {
+    return this.write((d) => {
+      const before = d.video_analyses.length;
+      d.video_analyses = d.video_analyses.filter((a) => a.created_at >= beforeIso);
+      return before - d.video_analyses.length;
+    });
   }
 
   async listBrandTrackers(userId: string) {

@@ -42,6 +42,7 @@ acceptés si les nouveaux sont vides).
    8. `0008_earning_kind.sql` (Mes gains : revenus directs ou indirects)
    9. `0009_database_size.sql` (taille de la base dans l'admin, droits de la clé serveur)
    10. `0010_offres_pro_marque.sql` (offres Pro et Marque : scripts IA, radar marque, listes de créateurs)
+   11. `0011_anciennes_videos.sql` (offre Pro : « Monétise tes anciennes vidéos », analyses gardées 7 jours)
 
    Chaque fichier peut être relancé sans risque : il ne recrée pas ce qui existe et ne supprime rien.
 

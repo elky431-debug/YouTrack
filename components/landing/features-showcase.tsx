@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Radar, ScanSearch, Sparkles, Swords, TrendingUp, UsersRound, Wallet, ListChecks, Rocket, PackageSearch, type LucideIcon } from 'lucide-react';
+import { Check, History, Radar, ScanSearch, Sparkles, Swords, TrendingUp, UsersRound, Wallet, ListChecks, Rocket, PackageSearch, type LucideIcon } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { NavIcon } from '@/components/app/nav';
@@ -11,6 +11,7 @@ import {
   CompetitorsScreen,
   CreatorSearchScreen,
   EarningsScreen,
+  OldVideosScreen,
   ListsScreen,
   ProductScreen,
   ProductsScreen,
@@ -40,6 +41,7 @@ const SCREENS: Record<string, { icon: LucideIcon; url: string; nav: NavIcon; Scr
   fiche: { icon: PackageSearch, url: '/app/produits/etendoir-vertical', nav: 'products', Screen: ProductScreen },
   espion: { icon: ScanSearch, url: '/app/espion', nav: 'spy', Screen: SpyScreen },
   script: { icon: Sparkles, url: '/app/produits/etendoir-vertical#script', nav: 'products', Screen: ScriptScreen },
+  anciennes: { icon: History, url: '/app/anciennes-videos', nav: 'oldVideos', Screen: OldVideosScreen },
   decolle: { icon: Rocket, url: '/app/produits', nav: 'products', Screen: TakingOffScreen },
   gains: { icon: Wallet, url: '/app/gains', nav: 'earnings', Screen: EarningsScreen },
   radar: { icon: Radar, url: '/app/marque', nav: 'brand', Screen: BrandRadarScreen },

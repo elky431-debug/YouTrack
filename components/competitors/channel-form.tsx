@@ -14,13 +14,13 @@ export function MyChannelForm({ defaultUrl = '', labels }: { defaultUrl?: string
         {labels.channelLink}
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <input id="ma-chaine" name="url" defaultValue={state.url ?? defaultUrl} placeholder={labels.placeholder} className="field flex-1" autoComplete="off" />
+        <input id="ma-chaine" name="url" defaultValue={state?.url ?? defaultUrl} placeholder={labels.placeholder} className="field flex-1" autoComplete="off" />
         <SubmitButton pendingLabel={labels.reading}>
           <Sparkles className="h-4 w-4" aria-hidden="true" />
           {labels.submit}
         </SubmitButton>
       </div>
-      {state.error && <Notice tone="error">{state.error}</Notice>}
+      {state?.error && <Notice tone="error">{state.error}</Notice>}
     </form>
   );
 }

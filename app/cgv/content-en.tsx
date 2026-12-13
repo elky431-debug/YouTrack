@@ -55,7 +55,7 @@ export function TermsEn() {
           <li>
             <strong>Pro</strong>: {formatPlanPrice('pro', 'US', 'en')} per month (United States) or {formatPlanPrice('pro', 'FR', 'en')} per month
             (France): the Creator plan, plus “taking off” alerts, the AI Short script generator (30 scripts per month), channel spy with
-            10 analyses per day and CSV export of lists.
+            10 analyses per day, CSV export of lists and “Monetize your old videos” (one new channel analyzed per day).
           </li>
           <li>
             <strong>Brand</strong>: {formatPlanPrice('marque', 'US', 'en')} per month (United States) or {formatPlanPrice('marque', 'FR', 'en')} per

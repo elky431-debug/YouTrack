@@ -42,6 +42,9 @@ export interface YoutubeVideo {
   id: string;
   channelId: string;
   title: string;
+  /** Description (2 000 caractères au plus) et mots-clés de la vidéo : sujet de la vidéo pour « Anciennes vidéos ». */
+  description: string;
+  tags: string[];
   publishedAt: string | null;
   views: number | null;
   durationSeconds: number | null;
@@ -107,7 +110,7 @@ export async function fetchVideos(ids: string[]): Promise<YoutubeVideo[]> {
     const data = await yt<{
       items?: Array<{
         id: string;
-        snippet?: { channelId?: string; title?: string; publishedAt?: string; thumbnails?: Record<string, { url?: string }> };
+        snippet?: { channelId?: string; title?: string; description?: string; tags?: string[]; publishedAt?: string; thumbnails?: Record<string, { url?: string }> };
         statistics?: { viewCount?: string };
         contentDetails?: { duration?: string };
       }>;
@@ -117,6 +120,8 @@ export async function fetchVideos(ids: string[]): Promise<YoutubeVideo[]> {
         id: item.id,
         channelId: item.snippet?.channelId ?? '',
         title: item.snippet?.title ?? '',
+        description: (item.snippet?.description ?? '').slice(0, 2000),
+        tags: (item.snippet?.tags ?? []).slice(0, 30),
         publishedAt: item.snippet?.publishedAt ?? null,
         views: item.statistics?.viewCount ? Number(item.statistics.viewCount) : null,
         durationSeconds: parseDuration(item.contentDetails?.duration),

@@ -117,19 +117,45 @@ export default async function ProductPage({ params, searchParams }: { params: { 
         </div>
       )}
 
-      <section className={`mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3 ${gain ? 'xl:grid-cols-7' : 'xl:grid-cols-6'}`}>
+      <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
         <Stat label={t.stats.views7} value={f.compact(gain7)} />
         <Stat label={t.stats.views30} value={f.compact(gain30)} />
         <Stat label={t.stats.total} value={f.compact(totalViews)} />
         <Stat label={t.stats.videos} value={f.number(items.length)} hint={m.common.channels(channels.size)} />
         <Stat label={t.stats.first} value={firstSeen ? f.day(firstSeen) : null} />
         <Stat label={t.stats.rank} value={product.sales_rank !== null ? m.products.rankValue(f.number(product.sales_rank)) : null} hint={t.stats.rankHint(product.marketplace_category)} />
-        <Stat
-          label={t.stats.gain}
-          value={gain ? `≈ ${f.price(gain.amount, product.currency)}` : null}
-          hint={gain ? t.stats.gainHint(f.percent(gain.rate / 100), isCategory(gain.basis) ? (m.categories[gain.basis] ?? gain.basis) : t.rateBasis[gain.basis]) : undefined}
-        />
       </section>
+
+      {/* Calculateur de commission : prix × taux du barème selon la catégorie (caché sans prix ou si la promotion est interdite). */}
+      {gain && product.price !== null && (
+        <section className="mb-6 rounded-2xl border border-line bg-bg p-5 sm:p-6" aria-labelledby="calculateur">
+          <h2 id="calculateur" className="eyebrow">
+            {t.calculator.title}
+          </h2>
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-3 text-sm">
+            <span className="rounded-xl border border-line bg-surface px-3 py-2">
+              <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted">{t.calculator.price}</span>
+              <span className="text-base font-bold tabular-nums">{f.price(product.price, product.currency)}</span>
+            </span>
+            <span className="text-lg font-semibold text-muted" aria-hidden="true">
+              ×
+            </span>
+            <span className="rounded-xl border border-line bg-surface px-3 py-2">
+              <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted">
+                {t.calculator.rate(isCategory(gain.basis) ? (m.categories[gain.basis] ?? gain.basis) : t.rateBasis[gain.basis])}
+              </span>
+              <span className="text-base font-bold tabular-nums">{f.percent(gain.rate / 100)}</span>
+            </span>
+            <span className="text-lg font-semibold text-muted" aria-hidden="true">
+              =
+            </span>
+            <span className="rounded-xl border border-gain/30 bg-gain-soft px-4 py-2 text-gain">
+              <span className="text-2xl font-bold tabular-nums">≈ {f.price(gain.amount, product.currency)}</span> <span className="font-semibold">{t.calculator.result}</span>
+            </span>
+          </div>
+          <p className="mt-3 text-xs text-muted">{t.calculator.note}</p>
+        </section>
+      )}
 
       {showCurve ? (
         <section className="mb-6 rounded-2xl border border-line bg-bg p-6">

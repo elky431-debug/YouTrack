@@ -83,7 +83,7 @@ ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on
   `lib/jobs/purge-sample.ts`). Format de l'actor `s-r/youtube-shopping-scraper` : `tests/fixtures/`.
 - **Gain estimé par vente** (`lib/commission.ts`, `DECISIONS.md` 61-62) : prix × taux de la catégorie, taux par pays
   modifiables dans l'admin (réglage `commission:bareme`, suffixe `:US`, seulement les taux modifiés), tri `?tri=gain`, toujours « ≈ » + « estimation,
-  le taux réel s'affiche dans YouTube Studio ». **Revenus directs / indirects** (`user_earnings.kind`, migration 0008).
+  le taux réel dépend du marchand » ; calculateur prix × taux sur la fiche produit (`DECISIONS.md` 91). **Revenus directs / indirects** (`user_earnings.kind`, migration 0008).
   **Catégories sensibles** (`lib/sensitive.ts`, réglage `categories_sensibles`) : `SensitiveBadge` + rappel de la
   mention publicité (loi du 9 juin 2023 / FTC). Barème officiel Amazon.fr + rayons particuliers (`SPECIAL_RATES`,
   `DECISIONS.md` 66-67). **Promotion interdite en France** (réglage `promotion_interdite_fr`, nicotine par défaut,
@@ -92,7 +92,9 @@ ce qui leur rapporte des vues. » Jamais « les produits les plus vendus » : on
 - **Offres** (`DECISIONS.md` 75-81, migration 0010) : Créateur (`tagtout`, `fondateur`), Pro, Marque ; droits dans
   `lib/entitlements.ts` (`viewer.tier`, `viewer.limits`), toujours vérifiés côté serveur. Pro : scripts Short IA
   (`lib/ai/scripts.ts`, SDK Anthropic, `ANTHROPIC_API_KEY`), produits qui décollent (`lib/trending.ts`, résumé du jour),
-  espion 10 par jour, export CSV (`/api/export/<liste>`). Marque : radar (`lib/brand-radar.ts`, `/app/marque`), recherche
+  espion 10 par jour, export CSV (`/api/export/<liste>`), « Monétise tes anciennes vidéos » (`/app/anciennes-videos`,
+  `lib/old-videos.ts`, `lib/jobs/old-videos.ts`, API YouTube seulement, 1 chaîne par jour, cache 7 jours, migration 0011,
+  `DECISIONS.md` 89-90). Marque : radar (`lib/brand-radar.ts`, `/app/marque`), recherche
   de créateurs (`lib/creators.ts`, `/app/createurs`, listes), page publique `/marques`. Aucun coût Apify ni Nexscope.
 - **Accueil façon Tracktout** (`DECISIONS.md` 82-88) : `components/landing/landing-page.tsx` (`audience`) : `/` 100 %
   créateurs (titre « Automatise ton business » + logo YouTube Shopping `public/logos/youtube-shopping/`, « de A à Z. »),

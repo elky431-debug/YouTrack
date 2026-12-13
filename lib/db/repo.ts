@@ -10,6 +10,8 @@ import type {
   CronRun,
   DailyView,
   AiScript,
+  VideoAnalysis,
+  VideoAnalysisSummary,
   BrandTracker,
   CreatorList,
   CreatorListItem,
@@ -141,6 +143,15 @@ export interface Repo {
   listAiScripts(userId: string, options?: { productId?: string; limit?: number }): Promise<AiScript[]>;
   /** Scripts générés depuis `sinceIso` (quota du mois). */
   countAiScripts(userId: string, sinceIso: string): Promise<number>;
+
+  // Offre Pro : « Monétise tes anciennes vidéos »
+  addVideoAnalysis(row: Omit<VideoAnalysis, 'id' | 'created_at'>): Promise<VideoAnalysis>;
+  /** Analyses de l'abonné depuis `sinceIso`, les plus récentes d'abord (sans les vidéos). */
+  listVideoAnalyses(userId: string, sinceIso: string): Promise<VideoAnalysisSummary[]>;
+  getVideoAnalysis(id: string): Promise<VideoAnalysis | null>;
+  /** Analyse réelle la plus récente d'une chaîne depuis `sinceIso`, tous abonnés confondus (cache de 7 jours). */
+  findChannelVideoAnalysis(channelId: string, sinceIso: string): Promise<VideoAnalysis | null>;
+  deleteVideoAnalysesBefore(beforeIso: string): Promise<number>;
 
   // Offre Marque : radar marque et listes de créateurs
   listBrandTrackers(userId: string): Promise<BrandTracker[]>;

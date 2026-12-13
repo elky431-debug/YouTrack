@@ -378,6 +378,49 @@ export function ScriptScreen({ play, t, locale }: ScreenProps) {
   );
 }
 
+const OLD_VIDEOS = [
+  { views: 212_000, short: true, products: [{ n: 5, gain: 1.4 }, { n: 33, gain: 0.5 }, { n: 19, gain: 0.3 }] },
+  { views: 64_000, short: false, products: [{ n: 9, gain: 1.2 }, { n: 28, gain: 0.9 }, { n: 26, gain: 0.4 }] },
+  { views: 31_000, short: true, products: [{ n: 27, gain: 0.9 }, { n: 13, gain: 0.6 }] },
+];
+
+export function OldVideosScreen({ play, t, locale }: ScreenProps) {
+  const m = useMotionState(play);
+  const f = demoFormat(locale);
+  const s = t.anciennes;
+  return (
+    <div>
+      <DemoHeader eyebrow={s.eyebrow} title={s.title} aside={<Pill tone="gain">{s.summary}</Pill>} />
+      <motion.ol variants={cascade(0.14)} {...m} className="space-y-2.5">
+        {OLD_VIDEOS.map((v, i) => (
+          <motion.li key={i} variants={rise} className={cx(card, 'flex flex-col gap-2.5 p-2.5 sm:flex-row sm:items-center')}>
+            <span className="flex min-w-0 items-center gap-2.5 sm:w-[42%]">
+              <VideoBox label={v.short ? t.common.short : '12:05'} short={v.short} />
+              <span className="min-w-0">
+                <span className="line-clamp-2 text-xs font-semibold sm:text-sm">{t.espion.videoTitles[i]}</span>
+                <span className="block text-[11px] text-muted tabular-nums">{f.compact(v.views)}</span>
+              </span>
+            </span>
+            <motion.span variants={cascade(0.08, 0.25)} className="grid flex-1 grid-cols-3 gap-1.5">
+              {v.products.map((p) => (
+                <motion.span key={p.n} variants={pop} className="flex min-w-0 items-center gap-1.5 rounded-lg border border-line p-1.5">
+                  <Thumb n={p.n} size={28} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[10px] font-semibold">{P(p.n).name[locale]}</span>
+                    <span className="block text-[10px] font-semibold text-gain">
+                      ≈ {f.money(p.gain)} {t.common.perSale}
+                    </span>
+                  </span>
+                </motion.span>
+              ))}
+            </motion.span>
+          </motion.li>
+        ))}
+      </motion.ol>
+    </div>
+  );
+}
+
 const TAKING_OFF = [
   { n: 12, from: 1, to: 4, factor: null },
   { n: 34, from: null, to: null, factor: 2.3 },

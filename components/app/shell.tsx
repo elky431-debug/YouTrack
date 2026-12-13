@@ -35,6 +35,7 @@ export function AppShell({
     { href: '/app/produits', icon: 'products', label: m.nav.products, short: m.nav.short.products, bottom: true },
     { href: '/app/concurrents', icon: 'competitors', label: m.nav.competitors, short: m.nav.short.competitors, bottom: true, badge: badges['/app/concurrents'] },
     { href: '/app/espion', icon: 'spy', label: m.nav.spy, short: m.nav.short.spy, bottom: true },
+    { href: '/app/anciennes-videos', icon: 'oldVideos', label: m.nav.oldVideos, short: m.nav.short.oldVideos },
     { href: '/app/gains', icon: 'earnings', label: m.nav.earnings, short: m.nav.short.earnings, bottom: true },
     ...(brandTools
       ? [

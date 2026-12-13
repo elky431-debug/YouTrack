@@ -309,3 +309,34 @@ export interface CreatorListItem {
   channel_id: string;
   added_at: string;
 }
+
+/** Vidéo d'une chaîne lue par l'API YouTube Data pour « Monétise tes anciennes vidéos » (données publiques). */
+export interface OldVideo {
+  id: string;
+  title: string;
+  /** Début de la description (1 000 caractères au plus). */
+  description: string;
+  tags: string[];
+  views: number | null;
+  published_at: string | null;
+  is_short: boolean | null;
+}
+
+/** Analyse « Anciennes vidéos » (offre Pro) : les 50 dernières vidéos d'une chaîne, gardées 7 jours. */
+export interface VideoAnalysis {
+  id: string;
+  user_id: string;
+  market: Market;
+  channel_id: string;
+  channel_title: string;
+  channel_url: string;
+  channel_thumbnail: string | null;
+  videos: OldVideo[];
+  /** Lecture de l'API YouTube (celle d'une analyse récente de la même chaîne si elle est réutilisée). */
+  fetched_at: string;
+  /** Vidéos d'exemple (mode local sans clé YouTube), toujours signalées. */
+  sample: boolean;
+  created_at: string;
+}
+
+export type VideoAnalysisSummary = Omit<VideoAnalysis, 'videos'>;

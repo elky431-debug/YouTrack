@@ -15,6 +15,8 @@ import type {
   CronRun,
   DailyView,
   AiScript,
+  VideoAnalysis,
+  VideoAnalysisSummary,
   BrandTracker,
   CreatorList,
   CreatorListItem,
@@ -347,6 +349,49 @@ export class SupabaseRepo implements Repo {
   async countAiScripts(userId: string, sinceIso: string) {
     const { count, error } = await this.client.from('ai_scripts').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', sinceIso);
     fail('scripts du mois', error);
+    return count ?? 0;
+  }
+
+  async addVideoAnalysis(row: Omit<VideoAnalysis, 'id' | 'created_at'>) {
+    const { data, error } = await this.client.from('video_analyses').insert(row).select('*').single();
+    fail('analyse des anciennes vidéos', error);
+    return data as VideoAnalysis;
+  }
+
+  async listVideoAnalyses(userId: string, sinceIso: string) {
+    const { data, error } = await this.client
+      .from('video_analyses')
+      .select('id, user_id, market, channel_id, channel_title, channel_url, channel_thumbnail, fetched_at, sample, created_at')
+      .eq('user_id', userId)
+      .gte('created_at', sinceIso)
+      .order('created_at', { ascending: false });
+    fail('analyses des anciennes vidéos', error);
+    return (data ?? []) as VideoAnalysisSummary[];
+  }
+
+  async getVideoAnalysis(id: string) {
+    const { data, error } = await this.client.from('video_analyses').select('*').eq('id', id).maybeSingle();
+    fail('analyse des anciennes vidéos', error);
+    return (data as VideoAnalysis | null) ?? null;
+  }
+
+  async findChannelVideoAnalysis(channelId: string, sinceIso: string) {
+    const { data, error } = await this.client
+      .from('video_analyses')
+      .select('*')
+      .eq('channel_id', channelId)
+      .eq('sample', false)
+      .gte('fetched_at', sinceIso)
+      .order('fetched_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    fail('cache des anciennes vidéos', error);
+    return (data as VideoAnalysis | null) ?? null;
+  }
+
+  async deleteVideoAnalysesBefore(beforeIso: string) {
+    const { count, error } = await this.client.from('video_analyses').delete({ count: 'exact' }).lt('created_at', beforeIso);
+    fail('nettoyage des anciennes vidéos', error);
     return count ?? 0;
   }
 

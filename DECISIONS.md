@@ -383,3 +383,23 @@ Prises seul, comme demandé dans le prompt de démarrage. Les choix qui touchent
     reste l'étiquette de prix : le logo YouTube Shopping n'apparaît qu'ici, avec la mention du pied de page.
 88. **Mention du pied de page** : « Tagtout n'est pas affilié à YouTube ni à Google. YouTube et YouTube Shopping sont des
     marques de Google LLC. » (+ « Aucune promesse de gains, aucun cookie publicitaire. »), en français et en anglais.
+
+## Anciennes vidéos et calculateur de commission (13 décembre 2026)
+
+89. **« Monétise tes anciennes vidéos »** (offre Pro et Marque, `/app/anciennes-videos`, migration 0011) : l'abonné colle
+    l'adresse de sa chaîne ; ses 50 dernières vidéos sont lues par l'API YouTube Data (chaîne, playlist des mises en ligne,
+    détails avec description et mots-clés : 3 unités de quota, gratuites), jamais par Apify ni Nexscope. Table
+    `video_analyses` (vidéos en JSON, description coupée à 1 000 caractères), supprimée après 8 jours par l'entretien
+    quotidien. 1 nouvelle chaîne par jour (heure de Paris, `viewer.limits.oldVideosPerDay`) ; rouvrir une chaîne déjà
+    analysée dans les 7 jours ne compte pas ; une chaîne analysée par un autre abonné depuis moins de 7 jours est reprise
+    sans appel à YouTube (données publiques). Sans clé YouTube : vidéos d'exemple en local (signalées), indisponible en ligne.
+90. **Produits proposés** (`lib/old-videos.ts`, pur, testé) : mots-clés du titre (poids 3), des mots-clés YouTube (2) et du
+    début de la description (1), sans mots vides ni mots trop courants des titres YouTube (« test », « avis »…), pluriels
+    simples retirés. Un produit correspond s'il partage un mot rare (≤ 15 % des produits proposables) du titre ou des
+    mots-clés de la vidéo, ou deux mots rares de la description. Seuls les produits tagués par au moins un autre créateur,
+    jamais ceux déjà tagués sur la vidéo ni ceux à la promotion interdite en France. Tri : vues totales des vidéos des
+    autres créateurs qui les taguent, puis pertinence ; 3 par vidéo, avec le gain estimé par vente et les mots communs.
+91. **Calculateur de commission** sur la fiche produit (remplace la tuile « Gain estimé ») : prix × taux du barème (catégorie
+    ou rayon particulier) = ≈ X par vente, caché sans prix ou si la promotion est interdite. Mention partout : « estimation,
+    le taux réel dépend du marchand » (remplace « le taux réel s'affiche dans YouTube Studio »). Barème inchangé : il suit
+    déjà 6 / 5 / 4 / 2,5 / 1 / 3 % (et les rayons particuliers du barème officiel, `DECISIONS.md` 66-67).
